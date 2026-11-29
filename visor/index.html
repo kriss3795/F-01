@@ -17,18 +17,20 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;color:var(--tinta);font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;touch-action:none;user-select:none;-webkit-user-select:none}
 #juego{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .caja{background:var(--marco);border:2px solid var(--borde);border-radius:6px;box-shadow:0 3px 0 rgba(0,0,0,.45)}
-#arriba{position:fixed;left:8px;top:8px;padding:6px 10px;max-width:calc(100% - 136px)}
-#arriba b{font-size:22px;font-weight:600;letter-spacing:1px}
-#fecha{font-size:15px}
-#cuenta{font-size:14px;color:var(--vida)}
+#arriba{position:fixed;left:8px;top:8px;padding:5px 10px 6px;max-width:calc(100% - 136px);line-height:1.2}
+#arriba b{font-size:18px;font-weight:600;letter-spacing:1px;margin-right:6px}
+#fecha{font-size:14px;display:inline}
+#cuenta{font-size:13px;color:var(--vida)}
 #mini{position:fixed;right:8px;top:8px;width:116px;height:60px;padding:0;overflow:hidden}
 #mini canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
-#lado{position:fixed;right:8px;top:80px;display:flex;flex-direction:column;gap:8px}
-#abajo{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-button{font:600 16px "Pixelify Sans",ui-monospace,monospace;color:var(--tinta);background:var(--marco);border:2px solid var(--borde);border-radius:6px;min-width:46px;min-height:46px;padding:0 12px;box-shadow:0 3px 0 rgba(0,0,0,.45);cursor:pointer}
+#lado{position:fixed;right:8px;bottom:64px;display:flex;flex-direction:column;gap:6px}
+#abajo{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:center}
+#abajo button{flex:1 1 0;padding:0 2px;font-size:13px;white-space:nowrap;overflow:hidden}
+#sombra{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(4,10,30,.38) 100%)}
+button{font:600 16px "Pixelify Sans",ui-monospace,monospace;color:var(--tinta);background:var(--marco);border:2px solid var(--borde);border-radius:6px;min-width:42px;min-height:42px;padding:0 10px;box-shadow:0 3px 0 rgba(0,0,0,.45);cursor:pointer}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
 button.on{background:#1f6f52}
-#ficha{position:fixed;left:8px;right:8px;bottom:124px;padding:10px 12px;display:none;max-width:460px;margin:0 auto}
+#ficha{position:fixed;left:8px;right:60px;bottom:60px;padding:10px 12px;display:none;max-width:460px;margin:0 auto}
 #ficha h3{margin:0 0 2px;font-size:19px;font-weight:600;display:flex;align-items:center;gap:8px}
 #ficha h3 i{width:14px;height:14px;border:2px solid var(--borde);display:inline-block}
 #ficha p{margin:2px 0;font-size:15px}
@@ -51,7 +53,8 @@ a.boton{display:inline-flex;align-items:center;min-height:46px;padding:0 12px;bo
 </head>
 <body>
 <canvas id="juego"></canvas>
-<div id="arriba" class="caja"><b>F-01</b><div id="fecha">…</div><div id="cuenta"></div></div>
+<div id="sombra"></div>
+<div id="arriba" class="caja"><b>F-01</b><span id="fecha">…</span><div id="cuenta"></div></div>
 <div id="mini" class="caja"><canvas id="minimapa" width="116" height="60" aria-label="Mapa del planeta. Toca para viajar."></canvas></div>
 <div id="lado">
   <button id="mas" aria-label="Acercar">+</button>
@@ -60,7 +63,7 @@ a.boton{display:inline-flex;align-items:center;min-height:46px;padding:0 12px;bo
 <div id="aviso" class="caja"></div>
 <div id="ficha" class="caja"><button id="cerrarFicha" aria-label="Dejar de seguir">×</button><div id="fichaTxt"></div></div>
 <div id="abajo">
-  <button id="buscar">Buscar vida</button>
+  <button id="buscar">Buscar</button>
   <button id="pausa">Pausa</button>
   <button id="rapido">Rápido</button>
   <button id="bitacora">Bitácora</button>
@@ -74,12 +77,12 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lienzo=$('juego'),ctx=lienzo.getContext('2d');
 let D=null,T=null,MW=0,MH=0,CW=10,CH=8.66,WU=0,HU=0,F=null,FO=[],NF=0,TAB=[];
-let cam={x:0,y:0,z:10},GW=200,GH=400,PS=2;
+let cam={x:0,y:0,z:12},GW=200,GH=400,PS=2;
 let tf=0,vel=1,pausa=false,seguir=-1,efectos=[],grupos=[],grupoI=0,ultimoF=-1;
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 async function gunzip(u){return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const C={m0:hex('#57c8dc'),m1:hex('#33a6cf'),m2:hex('#2387be'),m3:hex('#196aa6'),m4:hex('#124f88'),espuma:hex('#a8e6ea'),arena:hex('#ecd9a4'),t1:hex('#d1bd8c'),t2:hex('#b5a57f'),t3:hex('#918a76'),t4:hex('#c2bfb8'),lago:hex('#63c8d8'),hieloM:hex('#dcf0f7'),hieloT:hex('#f5f9fc'),alga1:hex('#45d08f'),alga2:hex('#2aa56c'),musgo:hex('#8bd45e'),musgo2:hex('#6cb548')};
+const C={m0:hex('#62d0e0'),m1:hex('#3fb2d6'),m2:hex('#2b93c8'),m3:hex('#1f77b3'),m4:hex('#175d99'),espuma:hex('#a8e6ea'),arena:hex('#ecd9a4'),t1:hex('#d1bd8c'),t2:hex('#b5a57f'),t3:hex('#918a76'),t4:hex('#c2bfb8'),lago:hex('#63c8d8'),hieloM:hex('#dcf0f7'),hieloT:hex('#f5f9fc'),alga1:hex('#4fd695'),alga2:hex('#2fae74'),algaB:hex('#1f8f78'),musgo:hex('#8bd45e'),musgo2:hex('#6cb548')};
 function hash(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
 function ruido(x,y){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
   const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return(a*(1-sx)+b*sx)*(1-sy)+(c*(1-sx)+d*sx)*sy}
@@ -88,26 +91,30 @@ function bil(off,fx,fy,fn){const x0=Math.floor(fx-0.5),y0=Math.floor(fy-0.5),dx=
   const g=(x,y)=>{const v=T[off+celda(x,y)];return fn?fn(v):v};
   return(g(x0,y0)*(1-dx)+g(x0+1,y0)*dx)*(1-dy)+(g(x0,y0+1)*(1-dx)+g(x0+1,y0+1)*dx)*dy}
 const esTierra=v=>(v&3)===1?1:0;
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const mez=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
 function colorTerreno(X,Y,z){ // X,Y: pixel del mundo (enteros); z: pixeles por unidad
   const u=(X+0.5)/z,v=(Y+0.5)/z;let fx=u/CW,fy=v/CH;
-  const cerca=z>=1.5;
-  if(cerca){fx+=(ruido(u/3.1,v/3.1)-0.5)*0.9;fy+=(ruido(u/3.1+40,v/3.1+17)-0.5)*0.9}
+  const cerca=z>=1.5,by=(BAYER[(X&3)+((Y&3)<<2)]+0.5)/16-0.5; // tramado ordenado: bordes limpios, sin ruido
+  if(cerca){fx+=(ruido(u/4.3,v/4.3)-0.5)*1.1;fy+=(ruido(u/4.3+40,v/4.3+17)-0.5)*1.1}
   const N=MW*MH,i=celda(Math.floor(fx),Math.floor(fy)),tipo=T[2*N+i],clase=tipo&3,hielo=tipo&4;
-  const r=bil(0,u/CW,v/CH),q=bil(N,fx,fy)/255,L=bil(2*N,fx,fy,esTierra),g=hash(X,Y);
+  const r=bil(0,fx,fy),q=bil(N,fx,fy)/255,L=bil(2*N,fx,fy,esTierra);
   if(clase===1){
-    if(hielo)return g<0.06?C.hieloM:C.hieloT;
-    let c;const a=Math.max(0,(r-128)/127)+(g-0.5)*0.03;
-    if(L<0.72)c=C.arena;else c=a<0.05?C.t1:a<0.22?C.t2:a<0.5?C.t3:C.t4;
-    if(cerca&&g<0.07)c=c.map(k=>k*0.9);
-    if(q>0.12){const m=ruido(u/1.7+9,v/1.7);if(m<q*1.5)c=g<0.5?C.musgo:C.musgo2}
+    if(hielo)return ruido(u/2.5,v/2.5)+by*0.3<0.3?C.hieloM:C.hieloT;
+    const a=Math.max(0,(r-128)/127)+by*0.05;
+    let c=L+by*0.12<0.7?C.arena:a<0.05?C.t1:a<0.22?C.t2:a<0.5?C.t3:C.t4;
+    if(cerca){const piedra=hash(X>>1,Y>>1);if(piedra<0.012)c=mez(c,[60,55,50],0.35);else if(piedra>0.99)c=mez(c,[255,255,255],0.25)}
+    if(q>0.1){const m=ruido(u/2.3+9,v/2.3);if(m+by*0.12<q*1.25)c=m+by*0.12<q*0.8?C.musgo2:C.musgo}
     return c}
-  if(clase===2)return g<0.05?C.espuma:C.lago;
-  if(hielo)return g<0.08?C.m0:C.hieloM;
-  const t=(127-r)/127+(g-0.5)*0.025;
-  let c=L>0.3?C.m0:t<0.04?C.m0:t<0.12?C.m1:t<0.3?C.m2:t<0.6?C.m3:C.m4;
-  if(cerca&&L>0.42&&g<0.5)c=C.espuma;
-  if(q>0.3){if(cerca){const m=ruido(u/1.4,v/1.4+5)*0.75+g*0.25;if(m<(q-0.3)*1.25)c=hash(X>>1,Y>>1)<0.5?C.alga1:C.alga2}
-    else{const k=Math.min(0.75,(q-0.3)*1.3);c=[c[0]+(C.alga2[0]-c[0])*k,c[1]+(C.alga2[1]-c[1])*k,c[2]+(C.alga2[2]-c[2])*k]}}
+  if(clase===2)return ruido(u/2,v/2)+by*0.2<0.25?C.espuma:C.lago;
+  if(hielo)return ruido(u/3,v/3)+by*0.3<0.22?C.m1:C.hieloM;
+  const t=(127-r)/127+by*0.035;
+  let c=L+by*0.1>0.34?C.m0:t<0.05?C.m0:t<0.13?C.m1:t<0.32?C.m2:t<0.6?C.m3:C.m4;
+  if(cerca&&L>0.44&&L+by*0.2<0.6)c=C.espuma; // línea de espuma en la orilla
+  if(q>0.28){const d=(q-0.28)*1.35;
+    if(cerca){const m=ruido(u/2.6,v/2.6+5)*0.7+ruido(u/0.9+3,v/0.9)*0.3;
+      if(m+by*0.06<d)c=m+by*0.06<d-0.12?(ruido(u/1.1,v/1.1+8)>0.62?C.alga1:C.alga2):C.algaB}
+    else c=mez(c,C.alga2,Math.min(0.75,d))}
   return c}
 // --- caché del terreno (se vuelve a pintar solo cuando la cámara sale del margen) ---
 const MG=28;let cache=document.createElement('canvas'),cctx=cache.getContext('2d'),cimg=null,cX=1e9,cY=0,cZ=0;
@@ -132,15 +139,15 @@ function disco(x,y,r){x=Math.round(x);y=Math.round(y);if(r<1){ctx.fillRect(x,y,1
   const R=Math.round(r);for(let dy=-R;dy<=R;dy++){const w=Math.floor(Math.sqrt(r*r-dy*dy+0.6));ctx.fillRect(x-w,y+dy,2*w+1,1)}}
 const rgb=(c,k)=>'rgb('+Math.round(c[0]*k)+','+Math.round(c[1]*k)+','+Math.round(c[2]*k)+')';
 function gusano(px,py,e,ficha,t,gris,alfa){
-  const largo=ficha[11]/100,L=Math.max(7,largo*cam.z*1.5),col=gris?[150,150,150]:[ficha[1],ficha[2],ficha[3]];
+  const largo=ficha[11]/100,L=Math.max(cam.z>=6?12:8,largo*cam.z*1.35),col=gris?[150,150,150]:[ficha[1],ficha[2],ficha[3]];
   const G=rasgos(ficha);
-  const n=Math.max(4,Math.round(L/2.2)),cs=Math.cos(e.dir),sn=Math.sin(e.dir),amp=gris?0:Math.min(1.6,L*0.09)*(e.mov>0.02?1:0.35);
+  const n=Math.max(6,Math.round(L/1.5)),cs=Math.cos(e.dir),sn=Math.sin(e.dir),amp=gris?0:Math.min(1.6,L*0.09)*(e.mov>0.02?1:0.35);
   const pts=[];for(let i=0;i<n;i++){const s=i/(n-1),w=Math.sin(t*9+i*1.1+ficha[0])*amp*(1-s*0.6);
-    const ancho=L*0.17*G.grosor*(s<0.15?0.55+s*3:s>0.8?G.cabeza:1);pts.push([px+cs*(s-0.5)*L-sn*w,py+sn*(s-0.5)*L+cs*w,Math.max(0.8,ancho)])}
+    const perfil=0.34+0.66*Math.pow(Math.sin(Math.PI*Math.min(1,0.08+s*0.86)),0.75),ancho=L*0.135*G.grosor*perfil*(s>0.86?G.cabeza:1);pts.push([px+cs*(s-0.5)*L-sn*w,py+sn*(s-0.5)*L+cs*w,Math.max(0.8,ancho)])}
   alfa*=1-0.6*G.camu;ctx.globalAlpha=alfa;
   // luz propia: un halo que se nota sobre todo de noche
   if(G.luz>0.15&&!gris){ctx.fillStyle='rgba(170,255,240,'+(0.10+G.luz*0.22)+')';disco(px,py,L*0.55+2+Math.sin(t*3+ficha[0]));ctx.fillStyle='rgba(220,255,250,'+(0.12+G.luz*0.25)+')';disco(px,py,L*0.3+1)}
-  ctx.fillStyle='rgba(0,20,40,.28)';for(const p of pts)disco(p[0]+1,p[1]+2,p[2]);
+  ctx.fillStyle='rgba(0,22,48,.22)';for(const p of pts)disco(p[0]+1,p[1]+3,p[2]+0.5);
   // apéndices: cada uno se dibuja donde y como dice el genoma (aleta, pata, brazo, pinza, tentáculo)
   let mano=null;
   if(!gris)for(const pa of(ficha[19]||[])){const tp=pa[0],tm=pa[1]/100,q=pts[Math.min(n-1,Math.round(pa[2]/100*(n-1)))],lg=Math.max(2,Math.round(tm*L*0.9+1));
@@ -153,7 +160,11 @@ function gusano(px,py,e,ficha,t,gris,alfa){
       else{ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+25)),1);for(let k=1;k<=lg+2;k++){const a=e.dir+sd*(1.1+Math.sin(t*5+k*0.8+ficha[0])*0.35);ctx.fillRect(Math.round(bx+Math.cos(a)*k),Math.round(by+Math.sin(a)*k),1,1)}}}}
   ctx.fillStyle=G.coraza>0?rgb([70,70,80],1):rgb(col,0.45);for(const p of pts)disco(p[0],p[1],p[2]+1+(G.coraza>0.5?1:0));
   ctx.fillStyle=(e.fl&8)&&Math.sin(t*40)>0?'#fff':rgb(col,1);for(const p of pts)disco(p[0],p[1],p[2]);
-  ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+60)),1);for(let i=1;i<n-1;i++)disco(pts[i][0]-1*0,pts[i][1]-pts[i][2]*0.4,pts[i][2]*0.4);
+  // luz en el lomo y franja central, para dar volumen
+  ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+38)),1);for(let i=1;i<n-1;i++)disco(pts[i][0]-0.6,pts[i][1]-0.8,Math.max(0.5,pts[i][2]*0.55));
+  ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+80)),1);for(let i=2;i<n-2;i+=1)if(pts[i][2]>=1.6)ctx.fillRect(Math.round(pts[i][0]),Math.round(pts[i][1]),1,1);
+  // aurículas: las dos puntas a los lados de la cabeza de una planaria
+  if(!gris&&L>=11){const q=pts[n-2],ra=Math.max(1,q[2]*0.5);ctx.fillStyle=rgb(col,0.45);for(const sd of[-1,1])disco(q[0]-sn*sd*(q[2]+ra*0.6),q[1]+cs*sd*(q[2]+ra*0.6),ra+0.6);ctx.fillStyle=rgb(col,1);for(const sd of[-1,1])disco(q[0]-sn*sd*(q[2]+ra*0.4),q[1]+cs*sd*(q[2]+ra*0.4),ra-0.2)}
   // coraza: placas oscuras sobre el lomo; con mucha coraza, púas
   if(G.coraza>0&&!gris){ctx.fillStyle=rgb(col,0.6);for(let i=1;i<n-1;i+=2)disco(pts[i][0],pts[i][1],pts[i][2]*0.75);
     if(G.coraza>0.5){ctx.fillStyle='#e8e8f0';for(let i=1;i<n-1;i+=2)for(const sd of[-1,1])ctx.fillRect(Math.round(pts[i][0]-sn*sd*(pts[i][2]+2)),Math.round(pts[i][1]+cs*sd*(pts[i][2]+2)),1,1)}}
@@ -180,7 +191,7 @@ function gusano(px,py,e,ficha,t,gris,alfa){
     if(G.antenas>0){ctx.fillStyle=rgb(col,0.7);const la=2+Math.round(G.antenas*L*0.3);for(const sd of[-1,1])for(let k=1;k<=la;k++){const a=e.dir+sd*(0.7+Math.sin(t*3+sd)*0.15);ctx.fillRect(Math.round(h[0]+Math.cos(a)*(r+k)),Math.round(h[1]+Math.sin(a)*(r+k)),1,1)}}
   }
   if(L>=9&&!gris){ // ojos de planaria
-    for(const s of[-1,1]){const ex=Math.round(h[0]-sn*s*r*0.55-cs*r*0.2),ey=Math.round(h[1]+cs*s*r*0.55-sn*r*0.2);
+    for(const s of[-1,1]){const ex=Math.round(h[0]-sn*s*r*0.5-cs*r*0.7),ey=Math.round(h[1]+cs*s*r*0.5-sn*r*0.7);
       const to=(L>=14?2:1)+(G.vista>0.3?1:0)+(G.vista>0.7?1:0);ctx.fillStyle=G.cazador?'#ffd0d0':'#fff';ctx.fillRect(ex-(to>2?1:0),ey-(to>2?1:0),to,to);ctx.fillStyle=G.cazador?'#c00':'#111';ctx.fillRect(ex+(cs>0?(L>=14?1:0):0),ey+(sn>0?(L>=14?1:0):0),1,1)}}
   // si lleva una piedra, se ve en su mano (o junto a la cabeza)
   if((e.fl&128)&&!gris){const m=mano||[h[0]+cs*(r+2),h[1]+sn*(r+2)],mx=Math.round(m[0]),my=Math.round(m[1]);ctx.fillStyle='#3a3f4a';ctx.fillRect(mx-1,my-1,4,4);ctx.fillStyle='#b9c0cc';ctx.fillRect(mx,my,2,2);ctx.fillStyle='#e9eef5';ctx.fillRect(mx,my,1,1)}
@@ -227,7 +238,7 @@ function dibujar(t){
     if(e.tipo==='muere'){gusano(s[0],s[1]+k*3,{dir:e.dir,fl:0,mov:0},e.ficha,t,true,1-k);ctx.fillStyle='rgba(255,255,255,'+(1-k)+')';const y=Math.round(s[1]-8-k*8),x=Math.round(s[0]);ctx.fillRect(x-1,y-1,1,1);ctx.fillRect(x+1,y-1,1,1);ctx.fillRect(x,y,1,1);ctx.fillRect(x-1,y+1,1,1);ctx.fillRect(x+1,y+1,1,1)}
     else{ctx.fillStyle='rgba(255,240,150,'+(1-k)+')';const R=3+k*10;for(let a=0;a<8;a++)ctx.fillRect(Math.round(s[0]+Math.cos(a*0.785+k)*R),Math.round(s[1]+Math.sin(a*0.785+k)*R),1,1)}}
   // noche
-  if(D){const fase=(NF?((tf%NF)/NF):((t/20)%1))*6.2832+cam.x/WU*6.2832,luz=Math.sin(fase),a=Math.max(0,Math.min(1,0.5-luz*1.6))*0.5;
+  if(D){const fase=(NF?((tf%NF)/NF):((t/20)%1))*6.2832+cam.x/WU*6.2832,luz=Math.sin(fase),a=Math.max(0,Math.min(1,0.5-luz*1.6))*0.36;
     if(a>0.01){ctx.fillStyle='rgba(8,14,56,'+a.toFixed(3)+')';ctx.fillRect(0,0,GW,GH)}
     horaTxt=luz>0.15?'de día':luz<-0.15?'de noche':(Math.cos(fase)>0?'amanece':'atardece')}
   return enPantalla}
@@ -251,7 +262,7 @@ function calcularGrupos(){grupos=[];if(!NF)return;const B=30,m=new Map(),o=FO[0]
   for(let k=0;k<n;k++){const p=o+2+k*8,x=(F[p+2]|F[p+3]<<8)/16,y=(F[p+4]|F[p+5]<<8)/16,key=Math.floor(x/B)+','+Math.floor(y/B);const g=m.get(key)||{n:0,x:0,y:0};g.n++;g.x+=x;g.y+=y;m.set(key,g)}
   grupos=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,12).map(g=>({x:g.x/g.n,y:g.y/g.n,n:g.n}))}
 function irAGrupo(){if(!grupos.length){aviso(D&&!D.hay_animales?'Todavía no hay animales. Los platelmintos aparecen en el año '+D.prehistoria+'.':'No quedan animales vivos en el planeta.',4000);return}
-  const g=grupos[grupoI%grupos.length];grupoI++;soltar();cam.x=g.x;cam.y=g.y;if(cam.z<8)cam.z=10;aviso(g.n+' animales en esta zona',2000)}
+  const g=grupos[grupoI%grupos.length];grupoI++;soltar();cam.x=g.x;cam.y=g.y;if(cam.z<8)cam.z=12;aviso(g.n+' animales en esta zona',2000)}
 function dibujarMini(){const c=$('minimapa'),x=c.getContext('2d'),im=x.createImageData(116,60),N=MW*MH;
   for(let j=0;j<60;j++)for(let i=0;i<116;i++){const ci=Math.floor(i/116*MW),cj=Math.floor(j/60*MH),k=cj*MW+ci,t=T[2*N+k],r=T[k];
     const col=(t&4)?C.hieloT:(t&3)===1?(T[N+k]>30?C.musgo2:C.t2):(t&3)===2?C.lago:r>110?C.m1:r>70?C.m3:C.m4;const p=(j*116+i)*4;im.data[p]=col[0];im.data[p+1]=col[1];im.data[p+2]=col[2];im.data[p+3]=255}
@@ -283,7 +294,7 @@ lienzo.addEventListener('pointerup',finDedo);lienzo.addEventListener('pointercan
 lienzo.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15)},{passive:false});
 function tocar(px,py){if(!NF)return;const ux=cam.x+(px/PS-GW/2)/cam.z,uy=cam.y+(py/PS-GH/2)/cam.z,f=Math.floor(tf)%NF,o=FO[f],n=F[o]|F[o+1]<<8;let mejor=-1,md=Math.max(2.5,14/cam.z);
   for(let k=0;k<n;k++){const p=o+2+k*8;let dx=(F[p+2]|F[p+3]<<8)/16-ux;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;const d=Math.hypot(dx,(F[p+4]|F[p+5]<<8)/16-uy);if(d<md){md=d;mejor=F[p]|F[p+1]<<8}}
-  if(mejor>=0){seguir=mejor;$('ficha').style.display='block';$('aviso').style.display='none';if(cam.z<6)cam.z=10}else soltar()}
+  if(mejor>=0){seguir=mejor;$('ficha').style.display='block';$('aviso').style.display='none';if(cam.z<6)cam.z=12}else soltar()}
 // --- datos ---
 async function cargar(primera){
   const r=await fetch('escenas.json?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('sin datos');const d=await r.json();
@@ -293,7 +304,7 @@ async function cargar(primera){
   let o=0;for(let k=0;k<NF;k++){FO.push(o);o+=2+(F[o]|F[o+1]<<8)*8}
   mfA=mfB=-1;ultimoF=-1;tf=0;efectos=[];cX=1e9;calcularGrupos();dibujarMini();
   if(idSeg>=0){seguir=TAB.findIndex(x=>x[0]===idSeg);if(seguir<0)soltar('El animal que seguías ya no está.')}
-  if(primera){cam.z=10;if(grupos.length){cam.x=grupos[0].x;cam.y=grupos[0].y;grupoI=1}else{cam.x=WU/2;cam.y=HU/2;cam.z=Math.max(zMin(),0.25);aviso(d.hay_animales?'No quedan animales vivos.':'Todavía no hay animales. Los platelmintos aparecen en el año '+d.prehistoria+'. Mientras, recorre el planeta.',9000)}}}
+  if(primera){cam.z=12;if(grupos.length){cam.x=grupos[0].x;cam.y=grupos[0].y;grupoI=1}else{cam.x=WU/2;cam.y=HU/2;cam.z=Math.max(zMin(),0.25);aviso(d.hay_animales?'No quedan animales vivos.':'Todavía no hay animales. Los platelmintos aparecen en el año '+d.prehistoria+'. Mientras, recorre el planeta.',9000)}}}
 let ultimaCarga=0;
 setInterval(async()=>{if(document.hidden||!D)return;try{const e=await(await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();if(e.dia_actual!==D.dia&&Date.now()-ultimaCarga>300000){ultimaCarga=Date.now();await cargar(false)}}catch(x){}},60000);
 let antes=performance.now(),cuadro=0;
