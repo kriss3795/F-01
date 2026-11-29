@@ -6,21 +6,31 @@ body{margin:0;background:#0b1024;color:#e8ecff;font:16px/1.5 system-ui,sans-seri
 header{position:sticky;top:0;background:#141b3c;padding:12px;border-bottom:2px solid #2b3670}
 h1{margin:0 0 8px;font-size:20px}
 .fila{display:flex;gap:8px;flex-wrap:wrap}
+button.on{outline:2px solid #ffd166}
+#arch a{color:#9fc0ff;margin-right:10px}
 button,a.boton{background:#2b3670;color:#fff;border:0;border-radius:8px;padding:12px 14px;font:inherit;text-decoration:none;min-height:44px;box-sizing:border-box}
 #msg{margin:8px 0 0;color:#7dffb0;font-size:15px;min-height:1.4em}
 #texto{white-space:pre-wrap;word-break:break-word;padding:14px;margin:0;font:15px/1.55 system-ui,sans-serif}
 </style></head><body>
 <header><h1>Bitácora de F-01</h1>
 <div class="fila"><button id="copiar">Copiar todo</button><button id="bajarTxt">Descargar texto</button><button id="bajarDatos">Descargar datos</button><a class="boton" href="./">Volver al mundo</a></div>
-<p id="msg">Cargando…</p></header>
+<div class="fila" style="margin-top:8px"><button id="verB" class="on">Sucesos</button><button id="verC">Crónica detallada</button><button id="bajarCron">Descargar crónica en datos</button></div>
+<p id="msg">Cargando…</p><p id="arch" style="margin:4px 0 0;font-size:14px"></p></header>
 <pre id="texto"></pre>
 <script>
-const $=id=>document.getElementById(id);let TXT='',DATOS='';
+const $=id=>document.getElementById(id);let TXT='',DATOS='',BIT='',CRON='',modo='b';
 const decir=t=>{$('msg').textContent=t};
+async function trae(n){const r=await fetch(n+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return await r.text()}
+function mostrar(){TXT=modo==='b'?BIT:CRON;$('texto').textContent=TXT;$('verB').classList.toggle('on',modo==='b');$('verC').classList.toggle('on',modo==='c');
+  decir(TXT?TXT.split('\n').length+' líneas. '+(modo==='b'?'Sucesos anotados por el mundo.':'Crónica detallada: estado completo, censo y cambios, muestra por muestra.'):(modo==='b'?'La bitácora aún no está lista. Prueba en unos minutos.':'La crónica detallada aún no tiene muestras. Prueba en unos minutos.'))}
 async function cargar(){
-  try{const r=await fetch('bitacora.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;TXT=await r.text();$('texto').textContent=TXT;decir(TXT.split('\n').length+' líneas. Se actualiza sola cada pocos minutos en el servidor.')}
-  catch(e){decir('La bitácora aún no está lista. Prueba en unos minutos.')}
-  try{const r=await fetch('bitacora.json?v='+Date.now(),{cache:'no-store'});if(r.ok)DATOS=await r.text()}catch(e){}}
+  try{BIT=await trae('bitacora.txt')}catch(e){}
+  try{CRON=await trae('cronica.txt')}catch(e){}
+  try{DATOS=await trae('bitacora.json')}catch(e){}
+  try{const ix=JSON.parse(await trae('cronica_indice.json'));if(ix.archivos&&ix.archivos.length)$('arch').innerHTML='Crónica anterior, comprimida: '+ix.archivos.map(a=>'<a href="'+encodeURI(a)+'" download>'+a.replace(/[<>&"]/g,'')+'</a>').join('')}catch(e){}
+  mostrar()}
+$('verB').onclick=()=>{modo='b';mostrar()};$('verC').onclick=()=>{modo='c';mostrar()};
+$('bajarCron').onclick=async()=>{try{bajar('cronica-f01.jsonl',await trae('cronica.jsonl'),'application/json');decir('Descargando cronica-f01.jsonl')}catch(e){decir('La crónica en datos aún no está lista.')}};
 function copiarViejo(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
 $('copiar').onclick=()=>{if(!TXT){decir('Todavía no hay nada que copiar.');return}
   const listo=()=>decir('Copiada. Pégala donde quieras analizarla.'),fallo=()=>decir('Este navegador no dejó copiar. Usa «Descargar texto».');

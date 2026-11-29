@@ -126,8 +126,12 @@ impl Mundo {
             if self.animales[k].infeccion == 0 && self.cepas.len() < 60_000 {
                 let firma = [self.rng.gen_range(0..4), self.rng.gen_range(0..4), self.rng.gen_range(0..4), self.rng.gen_range(0..4)];
                 let virulencia = 0.03 + self.rng.r#gen::<f32>() * 0.3;
-                self.cepas.push(crate::animales::Cepa { firma, virulencia, transmision: 0.3 + self.rng.r#gen::<f32>() * 0.5 });
-                self.animales[k].infeccion = self.cepas.len() as u16;
+                let transmision = 0.3 + self.rng.r#gen::<f32>() * 0.5;
+                // si ya venció a una cepa igual, la recuerda y no se enferma
+                if !self.animales[k].memoria_inmune.contains(&firma) {
+                    self.cepas.push(crate::animales::Cepa { firma, virulencia, transmision });
+                    self.animales[k].infeccion = self.cepas.len() as u16;
+                }
             }
         }
 

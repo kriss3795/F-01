@@ -17,22 +17,31 @@ Este repositorio contiene el código que las implementa.
 
 ## Estado
 
-**Día 1 decidido el 29 de noviembre de 2026.** Al procesar `servidor/DIA1`, el servidor compila esta
-versión, archiva los mundos de ensayo, crea el mundo definitivo (semilla 36) y congela el motor.
-Desde entonces:
+**Lanzamiento 2 (definitivo), decidido por Kriss el 29 de noviembre de 2026.** El primer lanzamiento
+duró menos de una hora: se descubrió que lo aprendido en vida se heredaba (herencia lamarckiana) y se
+relanzó corregido. Al procesar `servidor/DIA1`, el servidor compila esta versión, borra los mundos
+anteriores, crea el mundo definitivo (semilla 36) y congela el motor. Desde entonces:
 
 - El motor no se vuelve a compilar ni a reiniciar desde cero. Si la máquina se reinicia, retoma
   del último guardado; si no puede leerlo, se detiene y avisa: nunca crea otro mundo.
+  Solo un cambio del número en la primera línea de `servidor/DIA1` lanza un mundo nuevo.
 - El visor (`visor/`) sí puede mejorar: mirar no altera el mundo.
+- El cronista (`servidor/cronista.py`) solo lee lo que el motor publica y escribe la crónica
+  detallada (`cronica.txt` y `cronica.jsonl`): estado completo, censo de animales y cambios, muestra
+  por muestra. También puede mejorar sin tocar el mundo.
 - Los actos divinos van en `servidor/actos_divinos.json` (solo Kriss decide). Ejemplo:
   `[{"id":1,"acto":"meteorito","valor":0.3,"lat":10,"lon":20}]`.
   Actos: `meteorito`, `erupcion`, `brillo_sol`, `frecuencia_eventos`, `co2`, `sembrar`.
   Cada `id` se aplica una sola vez y queda en la bitácora.
 
-Lo que este mundo tiene: clima, química con conservación exacta, algas que evolucionan, eventos
-naturales, platelmintos con cerebro que crece, más de 45 genes, anatomía por mutación, objetos,
-patógenos y respiración. Lo que NO tiene (quedaría para un F-02): fuego, sonidos y señales,
-huevos y crianza, sexos separados, plantas terrestres con madera, tectónica y glaciaciones.
+Herencia: las crías reciben solo genes (mutación y recombinación). Lo adquirido en vida no se
+hereda: lo aprendido por el cerebro, la memoria inmune, las heridas, el desgaste y las reservas.
+
+Lo que este mundo tiene: clima con estaciones, química con conservación exacta, algas que
+evolucionan, eventos naturales, platelmintos con cerebro que crece y puede aprender, más de 45
+genes, anatomía por mutación, objetos, patógenos con memoria inmune, respiración y señales entre
+animales (nadie define qué significan). Lo que NO tiene: fuego, huevos y crianza, sexos separados,
+plantas terrestres con madera, tectónica y glaciaciones.
 
 ## Ponerlo a correr 24/7 en Oracle Cloud (gratis)
 

@@ -2,3 +2,4 @@ motor/target/
 *.bin
 *.bin.gz
 *.rec
+__pycache__/

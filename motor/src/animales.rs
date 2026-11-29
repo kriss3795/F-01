@@ -15,10 +15,11 @@ pub const ANCHO_CELDA: f32 = 10.0;
 pub const ALTO_CELDA: f32 = 8.66;
 
 /// Entradas del cerebro (sentidos y estados internos).
-pub const ENTRADAS: [&str; 17] = [
+pub const ENTRADAS: [&str; 18] = [
     "constante", "olor comida izq.", "olor comida der.", "luz", "energía", "dolor",
     "contacto", "tamaño del otro", "temperatura", "oscilador", "estómago", "parecido del otro",
     "seco adelante", "llevo un objeto", "hay piedras aquí", "rumbo del otro", "cercanía del otro",
+    "señal cercana",
 ];
 
 /// Rasgos de vida que pueden evolucionar. En el ancestro todos valen 0, salvo la grasa.
@@ -52,7 +53,7 @@ pub const GRASA: usize = 8;
 pub const LETARGO: usize = 9;
 pub const AGUIJON: usize = 10;
 /// Salidas del cerebro (acciones).
-pub const SALIDAS: [&str; 7] = ["avanzar", "girar", "comer", "aparearse", "atacar", "tomar", "soltar"];
+pub const SALIDAS: [&str; 8] = ["avanzar", "girar", "comer", "aparearse", "atacar", "tomar", "soltar", "señalar"];
 
 /// Tipos de apéndice que pueden aparecer por mutación (L107, L109). Ningún ancestro tiene ninguno.
 pub const APENDICES: [&str; 5] = ["aleta", "pata", "brazo", "pinza", "tentáculo"];
@@ -142,6 +143,17 @@ pub struct Animal {
     pub heridas: f32,
     pub dolor: f32,
     pub actividad: Vec<f32>,
+    /// Lo aprendido en vida: ajuste de cada conexión del cerebro. Muere con el animal; las crías
+    /// heredan solo los genes (L148: selección natural, no herencia de caracteres adquiridos).
+    #[serde(default)]
+    pub plastico: Vec<f32>,
+    /// Memoria inmune: firmas de las cepas que ya venció. Tampoco se hereda.
+    #[serde(default)]
+    pub memoria_inmune: Vec<[u8; 4]>,
+    /// Señal que está emitiendo (0 a 1). El ancestro no emite: su cerebro no tiene esa conexión.
+    /// Nadie define qué significa una señal; si sirve de algo, lo decide la selección (L251).
+    #[serde(default)]
+    pub senal: f32,
     pub g: GenAnimal,
     pub generacion: u32,
     pub hijos: u32,
@@ -190,7 +202,7 @@ impl GenAnimal {
         con(2, 1, 2.0); // olor a la derecha: gira a la derecha
         con(3, 0, 0.8); // la luz fuerte acelera (se aleja de ella)
         con(0, 2, 2.0); // intenta comer siempre
-        con(10, 1, 0.4); // oscilador: deambula
+        con(9, 1, 0.4); // oscilador: deambula
         con(4, 3, 1.5); // bien alimentado: busca pareja
         con(6, 3, 0.5);
         con(0, 3, -1.2);
@@ -486,6 +498,9 @@ impl Mundo {
                     heridas: 0.0,
                     dolor: 0.0,
                     actividad: vec![0.0; g.total_neuronas()],
+                    plastico: Vec::new(),
+                    memoria_inmune: Vec::new(),
+                    senal: 0.0,
                     g,
                     generacion: 0,
                     hijos: 0,
@@ -546,6 +561,8 @@ impl Mundo {
                 let mut otro: Option<(usize, f32)> = None;
                 // el más cercano a la vista: (índice, distancia, dx, dy). Sin el gen de vista, no se ve a nadie (L161).
                 let mut visto: Option<(usize, f32, f32, f32)> = None;
+                // la señal más fuerte que llega de los vecinos: se debilita con la distancia
+                let mut oido = 0.0f32;
                 let rango_vista = self.animales[k].g.rasgo[VISTA] * 10.0;
                 let (cx, cy) = (celda % self.mapa.ancho, celda / self.mapa.ancho);
                 // el contacto solo se percibe en los ticks en que el cerebro se actualiza (L426)
@@ -568,6 +585,10 @@ impl Mundo {
                                 }
                                 let ddy = self.animales[ju].y - y;
                                 let dist = (ddx * ddx + ddy * ddy).sqrt();
+                                let sj = self.animales[ju].senal;
+                                if sj > 0.0 {
+                                    oido = oido.max(sj / (1.0 + dist * 0.2));
+                                }
                                 let alcance = (largo + self.animales[ju].largo()) * 0.6 + 0.5;
                                 if dist < alcance && otro.map_or(true, |(_, d)| dist < d) {
                                     otro = Some((ju, dist));
@@ -590,7 +611,8 @@ impl Mundo {
                         let (cepa, sano) = if ia > 0 { (ia, j) } else { (ij, k) };
                         let c = self.cepas[cepa as usize - 1].clone();
                         let s = susceptibilidad(&self.animales[sano].g.inmune, &c.firma);
-                        if s > 0.0 && self.rng.r#gen::<f32>() < c.transmision * s * 0.25 {
+                        let recuerda = self.animales[sano].memoria_inmune.contains(&c.firma);
+                        if s > 0.0 && !recuerda && self.rng.r#gen::<f32>() < c.transmision * s * 0.25 {
                             let mut nueva = cepa;
                             // los patógenos mutan mucho más rápido que los animales (L228)
                             if self.cepas.len() < 60_000 && self.rng.r#gen::<f32>() < 0.01 {
@@ -644,7 +666,8 @@ impl Mundo {
                     ent[12] = if seco { 1.0 - a.g.terrestre } else { 0.0 };
                     ent[13] = if a.objeto > 0 { 1.0 } else { 0.0 };
                     ent[14] = if self.mapa.rocas[celda].iter().any(|&r| r > 0) { 1.0 } else { 0.0 };
-                    ent[10] = 0.0;
+                    // estómago: qué tan llenas están las reservas respecto de lo que caben
+                    ent[10] = (a.reserva as f32 / (a.cuerpo.max(1) as f32 * (0.6 + a.g.rasgo[GRASA] * 2.4))).min(1.5);
                     if let Some((_, dist, vx, vy)) = visto {
                         let ang = vy.atan2(vx) - dir;
                         ent[15] = ang.sin();
@@ -653,6 +676,7 @@ impl Mundo {
                     if otro.is_some() {
                         ent[6] = 1.0;
                     }
+                    ent[17] = oido;
                     if let Some(j) = otro.map(|o| o.0).or(visto.map(|v| v.0)) {
                         ent[7] = (self.animales[j].masa() / a.masa().max(1.0)).min(4.0);
                         let dc = (0..3).map(|q| (a.g.color[q] as f32 - self.animales[j].g.color[q] as f32).abs()).sum::<f32>();
@@ -668,9 +692,14 @@ impl Mundo {
                     buf.resize(total, 0.0);
                     let nueva = &mut buf;
                     nueva[..NE].copy_from_slice(&ent);
-                    for c in &a.g.conexiones {
+                    let aprende = a.g.aprendizaje > 0.0;
+                    if aprende && a.plastico.len() != a.g.conexiones.len() {
+                        a.plastico.resize(a.g.conexiones.len(), 0.0);
+                    }
+                    for (q, c) in a.g.conexiones.iter().enumerate() {
                         if c.activa {
-                            nueva[c.a as usize] += a.actividad[c.de as usize] * c.peso;
+                            let peso = if aprende { (c.peso + a.plastico[q]).clamp(-6.0, 6.0) } else { c.peso };
+                            nueva[c.a as usize] += a.actividad[c.de as usize] * peso;
                         }
                     }
                     for v in nueva.iter_mut().skip(NE) {
@@ -680,14 +709,15 @@ impl Mundo {
                         *v = v.clamp(-4.0, 4.0);
                     }
                     // aprendizaje hebbiano modulado por el cambio de energía (L148)
-                    if a.g.aprendizaje > 0.0 {
+                    // Lo aprendido se guarda aparte del genoma: sirve al animal mientras vive y no pasa a sus crías.
+                    if aprende {
                         let premio = (energia_antes - a.actividad[4]).clamp(-1.0, 1.0) - a.dolor * 0.5;
                         let eta = a.g.aprendizaje * premio * 0.01;
                         if eta != 0.0 {
                             let act = &a.actividad;
-                            for c in a.g.conexiones.iter_mut() {
+                            for (q, c) in a.g.conexiones.iter().enumerate() {
                                 if c.activa {
-                                    c.peso = (c.peso + eta * act[c.de as usize] * nueva[c.a as usize]).clamp(-6.0, 6.0);
+                                    a.plastico[q] = (a.plastico[q] + eta * act[c.de as usize] * nueva[c.a as usize]).clamp(-3.0, 3.0);
                                 }
                             }
                         }
@@ -707,6 +737,8 @@ impl Mundo {
                 let largo = a.largo();
                 let tomar = s(5) > 0.3;
                 let soltar = s(6) > 0.3;
+                let senal = s(7).max(0.0);
+                a.senal = senal;
                 // aletas ayudan en el agua, patas en tierra; sin patas, fuera del agua apenas se avanza
                 let en_agua = self.mapa.es_oceano[celda] || self.agua[celda] > 3_000;
                 let impulso = if en_agua { 1.0 + 0.8 * a.g.apendice(0).min(1.0) } else { 0.25 + 1.5 * a.g.apendice(1).min(1.0) };
@@ -729,6 +761,8 @@ impl Mundo {
                 if comer {
                     a.gasto += masa * 1e-6;
                 }
+                // señalar cuesta energía (L12)
+                a.gasto += masa * senal as f64 * 4e-6;
                 if atacar {
                     a.gasto += masa * 2e-5 * (1.0 + a.g.arma as f64);
                 }
@@ -933,6 +967,9 @@ impl Mundo {
             heridas: 0.0,
             dolor: 0.0,
             actividad: vec![0.0; g.total_neuronas()],
+            plastico: Vec::new(),
+            memoria_inmune: Vec::new(),
+            senal: 0.0,
             g,
             generacion,
             hijos: 0,
@@ -1000,7 +1037,7 @@ impl Mundo {
             let ahorro = if dormido { 1.0 - 0.7 * r[LETARGO] as f64 } else { 1.0 };
             // tejidos caros: músculo, coraza, armas, olfato y tolerancia térmica amplia también se pagan cada día
             let tejidos = (a.g.musculo * 0.5 + a.g.coraza * 0.2 + a.g.arma * 0.12 + a.g.olfato * 0.03 + (a.g.t_ancho - 3.0) / 40.0
-                + a.g.terrestre * 0.1 + a.g.uv * 0.05 + r[BRANQUIAS] * 0.15) as f64;
+                + a.g.terrestre * 0.1 + a.g.uv * 0.05 + r[BRANQUIAS] * 0.15 + a.g.aprendizaje * 0.5 + a.g.regeneracion * 0.1) as f64;
             let enfermo = if a.infeccion > 0 { 1.3 } else { 1.0 };
             let basal = 0.11 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia + rasgos_costo + tejidos) * ahorro * enfermo;
             // algas simbiontes (L483): con luz y nutrientes del agua, fabrican alimento dentro del animal
@@ -1041,7 +1078,15 @@ impl Mundo {
                     causa = 9;
                 }
                 if self.rng.r#gen::<f32>() < 0.06 + (1.0 - s) * 0.3 {
+                    // la vence y la recuerda (hasta 4 cepas): inmunidad adquirida, que no se hereda
+                    let firma = c.firma;
                     a.infeccion = 0;
+                    if !a.memoria_inmune.contains(&firma) {
+                        if a.memoria_inmune.len() >= 4 {
+                            a.memoria_inmune.remove(0);
+                        }
+                        a.memoria_inmune.push(firma);
+                    }
                 }
             }
             if dt > 1.5 {
