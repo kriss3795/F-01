@@ -2,12 +2,23 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo sin dependencias",
-  "buildCommand": "rm -rf public && mkdir public && cp visor/*.html visor/*.png visor/*.webmanifest visor/sw.js public/",
+  "buildCommand": "mkdir -p public; (pwd; ls -la; echo ---; ls -la visor) > public/diag.txt 2>&1; cp visor/* public/ 2>> public/diag.txt; ls -la public >> public/diag.txt; true",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/(.*)", "destination": "http://34-136-66-193.sslip.io/$1" }
+    {
+      "source": "/(.*)",
+      "destination": "http://34-136-66-193.sslip.io/$1"
+    }
   ],
   "headers": [
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
   ]
 }
