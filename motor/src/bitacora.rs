@@ -45,7 +45,7 @@ impl Bitacora {
         let celda_de = |a: &crate::animales::Animal| m.celda_de(a.x, a.y);
         if m.dia == d1 + 1 {
             self.anotar(m, "platelmintos", "animal", "Aparecen los platelmintos",
-                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen unas 18 neuronas: siguen el olor de la comida y evitan lo seco. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
+                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen 22 neuronas: siguen el olor de la comida y evitan lo seco. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
                 m.animales.first().map(celda_de));
         }
         let n = m.animales.len();
@@ -106,6 +106,34 @@ impl Bitacora {
                         &format!("Un animal tiene {} neuronas y {} conexiones.", a.g.total_neuronas(), a.g.conexiones.len()), Some(celda_de(a)));
                 }
             }
+        }
+        // anatomía nueva: un tipo de apéndice se considera establecido cuando lo llevan 30 animales o más
+        for (tipo, nombre, para) in [
+            (0u8, "aletas", "Ayudan a nadar más rápido."),
+            (1, "patas", "Sirven para avanzar fuera del agua."),
+            (2, "brazos", "Con ellos se puede tomar y cargar objetos, como las piedras del fondo."),
+            (3, "pinzas", "Hacen más fuertes los ataques."),
+            (4, "tentáculos", "Permiten atrapar más comida de una vez."),
+        ] {
+            let mut con = m.animales.iter().filter(|a| a.g.partes.iter().any(|p| p.tipo == tipo && p.tam >= 0.1));
+            if let Some(primero) = con.next() {
+                if con.count() >= 29 {
+                    self.anotar(m, &format!("apendice{tipo}"), "hito", &format!("Aparecen animales con {nombre}"),
+                        &format!("Una mutación creó un apéndice nuevo y el linaje que lo lleva ya suma más de 30 animales. {para}"), Some(celda_de(primero)));
+                }
+            }
+        }
+        if c.objetos_tomados > 0 {
+            self.anotar(m, "objeto1", "hito", "Un animal toma un objeto",
+                "Por primera vez un animal con brazos levanta una piedra del fondo. No sabe para qué sirve.", m.ultimo_objeto);
+        }
+        if c.golpes_con_objeto > 0 {
+            self.anotar(m, "herramienta1", "hito", "Primer golpe con una herramienta",
+                "Un animal ataca a otro mientras sostiene una piedra: el golpe es más fuerte. Si eso le ayuda a sobrevivir, sus descendientes lo repetirán.", m.ultima_caza.map(|x| x.1).or(m.ultimo_objeto));
+        }
+        if c.golpes_con_objeto >= 2000 {
+            self.anotar(m, "herramientas", "hito", "El uso de herramientas se vuelve común",
+                "Ya van dos mil golpes dados con piedras: hay linajes que cargan su herramienta.", m.ultimo_objeto);
         }
         let sexual = prom(&|a| a.g.sexual as f64);
         if sexual >= 0.6 {

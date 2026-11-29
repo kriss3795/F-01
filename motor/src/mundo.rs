@@ -112,6 +112,7 @@ pub struct Mundo {
     pub contadores: Contadores,
     pub max_generacion: u32,
     pub ultima_caza: Option<(u64, usize, f32)>,
+    pub ultimo_objeto: Option<usize>,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
     pub dia_uno: Option<u64>,
 
@@ -186,6 +187,7 @@ impl Mundo {
             contadores: Contadores::default(),
             max_generacion: 0,
             ultima_caza: None,
+            ultimo_objeto: None,
             dia_uno: None,
             aerosol: 0.0,
             nino: 0.0,

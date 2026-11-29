@@ -50,13 +50,14 @@ impl Mundo {
                     let i = g.tabla.len() as u16;
                     g.indices.insert(a.id, i);
                     g.tabla.push(format!(
-                        "[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]",
+                        "[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},[{}]]",
                         a.id, a.g.color[0], a.g.color[1], a.g.color[2], a.generacion, a.nacido,
                         a.g.total_neuronas(), a.g.conexiones.iter().filter(|c| c.activa).count(),
                         (a.g.sexual * 100.0) as u32, (a.g.dig_carne * 100.0) as u32, (a.g.tamano * 100.0) as u32,
                         (a.largo() * 100.0) as u32, (a.reserva as f32 / a.cuerpo.max(1) as f32 * 100.0) as u32,
                         (a.g.coraza * 100.0) as u32, (a.g.arma * 100.0) as u32, (a.g.terrestre * 100.0) as u32,
-                        (a.g.musculo * 100.0) as u32, (a.g.olfato * 100.0) as u32, (a.g.aprendizaje * 1000.0) as u32
+                        (a.g.musculo * 100.0) as u32, (a.g.olfato * 100.0) as u32, (a.g.aprendizaje * 1000.0) as u32,
+                        a.g.partes.iter().map(|p| format!("[{},{},{}]", p.tipo, (p.tam * 100.0) as u32, (p.pos * 100.0) as u32)).collect::<Vec<_>>().join(",")
                     ));
                     i
                 }

@@ -47,6 +47,7 @@ impl Mundo {
                     self.morir(k, 8);
                 }
             }
+            self.soltar_objetos_de_muertos();
             self.animales.retain(|a| a.cuerpo > 0);
         }
         total

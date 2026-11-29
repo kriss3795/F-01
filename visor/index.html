@@ -138,9 +138,16 @@ function gusano(px,py,e,ficha,t,gris,alfa){
     const ancho=L*0.17*G.grosor*(s<0.15?0.55+s*3:s>0.8?G.cabeza:1);pts.push([px+cs*(s-0.5)*L-sn*w,py+sn*(s-0.5)*L+cs*w,Math.max(0.8,ancho)])}
   ctx.globalAlpha=alfa;
   ctx.fillStyle='rgba(0,20,40,.28)';for(const p of pts)disco(p[0]+1,p[1]+2,p[2]);
-  // patas: aparecen cuando el linaje se adapta a tierra firme
-  if(G.patas>0&&!gris){ctx.fillStyle=rgb(col,0.5);const lp=1+Math.round(G.patas*L*0.22);for(let i=1;i<n-1;i+=2){const q=pts[i],sw=Math.sin(t*12+i*2+ficha[0])*1.2;
-    for(const sd of[-1,1])for(let k=1;k<=lp;k++)ctx.fillRect(Math.round(q[0]-sn*sd*(q[2]+k)+cs*sw*sd*k/lp),Math.round(q[1]+cs*sd*(q[2]+k)+sn*sw*sd*k/lp),1,1)}}
+  // apéndices: cada uno se dibuja donde y como dice el genoma (aleta, pata, brazo, pinza, tentáculo)
+  let mano=null;
+  if(!gris)for(const pa of(ficha[19]||[])){const tp=pa[0],tm=pa[1]/100,q=pts[Math.min(n-1,Math.round(pa[2]/100*(n-1)))],lg=Math.max(2,Math.round(tm*L*0.9+1));
+    for(const sd of[-1,1]){const bx=q[0]-sn*sd*q[2],by=q[1]+cs*sd*q[2];
+      if(tp===0){ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+40)),1);const ab=Math.sin(t*7+ficha[0])*0.25;for(let k=1;k<=lg;k++){const a=e.dir+sd*(2.1+ab);for(let w=0;w<Math.max(1,lg-k);w++)ctx.fillRect(Math.round(bx+Math.cos(a)*k-cs*w),Math.round(by+Math.sin(a)*k-sn*w),1,1)}}
+      else if(tp===1){ctx.fillStyle=rgb(col,0.5);const sw=Math.sin(t*12+pa[2]+ficha[0]+(sd>0?3.14:0))*0.5*(e.mov>0.02?1:0.2);for(let k=1;k<=lg;k++){const a=e.dir+sd*(1.57-sw);ctx.fillRect(Math.round(bx+Math.cos(a)*k),Math.round(by+Math.sin(a)*k),1,1)}}
+      else if(tp===2){ctx.fillStyle=rgb(col,0.7);const a=e.dir+sd*(0.75+Math.sin(t*4+sd)*0.12);let hx=bx,hy=by;for(let k=1;k<=lg+1;k++){hx=bx+Math.cos(a)*k;hy=by+Math.sin(a)*k;ctx.fillRect(Math.round(hx),Math.round(hy),1,1)}
+        ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+70)),1);ctx.fillRect(Math.round(hx),Math.round(hy),2,2);if(sd>0)mano=[hx,hy]}
+      else if(tp===3){ctx.fillStyle='#ffe3c2';const ab=0.5+Math.abs(Math.sin(t*5+ficha[0]))*0.3;for(const o of[-1,1])for(let k=1;k<=lg;k++){const a=e.dir+sd*0.9+o*ab*k/lg*0.6;ctx.fillRect(Math.round(bx+Math.cos(a)*(k+1)),Math.round(by+Math.sin(a)*(k+1)),1,1)}}
+      else{ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+25)),1);for(let k=1;k<=lg+2;k++){const a=e.dir+sd*(1.1+Math.sin(t*5+k*0.8+ficha[0])*0.35);ctx.fillRect(Math.round(bx+Math.cos(a)*k),Math.round(by+Math.sin(a)*k),1,1)}}}}
   ctx.fillStyle=G.coraza>0?rgb([70,70,80],1):rgb(col,0.45);for(const p of pts)disco(p[0],p[1],p[2]+1+(G.coraza>0.5?1:0));
   ctx.fillStyle=(e.fl&8)&&Math.sin(t*40)>0?'#fff':rgb(col,1);for(const p of pts)disco(p[0],p[1],p[2]);
   ctx.fillStyle=rgb(col.map(k=>Math.min(255,k+60)),1);for(let i=1;i<n-1;i++)disco(pts[i][0]-1*0,pts[i][1]-pts[i][2]*0.4,pts[i][2]*0.4);
@@ -158,10 +165,12 @@ function gusano(px,py,e,ficha,t,gris,alfa){
   if(L>=9&&!gris){ // ojos de planaria
     for(const s of[-1,1]){const ex=Math.round(h[0]-sn*s*r*0.55-cs*r*0.2),ey=Math.round(h[1]+cs*s*r*0.55-sn*r*0.2);
       ctx.fillStyle=G.cazador?'#ffd0d0':'#fff';ctx.fillRect(ex,ey,L>=14?2:1,L>=14?2:1);ctx.fillStyle=G.cazador?'#c00':'#111';ctx.fillRect(ex+(cs>0?(L>=14?1:0):0),ey+(sn>0?(L>=14?1:0):0),1,1)}}
+  // si lleva una piedra, se ve en su mano (o junto a la cabeza)
+  if((e.fl&128)&&!gris){const m=mano||[h[0]+cs*(r+2),h[1]+sn*(r+2)],mx=Math.round(m[0]),my=Math.round(m[1]);ctx.fillStyle='#3a3f4a';ctx.fillRect(mx-1,my-1,4,4);ctx.fillStyle='#b9c0cc';ctx.fillRect(mx,my,2,2);ctx.fillStyle='#e9eef5';ctx.fillRect(mx,my,1,1)}
   ctx.globalAlpha=1;return h}
 // El aspecto sale de los genes de cada animal: el visor no inventa nada.
 function rasgos(f){const u=(v,desde,hasta)=>Math.max(0,Math.min(1,((v||0)-desde)/(hasta-desde)));
-  return{grosor:0.75+(f[16]||30)/100*0.85,cabeza:1.05+Math.min(0.7,Math.max(0,f[6]-18)/40),coraza:u(f[13],12,80),arma:u(f[14],12,80),patas:u(f[15],20,90),antenas:u(f[17],220,400),cazador:f[9]>40}}
+  return{grosor:0.75+(f[16]||30)/100*0.85,cabeza:1.05+Math.min(0.7,Math.max(0,f[6]-22)/40),coraza:u(f[13],12,80),arma:u(f[14],12,80),antenas:u(f[17],220,400),cazador:f[9]>40}}
 function corazon(x,y){x=Math.round(x);y=Math.round(y);ctx.fillStyle='#ff6fa3';ctx.fillRect(x-2,y,2,2);ctx.fillRect(x+1,y,2,2);ctx.fillRect(x-2,y+1,5,2);ctx.fillRect(x-1,y+3,3,1);ctx.fillRect(x,y+4,1,1)}
 // --- cámara y pantalla ---
 function medir(){PS=Math.max(2,Math.round(innerWidth/200));GW=Math.ceil(innerWidth/PS);GH=Math.ceil(innerHeight/PS);lienzo.width=GW;lienzo.height=GH;cX=1e9}
@@ -215,9 +224,9 @@ function transiciones(f){ // quién nació y quién murió entre el cuadro anter
 const SIL=['ka','lu','mi','no','ra','te','su','vi','po','en','za','ri','mo','ul','be','ta','ne','so','li','ar'];
 function nombre(id){let s='',x=id*2654435761>>>0;for(let i=0;i<3;i++){s+=SIL[x%SIL.length];x=Math.floor(x/SIL.length)}return s[0].toUpperCase()+s.slice(1)}
 function actualizarFicha(e){const fi=TAB[seguir];if(!fi)return;const edad=Math.max(0,D.dia-fi[5]);
-  const hace=e.fl&2?'¡Atacando!':e.fl&8?'¡Lo están atacando!':e.fl&4?'Apareándose':(e.fl&48)?'Acaba de tener una cría':e.fl&1?'Comiendo algas':e.mov>0.02?'Explorando':'Descansando';
-  const dieta=fi[9]>40?'Cazador':fi[9]>20?'Come de todo':'Come algas y restos',rep=fi[8]>50?'Se aparea':'Se parte en dos';const G=rasgos(fi),nov=[];if(G.coraza>0)nov.push(G.coraza>0.5?'coraza con púas':'coraza');if(G.arma>0)nov.push('mandíbulas');if(G.patas>0)nov.push('patas');if(G.antenas>0)nov.push('antenas');if(fi[6]>18)nov.push('cerebro más grande');if((fi[18]||0)>=50)nov.push('aprende');
-  $('fichaTxt').innerHTML='<h3><i style="background:rgb('+fi[1]+','+fi[2]+','+fi[3]+')"></i>'+nombre(fi[0])+' <span style="font-weight:400;font-size:14px">#'+fi[0]+'</span></h3><p class="hace">'+hace+'</p><div class="barra"><div style="width:'+Math.min(100,fi[12])+'%"></div></div><p>Generación '+fi[4]+' · '+edad+' días de vida · mide '+(fi[11]/100).toFixed(2)+'</p><p>'+fi[6]+' neuronas, '+fi[7]+' conexiones · '+dieta+' · '+rep+'</p>'+(nov.length?'<p style="color:var(--vida)">Evolucionó: '+nov.join(', ')+'</p>':'')}
+  const hace=(e.fl&64)?'¡Golpeando con una piedra!':e.fl&2?'¡Atacando!':e.fl&8?'¡Lo están atacando!':e.fl&4?'Apareándose':(e.fl&48)?'Acaba de tener una cría':e.fl&1?'Comiendo algas':e.mov>0.02?'Explorando':'Descansando';
+  const dieta=fi[9]>40?'Cazador':fi[9]>20?'Come de todo':'Come algas y restos',rep=fi[8]>50?'Se aparea':'Se parte en dos';const G=rasgos(fi),nov=[];if(G.coraza>0)nov.push(G.coraza>0.5?'coraza con púas':'coraza');if(G.arma>0)nov.push('mandíbulas');const NP=['aletas','patas','brazos','pinzas','tentáculos'];for(let k=0;k<5;k++)if((fi[19]||[]).some(x=>x[0]===k))nov.push(NP[k]);if(G.antenas>0)nov.push('antenas');if(fi[6]>22)nov.push('cerebro más grande');if((fi[18]||0)>=50)nov.push('aprende');
+  $('fichaTxt').innerHTML='<h3><i style="background:rgb('+fi[1]+','+fi[2]+','+fi[3]+')"></i>'+nombre(fi[0])+' <span style="font-weight:400;font-size:14px">#'+fi[0]+'</span></h3><p class="hace">'+hace+'</p><div class="barra"><div style="width:'+Math.min(100,fi[12])+'%"></div></div><p>Generación '+fi[4]+' · '+edad+' días de vida · mide '+(fi[11]/100).toFixed(2)+'</p><p>'+fi[6]+' neuronas, '+fi[7]+' conexiones · '+dieta+' · '+rep+'</p>'+(nov.length?'<p style="color:var(--vida)">Evolucionó: '+nov.join(', ')+'</p>':'')+((e.fl&128)?'<p style="color:var(--oro)">Lleva una piedra</p>':'')}
 function soltar(msg){seguir=-1;$('ficha').style.display='none';if(msg)aviso(msg,3500)}
 let avisoT=0;function aviso(txt,ms){const a=$('aviso');a.textContent=txt;a.style.display='block';clearTimeout(avisoT);if(ms)avisoT=setTimeout(()=>a.style.display='none',ms)}
 function calcularGrupos(){grupos=[];if(!NF)return;const B=30,m=new Map(),o=FO[0],n=F[o]|F[o+1]<<8;

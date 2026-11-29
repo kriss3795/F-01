@@ -15,13 +15,25 @@ pub const ANCHO_CELDA: f32 = 10.0;
 pub const ALTO_CELDA: f32 = 8.66;
 
 /// Entradas del cerebro (sentidos y estados internos).
-pub const ENTRADAS: [&str; 13] = [
+pub const ENTRADAS: [&str; 15] = [
     "constante", "olor comida izq.", "olor comida der.", "luz", "energía", "dolor",
     "contacto", "tamaño del otro", "temperatura", "oscilador", "estómago", "parecido del otro",
-    "seco adelante",
+    "seco adelante", "llevo un objeto", "hay piedras aquí",
 ];
 /// Salidas del cerebro (acciones).
-pub const SALIDAS: [&str; 5] = ["avanzar", "girar", "comer", "aparearse", "atacar"];
+pub const SALIDAS: [&str; 7] = ["avanzar", "girar", "comer", "aparearse", "atacar", "tomar", "soltar"];
+
+/// Tipos de apéndice que pueden aparecer por mutación (L107, L109). Ningún ancestro tiene ninguno.
+pub const APENDICES: [&str; 5] = ["aleta", "pata", "brazo", "pinza", "tentáculo"];
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Parte {
+    pub tipo: u8,
+    /// tamaño relativo al cuerpo
+    pub tam: f32,
+    /// posición a lo largo del cuerpo: 0 = cola, 1 = cabeza
+    pub pos: f32,
+}
 const NE: usize = ENTRADAS.len();
 const NS: usize = SALIDAS.len();
 
@@ -73,6 +85,8 @@ pub struct GenAnimal {
     pub color: [u8; 3],
     pub neuronas: u16,
     pub conexiones: Vec<Conexion>,
+    /// anatomía: apéndices del cuerpo (vacío en el ancestro)
+    pub partes: Vec<Parte>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,6 +110,8 @@ pub struct Animal {
     pub g: GenAnimal,
     pub generacion: u32,
     pub hijos: u32,
+    /// objeto que lleva: 0 = nada; 1..=6 = una piedra (pedernal, granito, caliza, arcilla, pirita, hierro)
+    pub objeto: u8,
     /// lo que hizo en los últimos ticks (solo para el visor; no forma parte del estado)
     #[serde(skip)]
     pub accion: u8,
@@ -109,6 +125,8 @@ pub struct Contadores {
     pub presas_cazadas: u64,
     pub apareamientos_esteriles: u64,
     pub apareamientos_mismo_sexo: u64,
+    pub objetos_tomados: u64,
+    pub golpes_con_objeto: u64,
 }
 
 pub const CAUSAS: [&str; 9] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad", "catástrofe"];
@@ -161,7 +179,13 @@ impl GenAnimal {
             color: [210, 120, 90],
             neuronas: 0,
             conexiones: c,
+            partes: Vec::new(),
         }
+    }
+
+    /// tamaño total de los apéndices de un tipo (0 = aleta, 1 = pata, 2 = brazo, 3 = pinza, 4 = tentáculo)
+    pub fn apendice(&self, tipo: u8) -> f32 {
+        self.partes.iter().filter(|p| p.tipo == tipo).map(|p| p.tam).sum::<f32>().min(1.5)
     }
 
     pub fn total_neuronas(&self) -> usize {
@@ -183,7 +207,7 @@ impl GenAnimal {
         a.sort_unstable();
         let comunes = b.iter().filter(|x| a.binary_search(x).is_ok()).count();
         let distintas = a.len() + b.len() - 2 * comunes;
-        d + distintas as f32 * 0.1
+        d + distintas as f32 * 0.1 + (self.partes.len() as f32 - o.partes.len() as f32).abs() * 0.15
     }
 }
 
@@ -220,6 +244,28 @@ pub fn mutar(g: &mut GenAnimal, rng: &mut ChaCha8Rng, innov: &mut u32) {
         if rng.r#gen::<f32>() < m {
             g.color[k] = (g.color[k] as i32 + rng.gen_range(-20..=20)).clamp(0, 255) as u8;
         }
+    }
+    // anatomía (L109): los apéndices aparecen por mutación, se duplican, cambian y se pierden
+    for p in g.partes.iter_mut() {
+        p.tam = d(p.tam, 0.05, 0.03, 0.8, rng);
+        p.pos = d(p.pos, 0.08, 0.0, 1.0, rng);
+        if rng.r#gen::<f32>() < m * 0.03 {
+            p.tipo = rng.gen_range(0..APENDICES.len() as u8);
+        }
+    }
+    if rng.r#gen::<f32>() < m * 0.04 && g.partes.len() < 12 {
+        if !g.partes.is_empty() && rng.r#gen::<f32>() < 0.7 {
+            // duplicación: una copia de un apéndice existente, en otra posición
+            let mut c = g.partes[rng.gen_range(0..g.partes.len())].clone();
+            c.pos = rng.r#gen::<f32>();
+            g.partes.push(c);
+        } else {
+            g.partes.push(Parte { tipo: rng.gen_range(0..APENDICES.len() as u8), tam: 0.05 + rng.r#gen::<f32>() * 0.1, pos: rng.r#gen::<f32>() });
+        }
+    }
+    if rng.r#gen::<f32>() < m * 0.04 && !g.partes.is_empty() {
+        let k = rng.gen_range(0..g.partes.len());
+        g.partes.remove(k);
     }
     // cerebro: pesos, conexiones nuevas, neuronas nuevas
     for c in g.conexiones.iter_mut() {
@@ -279,6 +325,9 @@ pub fn recombinar(a: &GenAnimal, b: &GenAnimal, rng: &mut ChaCha8Rng) -> GenAnim
     e(&mut h.cria, b.cria, rng);
     e(&mut h.mutacion, b.mutacion, rng);
     e(&mut h.aprendizaje, b.aprendizaje, rng);
+    if rng.r#gen::<bool>() {
+        h.partes = b.partes.clone();
+    }
     if rng.r#gen::<bool>() {
         h.color = b.color;
     }
@@ -380,6 +429,7 @@ impl Mundo {
                     generacion: 0,
                     hijos: 0,
                     accion: 0,
+                    objeto: 0,
                 });
             }
         }
@@ -495,6 +545,8 @@ impl Mundo {
                     let adelante = punto(0.0);
                     let seco = !(self.mapa.es_oceano[adelante] || self.agua[adelante] > 3_000);
                     ent[12] = if seco { 1.0 - a.g.terrestre } else { 0.0 };
+                    ent[13] = if a.objeto > 0 { 1.0 } else { 0.0 };
+                    ent[14] = if self.mapa.rocas[celda].iter().any(|&r| r > 0) { 1.0 } else { 0.0 };
                     ent[10] = 0.0;
                     if let Some((j, _)) = otro {
                         ent[6] = 1.0;
@@ -549,7 +601,13 @@ impl Mundo {
                 let aparear = s(3) > 0.0;
                 let atacar = s(4) > 0.3;
                 let largo = a.largo();
-                let vel = avanzar * a.g.musculo * 0.6 * largo.sqrt() / (1.0 + a.g.coraza);
+                let tomar = s(5) > 0.3;
+                let soltar = s(6) > 0.3;
+                // aletas ayudan en el agua, patas en tierra; sin patas, fuera del agua apenas se avanza
+                let en_agua = self.mapa.es_oceano[celda] || self.agua[celda] > 3_000;
+                let impulso = if en_agua { 1.0 + 0.8 * a.g.apendice(0).min(1.0) } else { 0.25 + 1.5 * a.g.apendice(1).min(1.0) };
+                let lastre = 1.0 + a.g.coraza + if a.objeto > 0 { 0.3 } else { 0.0 };
+                let vel = avanzar * a.g.musculo * 0.6 * largo.sqrt() * impulso / lastre;
                 a.dir = (a.dir + girar * 0.3).rem_euclid(6.283);
                 let nx = (a.x + a.dir.cos() * vel).rem_euclid(ancho_mundo);
                 let ny = a.y + a.dir.sin() * vel;
@@ -567,8 +625,26 @@ impl Mundo {
                 if atacar {
                     a.gasto += masa * 2e-5 * (1.0 + a.g.arma as f64);
                 }
+                // tomar y soltar objetos: solo con brazos (L179, L397). Nadie sabe para qué sirven (L251).
+                if tomar && a.objeto == 0 && a.g.apendice(2) > 0.1 {
+                    a.gasto += masa * 1e-5;
+                    let rocas = &mut self.mapa.rocas[celda];
+                    if let Some(tipo) = (0..6).find(|&r| rocas[(r + a.id as usize) % 6] > 0).map(|r| (r + a.id as usize) % 6) {
+                        rocas[tipo] -= 1;
+                        a.objeto = tipo as u8 + 1;
+                        self.contadores.objetos_tomados += 1;
+                        self.ultimo_objeto = Some(celda);
+                    }
+                } else if soltar && a.objeto > 0 {
+                    self.mapa.rocas[celda][a.objeto as usize - 1] += 1;
+                    a.objeto = 0;
+                }
+                if a.objeto > 0 {
+                    a.accion |= 128;
+                    a.gasto += masa * 4e-6; // cargar cuesta (L250)
+                }
                 if let Some((j, _)) = otro {
-                    if atacar && a.g.arma + a.g.musculo > 0.35 {
+                    if atacar && a.g.arma + a.g.apendice(3) * 0.5 + a.g.musculo > 0.35 {
                         ataques.push((k, j));
                         a.accion |= 2;
                     }
@@ -586,6 +662,7 @@ impl Mundo {
             for (k, j) in parejas {
                 self.intentar_apareamiento(k, j);
             }
+            self.soltar_objetos_de_muertos();
             self.animales.retain(|a| a.cuerpo > 0);
             if self.grabacion.as_ref().is_some_and(|g| t % g.cada == 0) {
                 self.registrar_escenas();
@@ -601,7 +678,7 @@ impl Mundo {
             if a.reserva >= a.cuerpo {
                 return;
             }
-            let cap = (a.cuerpo as f64 * 0.0003).max(0.02);
+            let cap = (a.cuerpo as f64 * 0.0003).max(0.02) * (1.0 + a.g.apendice(4) as f64);
             (cap, a.g.dig_algas as f64, a.g.dig_restos as f64)
         };
         // Respuesta funcional de Holling tipo II: cuando la comida escasea cuesta más encontrarla,
@@ -638,7 +715,19 @@ impl Mundo {
         if self.animales[k].cuerpo <= 0 || self.animales[j].cuerpo <= 0 {
             return;
         }
-        let fuerza = self.animales[k].masa() * (0.2 + self.animales[k].g.arma) * self.animales[k].g.musculo;
+        // un objeto duro en un brazo golpea más fuerte (L242); el pedernal, más todavía (L241)
+        let at = &self.animales[k];
+        let herramienta = match at.objeto {
+            0 => 1.0,
+            1 => 2.2,
+            _ => 1.6,
+        };
+        if at.objeto > 0 {
+            self.contadores.golpes_con_objeto += 1;
+            self.animales[k].accion |= 64;
+        }
+        let at = &self.animales[k];
+        let fuerza = at.masa() * (0.2 + at.g.arma + at.g.apendice(3) * 0.5) * at.g.musculo * herramienta;
         let defensa = self.animales[j].masa() * (0.3 + self.animales[j].g.coraza);
         let dano = (fuerza / defensa.max(1.0)) * 0.05;
         let celda = self.celda_de(self.animales[j].x, self.animales[j].y);
@@ -721,6 +810,7 @@ impl Mundo {
             generacion,
             hijos: 0,
                     accion: 0,
+                    objeto: 0,
         };
         self.animales[k].hijos += 1;
         self.animales[k].accion |= if sexual { 16 } else { 32 };
@@ -771,7 +861,9 @@ impl Mundo {
             // metabolismo basal: Kleiber, sangre fría con Q10 (L110)
             let masa = a.masa() as f64;
             let q10 = 2f64.powf(((tl - 20.0) / 10.0) as f64).clamp(0.2, 4.0);
-            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5);
+            // cada apéndice cuesta mantenerlo (L12, L466)
+            let anatomia: f64 = a.g.partes.iter().map(|p| 0.02 + p.tam as f64 * 0.25).sum();
+            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia);
             a.gasto += basal;
             // estrés del ambiente
             let dt = ((tl - a.g.t_opt) / a.g.t_ancho).abs();
@@ -853,7 +945,19 @@ impl Mundo {
                 self.nacer(k, g, mitad, generacion, false);
             }
         }
+        self.soltar_objetos_de_muertos();
         self.animales.retain(|a| a.cuerpo > 0);
+    }
+
+    /// Al morir, lo que un animal llevaba queda en el suelo.
+    pub(crate) fn soltar_objetos_de_muertos(&mut self) {
+        for k in 0..self.animales.len() {
+            if self.animales[k].cuerpo <= 0 && self.animales[k].objeto > 0 {
+                let c = self.celda_de(self.animales[k].x, self.animales[k].y);
+                self.mapa.rocas[c][self.animales[k].objeto as usize - 1] += 1;
+                self.animales[k].objeto = 0;
+            }
+        }
     }
 
     pub fn materia_animal(&self) -> i64 {
