@@ -218,7 +218,7 @@ function dibujar(t){
   // animales
   const hayA=NF>0;let enPantalla=0,segE=null;
   if(hayA){const f=Math.floor(tf)%NF,fr=tf-Math.floor(tf);mapas(f);
-    if(f!==ultimoF){transiciones(f);ultimoF=f}
+    if(f!==ultimoF){if(f<ultimoF)efectos=[];transiciones(f);ultimoF=f}
     const o=FO[f],n=F[o]|F[o+1]<<8,vis=[],mx=GW/2/z+3,my=GH/2/z+3;
     for(let k=0;k<n;k++){const p=o+2+k*8,idx=F[p]|F[p+1]<<8;let dx=(F[p+2]|F[p+3]<<8)/16-cam.x;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;
       if(idx!==seguir&&(Math.abs(dx)>mx||Math.abs((F[p+4]|F[p+5]<<8)/16-cam.y)>my))continue;
@@ -241,6 +241,9 @@ function dibujar(t){
   if(D){const fase=(NF?((tf%NF)/NF):((t/20)%1))*6.2832+cam.x/WU*6.2832,luz=Math.sin(fase),a=Math.max(0,Math.min(1,0.5-luz*1.6))*0.36;
     if(a>0.01){ctx.fillStyle='rgba(8,14,56,'+a.toFixed(3)+')';ctx.fillRect(0,0,GW,GH)}
     horaTxt=luz>0.15?'de día':luz<-0.15?'de noche':(Math.cos(fase)>0?'amanece':'atardece')}
+  // el día grabado se repite: en vez de que los animales salten a su lugar de la mañana, la escena se funde
+  if(NF>1&&!pausa){const w=Math.max(0.5,Math.min(NF/4,0.7*30*vel/D.cada)),v=Math.max(0,1-tf/w,1-(NF-1-tf)/w);
+    if(v>0.01){ctx.fillStyle='rgba(6,10,26,'+Math.min(1,v).toFixed(3)+')';ctx.fillRect(0,0,GW,GH)}}
   return enPantalla}
 let horaTxt='';
 function transiciones(f){ // quién nació y quién murió entre el cuadro anterior y este
