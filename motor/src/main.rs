@@ -35,8 +35,8 @@ fn informe(m: &Mundo) -> String {
     for i in 0..n {
         let lat = m.mapa.latitud_fila[m.mapa.fila(i)];
         let t = m.temp_local(i);
-        tg += t * lat.cos();
-        w += lat.cos();
+        tg += t;
+        w += 1.0;
         if lat.abs() < 0.17 {
             t_ecuador += t;
             ne += 1;
@@ -48,7 +48,7 @@ fn informe(m: &Mundo) -> String {
     }
     let (mut hielo, mut area) = (0.0, 0.0);
     for i in 0..n {
-        let c = m.mapa.latitud_fila[m.mapa.fila(i)].cos();
+        let c = 1.0;
         area += c;
         if m.hielo[i] {
             hielo += c;

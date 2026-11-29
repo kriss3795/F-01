@@ -65,7 +65,7 @@ impl Default for Acta {
             dias_por_anio: 100,
             pasos_clima_por_dia: 4,
             inclinacion_eje_grados: 23.0,
-            fraccion_oceano: 0.70,
+            fraccion_oceano: 0.71,
             o2_inicial: 0.15,
             co2_inicial_ppm: 2000.0,
             ozono_inicial: 0.10,

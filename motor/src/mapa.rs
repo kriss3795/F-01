@@ -136,7 +136,9 @@ impl Mapa {
             .collect();
 
         let latitud_fila: Vec<f64> = (0..h)
-            .map(|y| (0.5 - (y as f64 + 0.5) / h as f64) * std::f64::consts::PI)
+            // filas de igual área (proyección cilíndrica de Lambert): cada celda representa la misma
+            // superficie real, así los polos no quedan agrandados y la proporción de tierra, agua y hielo es fiel
+            .map(|y| (1.0 - 2.0 * (y as f64 + 0.5) / h as f64).asin())
             .collect();
 
         // Rocas latentes: geología simple según relieve y un segundo ruido.

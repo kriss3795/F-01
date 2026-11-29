@@ -343,7 +343,7 @@ impl Mundo {
         // media global ponderada por área (cos de la latitud)
         let (mut suma, mut peso) = (0.0, 0.0);
         for i in 0..n {
-            let w = self.mapa.latitud_fila[self.mapa.fila(i)].cos();
+            let w = 1.0; // todas las celdas tienen la misma área
             suma += self.temp[i] as f64 * w;
             peso += w;
         }

@@ -264,7 +264,7 @@ $('rapido').onclick=e=>{vel=vel===1?4:1;e.target.classList.toggle('on',vel>1)};
 $('planeta').onclick=()=>{soltar();cam.z=zMin();cam.y=HU/2};
 $('cerrarFicha').onclick=()=>soltar();
 $('bitacora').onclick=()=>{const ev=(D.bitacora||[]).slice().reverse();$('eventos').innerHTML=ev.length?ev.map((e,i)=>'<div class="ev" data-i="'+i+'"><small>Año '+Math.floor(e.dia/D.dpa)+' · día '+(e.dia%D.dpa)+'</small><strong>'+esc(e.titulo)+'</strong><p>'+esc(e.texto)+'</p></div>').join(''):'<p>Todavía no ha pasado nada.</p>';$('panel').style.display='block';
-  $('eventos').onclick=x=>{const d=x.target.closest('.ev');if(!d)return;const e=ev[+d.dataset.i];if(e.lugar){soltar();cam.x=(e.lugar[1]+180)/360*WU;cam.y=(90-e.lugar[0])/180*HU;if(cam.z<3)cam.z=6;$('panel').style.display='none';aviso('Aquí ocurrió: '+e.titulo,3500)}}};
+  $('eventos').onclick=x=>{const d=x.target.closest('.ev');if(!d)return;const e=ev[+d.dataset.i];if(e.lugar){soltar();cam.x=(e.lugar[1]+180)/360*WU;cam.y=(1-Math.sin(e.lugar[0]*Math.PI/180))/2*HU;if(cam.z<3)cam.z=6;$('panel').style.display='none';aviso('Aquí ocurrió: '+e.titulo,3500)}}};
 $('cerrarPanel').onclick=()=>$('panel').style.display='none';
 // gestos: arrastrar, pellizcar, tocar
 const dedos=new Map();let toque=null,pinch=0;

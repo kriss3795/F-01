@@ -78,7 +78,7 @@ impl Historia {
         let n = m.temp.len();
         let (mut tg, mut wt) = (0.0, 0.0);
         for i in 0..n {
-            let c = m.mapa.latitud_fila[m.mapa.fila(i)].cos();
+            let c = 1.0;
             tg += m.temp_local(i) * c;
             wt += c;
         }
