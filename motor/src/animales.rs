@@ -1,0 +1,839 @@
+//! Fase 2: los platelmintos y todo animal que descienda de ellos.
+//! Cuerpo (Cap. 6), genoma (Cap. 7), cerebro que evoluciona y aprende (Cap. 8),
+//! sentidos (Cap. 9), acciones (Cap. 10), reproducción (Cap. 11) y muerte (Cap. 12).
+//! Un animal está hecho de la misma materia que las algas (unidades de fósforo con
+//! proporción de Redfield), así que el auditor sigue verificando conservación exacta.
+
+use crate::mundo::{Mundo, C_POR_P, N_POR_P};
+use rand::seq::SliceRandom;
+use rand::Rng;
+use rand_chacha::ChaCha8Rng;
+use serde::{Deserialize, Serialize};
+
+pub const ANCHO_CELDA: f32 = 50.0;
+pub const ALTO_CELDA: f32 = 43.3;
+
+/// Entradas del cerebro (sentidos y estados internos).
+pub const ENTRADAS: [&str; 13] = [
+    "constante", "olor comida izq.", "olor comida der.", "luz", "energía", "dolor",
+    "contacto", "tamaño del otro", "temperatura", "oscilador", "estómago", "parecido del otro",
+    "seco adelante",
+];
+/// Salidas del cerebro (acciones).
+pub const SALIDAS: [&str; 5] = ["avanzar", "girar", "comer", "aparearse", "atacar"];
+const NE: usize = ENTRADAS.len();
+const NS: usize = SALIDAS.len();
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Conexion {
+    pub de: u16,
+    pub a: u16,
+    pub peso: f32,
+    pub activa: bool,
+    /// número de origen histórico (L453)
+    pub innov: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GenAnimal {
+    /// largo adulto en unidades (el platelminto inicial mide 1)
+    pub tamano: f32,
+    pub t_opt: f32,
+    pub t_ancho: f32,
+    pub marino: f32,
+    /// tolerancia a vivir fuera del agua
+    pub terrestre: f32,
+    pub uv: f32,
+    /// fracción del cuerpo que es músculo
+    pub musculo: f32,
+    /// alcance del olfato, en celdas
+    pub olfato: f32,
+    /// eficiencia digestiva para algas, restos y carne (L55, L123)
+    pub dig_algas: f32,
+    pub dig_restos: f32,
+    pub dig_carne: f32,
+    /// fuerza de las armas (L121)
+    pub arma: f32,
+    pub coraza: f32,
+    /// energía invertida en reparar daño celular (L420)
+    pub reparacion: f32,
+    pub regeneracion: f32,
+    /// 0 = solo fisión, 1 = solo apareamiento
+    pub sexual: f32,
+    /// fracción del tamaño adulto para reproducirse
+    pub madurez: f32,
+    /// tamaño de cada cría como fracción del adulto
+    pub cria: f32,
+    pub mutacion: f32,
+    /// actualiza el cerebro cada 1, 2, 4 u 8 ticks (L426)
+    pub ritmo: u8,
+    /// tasa de aprendizaje (plasticidad, L148)
+    pub aprendizaje: f32,
+    pub color: [u8; 3],
+    pub neuronas: u16,
+    pub conexiones: Vec<Conexion>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Animal {
+    pub id: u64,
+    pub madre: u64,
+    pub nacido: u64,
+    pub x: f32,
+    pub y: f32,
+    pub dir: f32,
+    /// cuerpo y reservas, en unidades de fósforo
+    pub cuerpo: i64,
+    pub reserva: i64,
+    /// gasto pendiente (se liquida en enteros cada día)
+    pub gasto: f64,
+    /// daño celular acumulado (envejecimiento) y heridas
+    pub desgaste: f32,
+    pub heridas: f32,
+    pub dolor: f32,
+    pub actividad: Vec<f32>,
+    pub g: GenAnimal,
+    pub generacion: u32,
+    pub hijos: u32,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Contadores {
+    pub nacimientos_fision: u64,
+    pub nacimientos_sexuales: u64,
+    pub muertes: [u64; 8],
+    pub presas_cazadas: u64,
+    pub apareamientos_esteriles: u64,
+    pub apareamientos_mismo_sexo: u64,
+}
+
+pub const CAUSAS: [&str; 8] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad"];
+
+fn sigmoide(x: f32) -> f32 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+impl GenAnimal {
+    /// El genoma ancestral del Acta de Creación (A4, A5, L449).
+    pub fn ancestral(innov: &mut u32) -> GenAnimal {
+        let mut c = Vec::new();
+        let mut con = |de: usize, a: usize, peso: f32| {
+            *innov += 1;
+            c.push(Conexion { de: de as u16, a: (NE + a) as u16, peso, activa: true, innov: *innov });
+        };
+        con(0, 0, 0.6); // avanza
+        con(1, 1, -2.0); // olor a la izquierda: gira a la izquierda
+        con(2, 1, 2.0); // olor a la derecha: gira a la derecha
+        con(3, 0, 0.8); // la luz fuerte acelera (se aleja de ella)
+        con(0, 2, 2.0); // intenta comer siempre
+        con(10, 1, 0.4); // oscilador: deambula
+        con(4, 3, 1.5); // bien alimentado: busca pareja
+        con(6, 3, 0.5);
+        con(0, 3, -1.2);
+        con(12, 1, 2.5); // si adelante está seco, gira (L452: el agua se siente)
+        con(12, 0, -1.5); // y frena
+        GenAnimal {
+            tamano: 1.0,
+            t_opt: 18.0,
+            t_ancho: 8.0,
+            marino: 1.0,
+            terrestre: 0.0,
+            uv: 0.1,
+            musculo: 0.3,
+            olfato: 0.6,
+            dig_algas: 0.6,
+            dig_restos: 0.3,
+            dig_carne: 0.1,
+            arma: 0.0,
+            coraza: 0.0,
+            reparacion: 0.2,
+            regeneracion: 0.8,
+            sexual: 0.3,
+            madurez: 0.8,
+            cria: 0.3,
+            mutacion: 0.15,
+            ritmo: 2,
+            aprendizaje: 0.0,
+            color: [210, 120, 90],
+            neuronas: 0,
+            conexiones: c,
+        }
+    }
+
+    pub fn total_neuronas(&self) -> usize {
+        NE + NS + self.neuronas as usize
+    }
+
+    /// Distancia genética: diferencias de rasgos más genes neuronales no compartidos.
+    pub fn distancia(&self, o: &GenAnimal) -> f32 {
+        let d = (self.tamano - o.tamano).abs() / self.tamano.max(o.tamano)
+            + (self.t_opt - o.t_opt).abs() / 10.0
+            + (self.marino - o.marino).abs()
+            + (self.terrestre - o.terrestre).abs()
+            + (self.dig_carne - o.dig_carne).abs()
+            + (self.musculo - o.musculo).abs()
+            + (self.sexual - o.sexual).abs() * 0.5
+            + (self.color[0] as f32 - o.color[0] as f32).abs() / 255.0;
+        let mut a: Vec<u32> = self.conexiones.iter().map(|c| c.innov).collect();
+        let b: Vec<u32> = o.conexiones.iter().map(|c| c.innov).collect();
+        a.sort_unstable();
+        let comunes = b.iter().filter(|x| a.binary_search(x).is_ok()).count();
+        let distintas = a.len() + b.len() - 2 * comunes;
+        d + distintas as f32 * 0.1
+    }
+}
+
+/// Mutación (L128-L133, L139, L146).
+pub fn mutar(g: &mut GenAnimal, rng: &mut ChaCha8Rng, innov: &mut u32) {
+    let m = g.mutacion;
+    let d = |x: f32, s: f32, lo: f32, hi: f32, rng: &mut ChaCha8Rng| -> f32 {
+        if rng.r#gen::<f32>() < m { (x + (rng.r#gen::<f32>() - 0.5) * 2.0 * s).clamp(lo, hi) } else { x }
+    };
+    g.tamano = d(g.tamano, g.tamano * 0.15, 0.5, 400.0, rng);
+    g.t_opt = d(g.t_opt, 2.0, -10.0, 45.0, rng);
+    g.t_ancho = d(g.t_ancho, 1.0, 3.0, 20.0, rng);
+    g.marino = d(g.marino, 0.08, 0.0, 1.0, rng);
+    g.terrestre = d(g.terrestre, 0.06, 0.0, 1.0, rng);
+    g.uv = d(g.uv, 0.06, 0.0, 1.0, rng);
+    g.musculo = d(g.musculo, 0.05, 0.05, 0.7, rng);
+    g.olfato = d(g.olfato, 0.1, 0.1, 4.0, rng);
+    g.dig_algas = d(g.dig_algas, 0.06, 0.0, 0.9, rng);
+    g.dig_restos = d(g.dig_restos, 0.06, 0.0, 0.9, rng);
+    g.dig_carne = d(g.dig_carne, 0.06, 0.0, 0.9, rng);
+    g.arma = d(g.arma, 0.06, 0.0, 1.0, rng);
+    g.coraza = d(g.coraza, 0.06, 0.0, 1.0, rng);
+    g.reparacion = d(g.reparacion, 0.05, 0.0, 1.0, rng);
+    g.regeneracion = d(g.regeneracion, 0.05, 0.0, 1.0, rng);
+    g.sexual = d(g.sexual, 0.08, 0.0, 1.0, rng);
+    g.madurez = d(g.madurez, 0.05, 0.3, 1.0, rng);
+    g.cria = d(g.cria, 0.04, 0.05, 0.5, rng);
+    g.mutacion = d(g.mutacion, 0.02, 0.02, 0.5, rng);
+    g.aprendizaje = d(g.aprendizaje, 0.02, 0.0, 0.3, rng);
+    if rng.r#gen::<f32>() < m * 0.3 {
+        g.ritmo = [1u8, 2, 4, 8][rng.gen_range(0..4)];
+    }
+    for k in 0..3 {
+        if rng.r#gen::<f32>() < m {
+            g.color[k] = (g.color[k] as i32 + rng.gen_range(-20..=20)).clamp(0, 255) as u8;
+        }
+    }
+    // cerebro: pesos, conexiones nuevas, neuronas nuevas
+    for c in g.conexiones.iter_mut() {
+        if rng.r#gen::<f32>() < m {
+            c.peso = (c.peso + (rng.r#gen::<f32>() - 0.5) * 1.0).clamp(-6.0, 6.0);
+        }
+        if rng.r#gen::<f32>() < m * 0.05 {
+            c.activa = !c.activa;
+        }
+    }
+    let total = g.total_neuronas();
+    if rng.r#gen::<f32>() < m * 0.4 && g.conexiones.len() < 100_000 {
+        let de = rng.gen_range(0..total) as u16;
+        let a = rng.gen_range(NE..total) as u16;
+        *innov += 1;
+        g.conexiones.push(Conexion { de, a, peso: (rng.r#gen::<f32>() - 0.5) * 2.0, activa: true, innov: *innov });
+    }
+    if rng.r#gen::<f32>() < m * 0.15 && !g.conexiones.is_empty() && total < 10_000 {
+        // una neurona nueva parte una conexión existente en dos (L146)
+        let k = rng.gen_range(0..g.conexiones.len());
+        let nueva = total as u16;
+        g.neuronas += 1;
+        g.conexiones[k].activa = false;
+        let (de, a, p) = (g.conexiones[k].de, g.conexiones[k].a, g.conexiones[k].peso);
+        *innov += 1;
+        g.conexiones.push(Conexion { de, a: nueva, peso: 1.0, activa: true, innov: *innov });
+        *innov += 1;
+        g.conexiones.push(Conexion { de: nueva, a, peso: p, activa: true, innov: *innov });
+    }
+}
+
+/// Recombinación sexual: genes numéricos de uno u otro padre; conexiones alineadas por su número de origen.
+pub fn recombinar(a: &GenAnimal, b: &GenAnimal, rng: &mut ChaCha8Rng) -> GenAnimal {
+    let mut h = a.clone();
+    let e = |x: &mut f32, y: f32, rng: &mut ChaCha8Rng| {
+        if rng.r#gen::<bool>() {
+            *x = y
+        }
+    };
+    e(&mut h.tamano, b.tamano, rng);
+    e(&mut h.t_opt, b.t_opt, rng);
+    e(&mut h.t_ancho, b.t_ancho, rng);
+    e(&mut h.marino, b.marino, rng);
+    e(&mut h.terrestre, b.terrestre, rng);
+    e(&mut h.uv, b.uv, rng);
+    e(&mut h.musculo, b.musculo, rng);
+    e(&mut h.olfato, b.olfato, rng);
+    e(&mut h.dig_algas, b.dig_algas, rng);
+    e(&mut h.dig_restos, b.dig_restos, rng);
+    e(&mut h.dig_carne, b.dig_carne, rng);
+    e(&mut h.arma, b.arma, rng);
+    e(&mut h.coraza, b.coraza, rng);
+    e(&mut h.reparacion, b.reparacion, rng);
+    e(&mut h.regeneracion, b.regeneracion, rng);
+    e(&mut h.sexual, b.sexual, rng);
+    e(&mut h.madurez, b.madurez, rng);
+    e(&mut h.cria, b.cria, rng);
+    e(&mut h.mutacion, b.mutacion, rng);
+    e(&mut h.aprendizaje, b.aprendizaje, rng);
+    if rng.r#gen::<bool>() {
+        h.color = b.color;
+    }
+    // conexiones compartidas: peso de cualquiera de los dos; las propias de a se mantienen
+    let mut idx: Vec<(u32, usize)> = b.conexiones.iter().enumerate().map(|(i, c)| (c.innov, i)).collect();
+    idx.sort_unstable();
+    for c in h.conexiones.iter_mut() {
+        if let Ok(p) = idx.binary_search_by_key(&c.innov, |x| x.0) {
+            if rng.r#gen::<bool>() {
+                c.peso = b.conexiones[idx[p].1].peso;
+            }
+        }
+    }
+    h
+}
+
+impl Animal {
+    pub fn masa(&self) -> f32 {
+        (self.cuerpo + self.reserva) as f32
+    }
+    /// largo actual: el cuerpo plano crece como el cuadrado del largo
+    pub fn largo(&self) -> f32 {
+        (self.cuerpo as f32 / CUERPO_UNIDAD).sqrt().max(0.3)
+    }
+    pub fn adulto(&self) -> i64 {
+        (self.g.tamano * self.g.tamano * CUERPO_UNIDAD) as i64
+    }
+}
+
+/// Fósforo en el cuerpo de un animal de 1 unidad de largo.
+pub const CUERPO_UNIDAD: f32 = 300.0;
+
+pub struct Vecindario {
+    pub cabeza: Vec<i32>,
+    pub siguiente: Vec<i32>,
+    pub usadas: Vec<usize>,
+}
+
+impl Mundo {
+    pub fn celda_de(&self, x: f32, y: f32) -> usize {
+        let cx = ((x / ANCHO_CELDA).floor() as i64).rem_euclid(self.mapa.ancho as i64) as usize;
+        let cy = ((y / ALTO_CELDA).floor() as i64).clamp(0, self.mapa.alto as i64 - 1) as usize;
+        cy * self.mapa.ancho + cx
+    }
+
+    fn biomasa_celda(&self, i: usize) -> i64 {
+        self.linajes[i].iter().map(|l| l.bio).sum()
+    }
+
+    /// A2: 1.000 platelmintos en 10 zonas costeras marinas de distintas latitudes.
+    pub fn sembrar_platelmintos(&mut self, cantidad: usize, zonas: usize) {
+        let mut costas: Vec<usize> = (0..self.temp.len()).filter(|&i| self.mapa.es_costa[i] && !self.hielo[i]).collect();
+        costas.sort_by(|&a, &b| self.mapa.latitud_fila[self.mapa.fila(a)].partial_cmp(&self.mapa.latitud_fila[self.mapa.fila(b)]).unwrap());
+        // descartar costas polares
+        costas.retain(|&i| self.mapa.latitud_fila[self.mapa.fila(i)].to_degrees().abs() < 55.0);
+        let base = GenAnimal::ancestral(&mut self.innovacion);
+        let n_cuerpo = CUERPO_UNIDAD as i64;
+        for z in 0..zonas {
+            let i = costas[(z * costas.len() / zonas + costas.len() / (2 * zonas)).min(costas.len() - 1)];
+            let cx = (i % self.mapa.ancho) as f32 * ANCHO_CELDA + ANCHO_CELDA / 2.0;
+            let cy = self.mapa.fila(i) as f32 * ALTO_CELDA + ALTO_CELDA / 2.0;
+            for _ in 0..cantidad / zonas {
+                // la materia de cada platelminto sale del fósforo disuelto del mar (A3)
+                let total = n_cuerpo + n_cuerpo / 2;
+                let celda = self.celda_de(cx, cy);
+                let tomar_p = total.min(self.p_disp[celda]);
+                let faltan = total - tomar_p;
+                self.p_disp[celda] -= tomar_p;
+                // si el agua no alcanza, se toma del fondo de esa celda
+                self.p_prof[celda] -= faltan;
+                let n_total = total * N_POR_P;
+                let de_disp = n_total.min(self.n_disp[celda]);
+                self.n_disp[celda] -= de_disp;
+                self.n_prof[celda] -= n_total - de_disp;
+                self.co2 -= total * C_POR_P;
+                self.o2 += total * C_POR_P;
+                let mut g = base.clone();
+                let innov = &mut self.innovacion;
+                mutar(&mut g, &mut self.rng, innov);
+                let id = self.proximo_animal;
+                self.proximo_animal += 1;
+                let ang = self.rng.r#gen::<f32>() * 6.283;
+                let r = self.rng.r#gen::<f32>() * ANCHO_CELDA * 1.5;
+                self.animales.push(Animal {
+                    id,
+                    madre: u64::MAX,
+                    nacido: self.dia,
+                    x: (cx + ang.cos() * r).rem_euclid(self.mapa.ancho as f32 * ANCHO_CELDA),
+                    y: (cy + ang.sin() * r).clamp(1.0, self.mapa.alto as f32 * ALTO_CELDA - 1.0),
+                    dir: self.rng.r#gen::<f32>() * 6.283,
+                    cuerpo: n_cuerpo,
+                    reserva: n_cuerpo / 2,
+                    gasto: 0.0,
+                    desgaste: 0.0,
+                    heridas: 0.0,
+                    dolor: 0.0,
+                    actividad: vec![0.0; g.total_neuronas()],
+                    g,
+                    generacion: 0,
+                    hijos: 0,
+                });
+            }
+        }
+    }
+
+    /// Un día completo de vida animal: 600 ticks de comportamiento y una liquidación diaria.
+    pub fn paso_animales(&mut self, q_filas: &[f64]) {
+        if self.animales.is_empty() {
+            return;
+        }
+        let n_celdas = self.temp.len();
+        let mut vec = Vecindario { cabeza: vec![-1; n_celdas], siguiente: Vec::new(), usadas: Vec::new() };
+        let ancho_mundo = self.mapa.ancho as f32 * ANCHO_CELDA;
+        let alto_mundo = self.mapa.alto as f32 * ALTO_CELDA;
+        let tpd = self.acta.ticks_por_dia;
+        let mut buf: Vec<f32> = Vec::new();
+        let mut orden: Vec<usize> = Vec::new();
+        for t in 0..tpd {
+            // índice espacial: lista enlazada por celda
+            for &c in &vec.usadas {
+                vec.cabeza[c] = -1;
+            }
+            vec.usadas.clear();
+            vec.siguiente.clear();
+            vec.siguiente.resize(self.animales.len(), -1);
+            for (k, a) in self.animales.iter().enumerate() {
+                let c = self.celda_de(a.x, a.y);
+                if vec.cabeza[c] == -1 {
+                    vec.usadas.push(c);
+                }
+                vec.siguiente[k] = vec.cabeza[c];
+                vec.cabeza[c] = k as i32;
+            }
+            // orden de procesamiento al azar en cada tick (L476)
+            orden.clear();
+            orden.extend(0..self.animales.len());
+            orden.shuffle(&mut self.rng);
+            let fase_dia = (t as f32 / tpd as f32) * 6.283;
+            let mut ataques: Vec<(usize, usize)> = Vec::new();
+            let mut parejas: Vec<(usize, usize)> = Vec::new();
+            for &k in &orden {
+                if self.animales[k].cuerpo <= 0 {
+                    continue;
+                }
+                let tick_global = self.tick + t;
+                let ritmo = self.animales[k].g.ritmo.max(1) as u64;
+                let piensa = (tick_global + self.animales[k].id) % ritmo == 0;
+                let (x, y, dir) = (self.animales[k].x, self.animales[k].y, self.animales[k].dir);
+                let celda = self.celda_de(x, y);
+                // vecino más cercano en contacto (3x3 celdas: sin costuras en los bordes, L478)
+                let largo = self.animales[k].largo();
+                let mut otro: Option<(usize, f32)> = None;
+                let (cx, cy) = (celda % self.mapa.ancho, celda / self.mapa.ancho);
+                for dy in -1i64..=1 {
+                    let yy = cy as i64 + dy;
+                    if yy < 0 || yy >= self.mapa.alto as i64 {
+                        continue;
+                    }
+                    for dx in -1i64..=1 {
+                        let xx = (cx as i64 + dx).rem_euclid(self.mapa.ancho as i64) as usize;
+                        let mut j = vec.cabeza[yy as usize * self.mapa.ancho + xx];
+                        while j >= 0 {
+                            let ju = j as usize;
+                            if ju != k && self.animales[ju].cuerpo > 0 {
+                                let mut ddx = (self.animales[ju].x - x).abs();
+                                if ddx > ancho_mundo / 2.0 {
+                                    ddx = ancho_mundo - ddx;
+                                }
+                                let ddy = self.animales[ju].y - y;
+                                let dist = (ddx * ddx + ddy * ddy).sqrt();
+                                let alcance = (largo + self.animales[ju].largo()) * 0.6 + 0.5;
+                                if dist < alcance && otro.map_or(true, |(_, d)| dist < d) {
+                                    otro = Some((ju, dist));
+                                }
+                            }
+                            j = vec.siguiente[ju];
+                        }
+                    }
+                }
+                if piensa {
+                    let a = &self.animales[k];
+                    let olf = a.g.olfato * ANCHO_CELDA;
+                    let punto = |ang: f32| -> usize {
+                        let px = (x + (dir + ang).cos() * olf).rem_euclid(ancho_mundo);
+                        let py = (y + (dir + ang).sin() * olf).clamp(0.0, alto_mundo - 0.01);
+                        self.celda_de(px, py)
+                    };
+                    let olor = |c: usize| -> f32 {
+                        let mut v = self.biomasa_celda(c) as f32 * a.g.dig_algas + self.org[c] as f32 * a.g.dig_restos;
+                        if a.g.dig_carne > 0.2 {
+                            let mut j = vec.cabeza[c];
+                            while j >= 0 {
+                                v += self.animales[j as usize].cuerpo as f32 * a.g.dig_carne;
+                                j = vec.siguiente[j as usize];
+                            }
+                        }
+                        (1.0 + v / 50.0).ln()
+                    };
+                    let (oi, od) = (olor(punto(-0.5)), olor(punto(0.5)));
+                    let lon = x / ancho_mundo * 6.283;
+                    let luz = (q_filas[self.mapa.fila(celda)] as f32 / 400.0) * (fase_dia + lon).sin().max(0.0);
+                    let tl = self.temp_local(celda) as f32;
+                    let mut ent = [0f32; NE];
+                    ent[0] = 1.0;
+                    ent[1] = oi;
+                    ent[2] = od;
+                    ent[3] = luz;
+                    ent[4] = (a.reserva as f32 / a.cuerpo.max(1) as f32).min(2.0);
+                    ent[5] = a.dolor;
+                    ent[9] = ((tick_global as f32) * 0.05).sin();
+                    ent[8] = (tl - a.g.t_opt) / 10.0;
+                    let adelante = punto(0.0);
+                    let seco = !(self.mapa.es_oceano[adelante] || self.agua[adelante] > 3_000);
+                    ent[12] = if seco { 1.0 - a.g.terrestre } else { 0.0 };
+                    ent[10] = 0.0;
+                    if let Some((j, _)) = otro {
+                        ent[6] = 1.0;
+                        ent[7] = (self.animales[j].masa() / a.masa().max(1.0)).min(4.0);
+                        let dc = (0..3).map(|q| (a.g.color[q] as f32 - self.animales[j].g.color[q] as f32).abs()).sum::<f32>();
+                        ent[11] = 1.0 - (dc / 300.0).min(1.0);
+                    }
+                    let energia_antes = ent[4];
+                    let a = &mut self.animales[k];
+                    let total = a.g.total_neuronas();
+                    if a.actividad.len() != total {
+                        a.actividad.resize(total, 0.0);
+                    }
+                    buf.clear();
+                    buf.resize(total, 0.0);
+                    let nueva = &mut buf;
+                    nueva[..NE].copy_from_slice(&ent);
+                    for c in &a.g.conexiones {
+                        if c.activa {
+                            nueva[c.a as usize] += a.actividad[c.de as usize] * c.peso;
+                        }
+                    }
+                    for v in nueva.iter_mut().skip(NE) {
+                        *v = v.tanh();
+                    }
+                    for v in nueva.iter_mut().take(NE) {
+                        *v = v.clamp(-4.0, 4.0);
+                    }
+                    // aprendizaje hebbiano modulado por el cambio de energía (L148)
+                    if a.g.aprendizaje > 0.0 {
+                        let premio = (energia_antes - a.actividad[4]).clamp(-1.0, 1.0) - a.dolor * 0.5;
+                        let eta = a.g.aprendizaje * premio * 0.01;
+                        if eta != 0.0 {
+                            let act = &a.actividad;
+                            for c in a.g.conexiones.iter_mut() {
+                                if c.activa {
+                                    c.peso = (c.peso + eta * act[c.de as usize] * nueva[c.a as usize]).clamp(-6.0, 6.0);
+                                }
+                            }
+                        }
+                    }
+                    std::mem::swap(&mut a.actividad, nueva);
+                    // costo del cerebro: cada neurona y conexión cuesta, aunque no se active (L467)
+                    a.gasto += (total as f64 * 2e-5 + a.g.conexiones.len() as f64 * 4e-6) * ritmo as f64;
+                }
+                // acciones según la última actividad del cerebro
+                let a = &mut self.animales[k];
+                let s = |i: usize| a.actividad[NE + i];
+                let avanzar = sigmoide(s(0) * 2.0);
+                let girar = s(1);
+                let comer = s(2) > 0.0;
+                let aparear = s(3) > 0.0;
+                let atacar = s(4) > 0.3;
+                let largo = a.largo();
+                let vel = avanzar * a.g.musculo * 0.6 * largo.sqrt() / (1.0 + a.g.coraza);
+                a.dir = (a.dir + girar * 0.3).rem_euclid(6.283);
+                let nx = (a.x + a.dir.cos() * vel).rem_euclid(ancho_mundo);
+                let ny = a.y + a.dir.sin() * vel;
+                if ny < 0.5 || ny > alto_mundo - 0.5 {
+                    a.dir = -a.dir;
+                } else {
+                    a.x = nx;
+                    a.y = ny;
+                }
+                let masa = a.masa() as f64;
+                a.gasto += masa * (vel as f64 * vel as f64) * 2e-5;
+                if comer {
+                    a.gasto += masa * 1e-6;
+                }
+                if atacar {
+                    a.gasto += masa * 2e-5 * (1.0 + a.g.arma as f64);
+                }
+                if let Some((j, _)) = otro {
+                    if atacar && a.g.arma + a.g.musculo > 0.35 {
+                        ataques.push((k, j));
+                    }
+                    if aparear && a.g.sexual > 0.05 {
+                        parejas.push((k, j));
+                    }
+                }
+                if comer {
+                    self.comer(k, celda);
+                }
+            }
+            for (k, j) in ataques {
+                self.resolver_ataque(k, j);
+            }
+            for (k, j) in parejas {
+                self.intentar_apareamiento(k, j);
+            }
+            self.animales.retain(|a| a.cuerpo > 0);
+        }
+        self.liquidar_dia();
+    }
+
+    fn comer(&mut self, k: usize, celda: usize) {
+        let (cap, ef_alga, ef_resto) = {
+            let a = &self.animales[k];
+            let cap = (a.cuerpo as f64 * 0.0003).max(0.02);
+            (cap, a.g.dig_algas as f64, a.g.dig_restos as f64)
+        };
+        // L447: bocado limitado por el estómago; L448: solo cuenta lo absorbido
+        let mut bocado = crate::mundo::redondear_pub(cap, &mut self.rng);
+        if bocado == 0 {
+            return;
+        }
+        // primero algas (el linaje con más biomasa), luego restos orgánicos
+        if ef_alga > 0.05 {
+            if let Some(l) = self.linajes[celda].iter_mut().max_by_key(|l| l.bio) {
+                let tomado = bocado.min(l.bio);
+                l.bio -= tomado;
+                bocado -= tomado;
+                let absorbido = crate::mundo::redondear_pub(tomado as f64 * ef_alga, &mut self.rng).min(tomado);
+                self.animales[k].reserva += absorbido;
+                self.org[celda] += tomado - absorbido; // heces (L219)
+            }
+        }
+        if bocado > 0 && ef_resto > 0.05 && self.org[celda] > 0 {
+            let tomado = bocado.min(self.org[celda]);
+            self.org[celda] -= tomado;
+            let absorbido = crate::mundo::redondear_pub(tomado as f64 * ef_resto, &mut self.rng).min(tomado);
+            self.animales[k].reserva += absorbido;
+            self.org[celda] += tomado - absorbido;
+        }
+    }
+
+    fn resolver_ataque(&mut self, k: usize, j: usize) {
+        if self.animales[k].cuerpo <= 0 || self.animales[j].cuerpo <= 0 {
+            return;
+        }
+        let fuerza = self.animales[k].masa() * (0.2 + self.animales[k].g.arma) * self.animales[k].g.musculo;
+        let defensa = self.animales[j].masa() * (0.3 + self.animales[j].g.coraza);
+        let dano = (fuerza / defensa.max(1.0)) * 0.05;
+        let celda = self.celda_de(self.animales[j].x, self.animales[j].y);
+        let presa = &mut self.animales[j];
+        presa.heridas += dano;
+        presa.dolor = (presa.dolor + dano * 5.0).min(1.0);
+        if presa.heridas >= 1.0 {
+            // muere: el atacante come lo que le cabe, el resto queda como cadáver (L218)
+            let total = presa.cuerpo + presa.reserva;
+            presa.cuerpo = 0;
+            presa.reserva = 0;
+            self.contadores.muertes[2] += 1;
+            self.contadores.presas_cazadas += 1;
+            let ef = self.animales[k].g.dig_carne as f64;
+            let cabe = ((self.animales[k].cuerpo as f64) * 0.5) as i64;
+            let comido = total.min(cabe);
+            let absorbido = crate::mundo::redondear_pub(comido as f64 * ef, &mut self.rng).min(comido);
+            self.animales[k].reserva += absorbido;
+            self.org[celda] += total - absorbido;
+            self.ultima_caza = Some((self.animales[k].id, celda, self.animales[k].g.dig_carne));
+        }
+    }
+
+    fn intentar_apareamiento(&mut self, k: usize, j: usize) {
+        if self.animales[k].cuerpo <= 0 || self.animales[j].cuerpo <= 0 || k == j {
+            return;
+        }
+        // solo si ambos quieren: el otro también debe estar intentando aparearse con alguien
+        let quiere_j = self.animales[j].actividad.get(NE + 3).copied().unwrap_or(0.0) > 0.0;
+        if !quiere_j {
+            return;
+        }
+        let gasto = self.animales[k].masa() as f64 * 0.002;
+        self.animales[k].gasto += gasto;
+        let dist = self.animales[k].g.distancia(&self.animales[j].g);
+        if dist > self.acta.distancia_reproductiva as f32 {
+            self.contadores.apareamientos_esteriles += 1;
+            return;
+        }
+        // hermafroditas: el individuo k queda fecundado y produce una cría si tiene reservas
+        let madre = &self.animales[k];
+        let costo_cria = ((madre.adulto() as f32 * madre.g.cria) as i64).max(30);
+        let madura = madre.cuerpo as f32 >= madre.adulto() as f32 * madre.g.madurez;
+        if !madura || madre.reserva < costo_cria + costo_cria / 4 {
+            return;
+        }
+        let mut g = recombinar(&self.animales[k].g, &self.animales[j].g, &mut self.rng);
+        mutar(&mut g, &mut self.rng, &mut self.innovacion);
+        let generacion = self.animales[k].generacion.max(self.animales[j].generacion) + 1;
+        self.nacer(k, g, costo_cria, generacion, true);
+    }
+
+    /// Una cría nace del cuerpo de su madre: la materia sale de sus reservas (L418, L459).
+    fn nacer(&mut self, k: usize, g: GenAnimal, costo: i64, generacion: u32, sexual: bool) {
+        let extra = costo / 4; // la gestación cuesta más de lo que la cría recibe
+        let celda = self.celda_de(self.animales[k].x, self.animales[k].y);
+        self.animales[k].reserva -= costo + extra;
+        self.respirar(celda, extra);
+        let id = self.proximo_animal;
+        self.proximo_animal += 1;
+        let m = &self.animales[k];
+        let cria = Animal {
+            id,
+            madre: m.id,
+            nacido: self.dia,
+            x: m.x,
+            y: m.y,
+            dir: self.rng.r#gen::<f32>() * 6.283,
+            cuerpo: costo,
+            reserva: 0,
+            gasto: 0.0,
+            desgaste: 0.0,
+            heridas: 0.0,
+            dolor: 0.0,
+            actividad: vec![0.0; g.total_neuronas()],
+            g,
+            generacion,
+            hijos: 0,
+        };
+        self.animales[k].hijos += 1;
+        if sexual {
+            self.contadores.nacimientos_sexuales += 1;
+        } else {
+            self.contadores.nacimientos_fision += 1;
+        }
+        self.max_generacion = self.max_generacion.max(generacion);
+        self.animales.push(cria);
+    }
+
+    /// Respiración: materia orgánica vuelve a nutrientes disueltos y CO2.
+    fn respirar(&mut self, celda: usize, p: i64) {
+        if p <= 0 {
+            return;
+        }
+        self.p_disp[celda] += p;
+        self.n_disp[celda] += p * N_POR_P;
+        self.co2 += p * C_POR_P;
+        self.o2 -= p * C_POR_P;
+    }
+
+    fn morir(&mut self, k: usize, causa: usize) {
+        let celda = self.celda_de(self.animales[k].x, self.animales[k].y);
+        let a = &mut self.animales[k];
+        let total = a.cuerpo + a.reserva;
+        a.cuerpo = 0;
+        a.reserva = 0;
+        self.org[celda] += total;
+        self.contadores.muertes[causa] += 1;
+    }
+
+    /// Una vez al día: se paga el gasto en materia, se crece, se envejece y se decide la fisión.
+    fn liquidar_dia(&mut self) {
+        let n = self.animales.len();
+        for k in 0..n {
+            if self.animales[k].cuerpo <= 0 {
+                continue;
+            }
+            let celda = self.celda_de(self.animales[k].x, self.animales[k].y);
+            let tl = self.temp_local(celda) as f32;
+            let acuatico = self.mapa.es_oceano[celda] || self.agua[celda] > 3_000;
+            let salinidad = if self.mapa.es_oceano[celda] { 1.0 } else { 0.0 };
+            let expuesto = !acuatico || self.mapa.es_costa[celda];
+            let ozono = self.ozono as f32;
+            let a = &mut self.animales[k];
+            // metabolismo basal: Kleiber, sangre fría con Q10 (L110)
+            let masa = a.masa() as f64;
+            let q10 = 2f64.powf(((tl - 20.0) / 10.0) as f64).clamp(0.2, 4.0);
+            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5);
+            a.gasto += basal;
+            // estrés del ambiente
+            let dt = ((tl - a.g.t_opt) / a.g.t_ancho).abs();
+            let mut dano = 0.0f32;
+            let mut causa = 4;
+            if dt > 1.5 {
+                dano += (dt - 1.5) * 0.15;
+            }
+            if acuatico {
+                let ds = (a.g.marino - salinidad).abs();
+                if ds > 0.5 {
+                    dano += (ds - 0.5) * 0.3;
+                    causa = 7;
+                }
+            } else {
+                dano += (1.0 - a.g.terrestre) * 0.5;
+                causa = 5;
+            }
+            if expuesto {
+                let uv = (1.0 - ozono) * (1.0 - a.g.uv) * 0.08;
+                if uv > dano * 0.5 {
+                    causa = 6;
+                }
+                dano += uv;
+            }
+            a.heridas = (a.heridas + dano - a.g.regeneracion * 0.05).max(0.0);
+            a.dolor *= 0.5;
+            // envejecimiento: daño proporcional a la energía quemada por unidad de masa, con un piso (L420, L470)
+            let tasa_masa = (basal / masa.max(1.0)) as f32;
+            a.desgaste += tasa_masa * 0.05 * (1.0 - 0.7 * a.g.reparacion) + 0.0002;
+            // pagar el gasto con materia entera (L33, L35)
+            let gasto = a.gasto;
+            a.gasto = 0.0;
+            let mut pagar = crate::mundo::redondear_pub(gasto, &mut self.rng);
+            let de_reserva = pagar.min(self.animales[k].reserva);
+            self.animales[k].reserva -= de_reserva;
+            pagar -= de_reserva;
+            let de_cuerpo = pagar.min(self.animales[k].cuerpo);
+            self.animales[k].cuerpo -= de_cuerpo;
+            self.respirar(celda, de_reserva + de_cuerpo);
+            let a = &self.animales[k];
+            // muerte por hambre, heridas o vejez (curva de Gompertz, L451)
+            let minimo = (a.adulto() as f32 * 0.2) as i64;
+            if a.cuerpo < minimo.max(10) {
+                self.morir(k, 0);
+                continue;
+            }
+            if a.heridas >= 1.0 {
+                self.morir(k, if causa == 4 && dano < 0.01 { 3 } else { causa });
+                continue;
+            }
+            let p_vejez = 0.0005 * (a.desgaste * 12.0).exp();
+            if self.rng.r#gen::<f32>() < p_vejez {
+                self.morir(k, 1);
+                continue;
+            }
+            // crecer: la reserva se convierte en cuerpo (con pérdida)
+            let a = &self.animales[k];
+            let adulto = a.adulto();
+            if a.cuerpo < adulto && a.reserva > a.cuerpo / 5 {
+                let crece = (a.reserva - a.cuerpo / 5).min(((adulto - a.cuerpo) as f32 * 0.2) as i64 + 1).min(a.reserva);
+                let perdida = crece / 4;
+                let a = &mut self.animales[k];
+                a.reserva -= crece;
+                a.cuerpo += crece - perdida;
+                self.respirar(celda, perdida);
+            }
+            // fisión (L189, L192): se parte en dos si está maduro, bien alimentado y su genoma lo favorece
+            let a = &self.animales[k];
+            let maduro = a.cuerpo as f32 >= a.adulto() as f32 * a.g.madurez.max(0.5);
+            if maduro && a.reserva > a.cuerpo / 3 && self.rng.r#gen::<f32>() < (1.0 - a.g.sexual) * 0.1 {
+                let mitad = a.cuerpo / 2;
+                let mut g = a.g.clone();
+                mutar(&mut g, &mut self.rng, &mut self.innovacion);
+                let generacion = a.generacion + 1;
+                // la mitad del cuerpo se va con la cría; partirse cuesta un cuarto extra, pagado con la reserva
+                self.animales[k].cuerpo -= mitad;
+                self.animales[k].reserva += mitad;
+                self.nacer(k, g, mitad, generacion, false);
+            }
+        }
+        self.animales.retain(|a| a.cuerpo > 0);
+    }
+
+    pub fn materia_animal(&self) -> i64 {
+        self.animales.iter().map(|a| a.cuerpo + a.reserva).sum()
+    }
+}
+

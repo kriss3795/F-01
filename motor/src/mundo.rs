@@ -3,6 +3,7 @@
 //! pueda verificar conservación exacta (L33-L36, L329, L375).
 
 use crate::acta::Acta;
+use crate::animales::{Animal, Contadores};
 use crate::mapa::{Mapa, SIN_VECINO};
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
@@ -94,6 +95,16 @@ pub struct Mundo {
     pub indice_meteorizacion_ref: f64,
 
     pub totales_iniciales: Totales,
+
+    // Fase 2: animales
+    pub animales: Vec<Animal>,
+    pub proximo_animal: u64,
+    pub innovacion: u32,
+    pub contadores: Contadores,
+    pub max_generacion: u32,
+    pub ultima_caza: Option<(u64, usize, f32)>,
+    /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
+    pub dia_uno: Option<u64>,
 }
 
 fn sat(t: f64) -> f64 {
@@ -101,6 +112,10 @@ fn sat(t: f64) -> f64 {
 }
 
 /// Redondeo estocástico determinista: conserva cantidades fraccionarias en promedio.
+pub fn redondear_pub(x: f64, rng: &mut ChaCha8Rng) -> i64 {
+    redondear(x, rng)
+}
+
 fn redondear(x: f64, rng: &mut ChaCha8Rng) -> i64 {
     if x <= 0.0 {
         return 0;
@@ -145,6 +160,13 @@ impl Mundo {
             ozono: acta.ozono_inicial,
             indice_meteorizacion_ref: 0.0,
             totales_iniciales: Totales::default(),
+            animales: Vec::new(),
+            proximo_animal: 0,
+            innovacion: 0,
+            contadores: Contadores::default(),
+            max_generacion: 0,
+            ultima_caza: None,
+            dia_uno: None,
             rng: ChaCha8Rng::seed_from_u64(0),
             mapa,
             acta,
@@ -267,6 +289,11 @@ impl Mundo {
             self.paso_agua();
         }
         self.paso_productores(&q);
+        if self.dia_uno.is_none() && self.anio() >= self.acta.anios_prehistoria && self.acta.platelmintos > 0 {
+            self.sembrar_platelmintos(self.acta.platelmintos, 10);
+            self.dia_uno = Some(self.dia);
+        }
+        self.paso_animales(&q);
         self.paso_quimica();
         self.paso_geologia();
         self.dia += 1;
@@ -633,7 +660,7 @@ impl Mundo {
     }
 
     pub fn totales(&self) -> Totales {
-        let bio: i64 = self.linajes.iter().flatten().map(|l| l.bio).sum();
+        let bio: i64 = self.linajes.iter().flatten().map(|l| l.bio).sum::<i64>() + self.materia_animal();
         let org: i64 = self.org.iter().sum();
         let s = |v: &Vec<i64>| v.iter().sum::<i64>();
         Totales {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instalador del universo F-01 para un servidor Ubuntu (Oracle Cloud Always Free, ARM).
+# Instalador del universo F-01 para un servidor Ubuntu (Google Cloud e2-micro, Oracle u otro).
 # Se puede pegar como "cloud-init script" al crear la máquina, o correr a mano con:
 #   curl -fsSL https://raw.githubusercontent.com/kriss3795/f-01/main/servidor/instalar.sh | sudo bash
 # Deja el planeta corriendo 24/7 y el visor en http://IP-DEL-SERVIDOR/
@@ -9,6 +9,12 @@ export HOME=${HOME:-/root}
 BASE=/opt/f01
 REPO=https://github.com/kriss3795/f-01.git
 export DEBIAN_FRONTEND=noninteractive
+
+echo ">> Memoria de intercambio (las máquinas chicas necesitan más memoria para compilar)"
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 
 echo ">> Paquetes del sistema"
 apt-get update -y
@@ -48,4 +54,4 @@ IP=$(curl -fsS https://ifconfig.me || echo "IP-DEL-SERVIDOR")
 echo ""
 echo "Listo. El planeta F-01 está corriendo."
 echo "Visor: http://$IP/"
-echo "Recuerda abrir el puerto 80 también en la 'Security List' de Oracle (ver README)."
+echo "Si no abre, revisa que el firewall del proveedor permita tráfico HTTP (puerto 80)."

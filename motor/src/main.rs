@@ -4,6 +4,7 @@
 //!   f01 [--anios N] [--semilla S] [--guardar archivo] [--cargar archivo]
 
 mod acta;
+mod animales;
 mod bitacora;
 mod historia;
 mod mapa;
@@ -90,6 +91,25 @@ fn informe(m: &Mundo) -> String {
         prom(&|l| l.g.uv),
         prom(&|l| l.g.t_opt),
         prom(&|l| l.g.mutacion),
+    ) + &informe_animales(m)
+}
+
+fn informe_animales(m: &Mundo) -> String {
+    if m.dia_uno.is_none() {
+        return String::new();
+    }
+    let a = &m.animales;
+    let n = a.len().max(1) as f64;
+    let p = |f: &dyn Fn(&animales::Animal) -> f64| a.iter().map(f).sum::<f64>() / n;
+    let c = &m.contadores;
+    let muertes: Vec<String> = animales::CAUSAS.iter().zip(c.muertes.iter()).filter(|(_, v)| **v > 0).map(|(k, v)| format!("{k} {v}")).collect();
+    format!(
+        "\n          ANIMALES {:>6} | generación máx {:>4} | largo {:.2} | neuronas {:.1} | conexiones {:.1} | sexual {:.2} | carne {:.2} | aprendizaje {:.3}\n\
+         \x20         nacimientos: fisión {} / sexuales {} | cazas {} | apareamientos estériles {} | muertes: {}",
+        a.len(), m.max_generacion,
+        p(&|x| x.largo() as f64), p(&|x| x.g.total_neuronas() as f64), p(&|x| x.g.conexiones.len() as f64),
+        p(&|x| x.g.sexual as f64), p(&|x| x.g.dig_carne as f64), p(&|x| x.g.aprendizaje as f64),
+        c.nacimientos_fision, c.nacimientos_sexuales, c.presas_cazadas, c.apareamientos_esteriles, muertes.join(", ")
     )
 }
 
@@ -189,7 +209,10 @@ struct Sesion {
 
 impl Sesion {
     fn nueva(semilla: u64, max_cuadros: usize) -> Sesion {
-        let acta = Acta { semilla, ..Acta::default() };
+        let mut acta = Acta { semilla, ..Acta::default() };
+        if let Some(p) = std::env::var("F01_PREHISTORIA").ok().and_then(|v| v.parse().ok()) {
+            acta.anios_prehistoria = p;
+        }
         let t0 = Instant::now();
         let mundo = Mundo::crear(acta);
         println!("Planeta {} creado con semilla {} en {:.1} s", mundo.acta.nombre, mundo.acta.semilla, t0.elapsed().as_secs_f64());
