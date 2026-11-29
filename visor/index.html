@@ -308,14 +308,14 @@ async function cargar(primera){
   mfA=mfB=-1;ultimoF=-1;tf=0;efectos=[];cX=1e9;calcularGrupos();dibujarMini();
   if(idSeg>=0){seguir=TAB.findIndex(x=>x[0]===idSeg);if(seguir<0)soltar('El animal que seguías ya no está.')}
   if(primera){cam.z=12;if(grupos.length){cam.x=grupos[0].x;cam.y=grupos[0].y;grupoI=1}else{cam.x=WU/2;cam.y=HU/2;cam.z=Math.max(zMin(),0.25);aviso(d.hay_animales?'No quedan animales vivos.':'Todavía no hay animales. Los platelmintos aparecen en el año '+d.prehistoria+'. Mientras, recorre el planeta.',9000)}}}
-let ultimaCarga=0;
+let ultimaCarga=0,diaVivo=0; // día real del mundo, leído del servidor
 // si el motor se detuvo por un problema, el visor lo dice
 setInterval(()=>{fetch('ALERTA.txt?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{if(t&&t.length<400&&!t.startsWith('<'))aviso('ALERTA: '+t,0)}).catch(()=>{})},120000);
-setInterval(async()=>{if(document.hidden||!D)return;try{const e=await(await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();if(e.dia_actual!==D.dia&&Date.now()-ultimaCarga>300000){ultimaCarga=Date.now();await cargar(false)}}catch(x){}},60000);
+setInterval(async()=>{if(document.hidden||!D)return;try{const e=await(await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();diaVivo=e.dia_actual;if(e.dia_actual!==D.dia&&Date.now()-ultimaCarga>300000){ultimaCarga=Date.now();await cargar(false)}}catch(x){}},30000);
 let antes=performance.now(),cuadro=0;
 function bucle(ahora){const dt=Math.min(0.1,(ahora-antes)/1000);antes=ahora;
   if(D){if(!pausa&&NF)tf=(tf+dt*30*vel/D.cada)%NF;const n=dibujar(ahora/1000);
-    if(cuadro++%10===0){$('fecha').textContent='Año '+Math.floor(D.dia/D.dpa)+' · día '+(D.dia%D.dpa)+' · '+horaTxt;
+    if(cuadro++%10===0){const dv=Math.max(D.dia,diaVivo);$('fecha').textContent='Año '+Math.floor(dv/D.dpa)+' · día '+(dv%D.dpa)+' · '+horaTxt;
       $('cuenta').textContent=D.animales?D.animales.toLocaleString('es-CL')+' animales · '+n+' a la vista'+(D.uno_de>1?' (se muestra 1 de cada '+D.uno_de+')':''):'Sin animales todavía';refrescarMini()}}
   requestAnimationFrame(bucle)}
 addEventListener('resize',medir);
