@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitácora de F-01</title>
+<style>
+body{margin:0;background:#0b1024;color:#e8ecff;font:16px/1.5 system-ui,sans-serif}
+header{position:sticky;top:0;background:#141b3c;padding:12px;border-bottom:2px solid #2b3670}
+h1{margin:0 0 8px;font-size:20px}
+.fila{display:flex;gap:8px;flex-wrap:wrap}
+button,a.boton{background:#2b3670;color:#fff;border:0;border-radius:8px;padding:12px 14px;font:inherit;text-decoration:none;min-height:44px;box-sizing:border-box}
+#msg{margin:8px 0 0;color:#7dffb0;font-size:15px;min-height:1.4em}
+#texto{white-space:pre-wrap;word-break:break-word;padding:14px;margin:0;font:15px/1.55 system-ui,sans-serif}
+</style></head><body>
+<header><h1>Bitácora de F-01</h1>
+<div class="fila"><button id="copiar">Copiar todo</button><button id="bajarTxt">Descargar texto</button><button id="bajarDatos">Descargar datos</button><a class="boton" href="./">Volver al mundo</a></div>
+<p id="msg">Cargando…</p></header>
+<pre id="texto"></pre>
+<script>
+const $=id=>document.getElementById(id);let TXT='',DATOS='';
+const decir=t=>{$('msg').textContent=t};
+async function cargar(){
+  try{const r=await fetch('bitacora.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;TXT=await r.text();$('texto').textContent=TXT;decir(TXT.split('\n').length+' líneas. Se actualiza sola cada pocos minutos en el servidor.')}
+  catch(e){decir('La bitácora aún no está lista. Prueba en unos minutos.')}
+  try{const r=await fetch('bitacora.json?v='+Date.now(),{cache:'no-store'});if(r.ok)DATOS=await r.text()}catch(e){}}
+function copiarViejo(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+$('copiar').onclick=()=>{if(!TXT){decir('Todavía no hay nada que copiar.');return}
+  const listo=()=>decir('Copiada. Pégala donde quieras analizarla.'),fallo=()=>decir('Este navegador no dejó copiar. Usa «Descargar texto».');
+  if(copiarViejo(TXT)){listo();return}
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(TXT).then(listo,fallo);else fallo()};
+function bajar(nombre,contenido,tipo){const u=URL.createObjectURL(new Blob([contenido],{type:tipo})),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('bajarTxt').onclick=()=>{if(!TXT){decir('Todavía no hay texto.');return}bajar('bitacora-f01.txt','﻿'+TXT,'text/plain;charset=utf-8');decir('Descargando bitacora-f01.txt')};
+$('bajarDatos').onclick=()=>{if(!DATOS){decir('Los datos aún no están listos.');return}bajar('bitacora-f01.json',DATOS,'application/json');decir('Descargando bitacora-f01.json')};
+cargar();
+</script></body></html>
