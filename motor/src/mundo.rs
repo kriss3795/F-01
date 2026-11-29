@@ -122,6 +122,9 @@ pub struct Mundo {
     pub nino_dias: u32,
     /// sucesos naturales del día en curso (los lee la bitácora)
     pub sucesos: Vec<Suceso>,
+    /// grabación en curso para el visor (no forma parte del estado)
+    #[serde(skip)]
+    pub grabacion: Option<crate::escenas::Grabacion>,
 }
 
 fn sat(t: f64) -> f64 {
@@ -188,6 +191,7 @@ impl Mundo {
             nino: 0.0,
             nino_dias: 0,
             sucesos: Vec::new(),
+            grabacion: None,
             rng: ChaCha8Rng::seed_from_u64(0),
             mapa,
             acta,
@@ -628,7 +632,7 @@ impl Mundo {
                 self.n2 += ent * N_POR_P;
                 // surgencia: más fuerte en costas y latitudes altas
                 let lat = self.mapa.latitud_fila[self.mapa.fila(i)].to_degrees().abs();
-                let u = 0.002 + if self.mapa.es_costa[i] { 0.01 * (1.0 - 0.8 * self.nino) } else { 0.0 } + if lat > 50.0 { 0.005 } else { 0.0 };
+                let u = 0.002 + if self.mapa.es_costa[i] { 0.01 * (1.0 - 0.8 * self.nino) } else { 0.0 } + 0.005 * ((lat - 35.0) / 25.0).clamp(0.0, 1.0);
                 let sube_p = redondear(self.p_prof[i] as f64 * u * 0.01, &mut self.rng).min(self.p_prof[i]);
                 let baja_p = redondear(self.p_disp[i] as f64 * u, &mut self.rng).min(self.p_disp[i]);
                 self.p_prof[i] += baja_p - sube_p;

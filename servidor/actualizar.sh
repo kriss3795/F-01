@@ -15,7 +15,7 @@ if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
 fi
 ANTES=$(git rev-parse HEAD)
 git reset --hard origin/main
-cp visor/index.html $BASE/datos/web/index.html
+cp visor/*.html $BASE/datos/web/
 echo "visor actualizado"
 
 if [ -e $BASE/DIA1 ]; then

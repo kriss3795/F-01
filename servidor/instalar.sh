@@ -35,7 +35,7 @@ fi
 echo ">> Compilando el motor (tarda unos minutos la primera vez)"
 cd $BASE/repo/motor
 cargo build --release
-cp $BASE/repo/visor/index.html $BASE/datos/web/index.html
+cp $BASE/repo/visor/*.html $BASE/datos/web/
 
 echo ">> Servicios"
 cp $BASE/repo/servidor/f01-motor.service /etc/systemd/system/

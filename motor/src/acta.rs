@@ -85,7 +85,7 @@ impl Default for Acta {
             p_suelo_por_celda: 1_000,
             max_linajes_por_celda: 4,
             tasa_mutacion_productores: 0.01,
-            anios_prehistoria: 50,
+            anios_prehistoria: 10,
             platelmintos: 1000,
             distancia_reproductiva: 1.5,
             frecuencia_eventos: 1.0,

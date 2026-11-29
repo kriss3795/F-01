@@ -6,6 +6,7 @@
 mod acta;
 mod animales;
 mod bitacora;
+mod escenas;
 mod eventos;
 mod historia;
 mod mapa;
@@ -177,6 +178,9 @@ fn main() {
     let fin = s.mundo.dia + anios * s.mundo.acta.dias_por_anio;
     let t0 = Instant::now();
     while s.mundo.dia < fin {
+        if s.mundo.dia + 1 == fin && valor("--escenas").is_some() {
+            s.mundo.preparar_grabacion();
+        }
         s.paso(cada);
         if s.mundo.dia % s.mundo.acta.dias_por_anio == 0 {
             println!("{}", informe(&s.mundo));
@@ -190,6 +194,10 @@ fn main() {
     }
     let seg = t0.elapsed().as_secs_f64();
     println!("{} años en {:.1} s ({:.2} s por año del mundo) | huella del estado: {:016x}", anios, seg, seg / anios.max(1) as f64, huella(&s.mundo));
+    if let Some(r) = valor("--escenas") {
+        let b = s.mundo.exportar_escenas(&s.bitacora, &r).expect("escenas");
+        println!("Escenas en {r} ({:.2} MB)", b as f64 / 1e6);
+    }
     if let Some(r) = valor("--exportar") {
         let b = s.historia.exportar(&s.mundo, &s.bitacora, &r).expect("exportar");
         println!("Visor: {} cuadros y {} sucesos en {r} ({:.1} MB)", s.historia.cuadros.len(), s.bitacora.eventos.len(), b as f64 / 1e6);
@@ -254,6 +262,18 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
     let cps = format!("{dir}/checkpoints");
     std::fs::create_dir_all(&web).expect("carpeta web");
     std::fs::create_dir_all(&cps).expect("carpeta checkpoints");
+    // el motor publica el visor que viene junto a su código (repo/visor/*.html)
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(visor) = exe.ancestors().nth(4).map(|p| p.join("visor")) {
+            if let Ok(dir) = std::fs::read_dir(&visor) {
+                for f in dir.flatten() {
+                    if f.path().extension().is_some_and(|e| e == "html") {
+                        let _ = std::fs::copy(f.path(), format!("{web}/{}", f.file_name().to_string_lossy()));
+                    }
+                }
+            }
+        }
+    }
     let actual = format!("{cps}/actual.bin.gz");
     let mut s = match Sesion::cargar(&actual) {
         Some(s) => {
@@ -275,7 +295,16 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
     let mut ultimo_cp = Instant::now();
     let mut dia_respaldo = s.mundo.dia / s.mundo.acta.dias_por_anio / 1000;
     loop {
+        let toca_exportar = ultimo_export.map_or(true, |t| t.elapsed().as_secs() >= cp_seg.min(120));
+        if toca_exportar {
+            s.mundo.preparar_grabacion();
+        }
         s.paso(cada);
+        if toca_exportar {
+            if let Err(e) = s.mundo.exportar_escenas(&s.bitacora, &format!("{web}/escenas.json")) {
+                println!("error al exportar escenas: {e}");
+            }
+        }
         let m = &s.mundo;
         if m.dia % m.acta.dias_por_anio == 0 && m.anio() % 10 == 0 {
             let err = m.auditar();
@@ -284,7 +313,7 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
                 println!("AUDITOR — posible vacío: {}", err.join("; "));
             }
         }
-        if ultimo_export.map_or(true, |t| t.elapsed().as_secs() >= cp_seg.min(120)) {
+        if toca_exportar {
             match s.historia.exportar(&s.mundo, &s.bitacora, &visor) {
                 Ok(b) => println!("visor actualizado: año {}, {:.1} MB", s.mundo.anio(), b as f64 / 1e6),
                 Err(e) => println!("error al exportar visor: {e}"),

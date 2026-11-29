@@ -10,8 +10,9 @@ use rand::Rng;
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
-pub const ANCHO_CELDA: f32 = 50.0;
-pub const ALTO_CELDA: f32 = 43.3;
+// Una celda mide 10 unidades (L22): así los animales viven lo bastante cerca para encontrarse.
+pub const ANCHO_CELDA: f32 = 10.0;
+pub const ALTO_CELDA: f32 = 8.66;
 
 /// Entradas del cerebro (sentidos y estados internos).
 pub const ENTRADAS: [&str; 13] = [
@@ -95,6 +96,9 @@ pub struct Animal {
     pub g: GenAnimal,
     pub generacion: u32,
     pub hijos: u32,
+    /// lo que hizo en los últimos ticks (solo para el visor; no forma parte del estado)
+    #[serde(skip)]
+    pub accion: u8,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -140,7 +144,7 @@ impl GenAnimal {
             terrestre: 0.0,
             uv: 0.1,
             musculo: 0.3,
-            olfato: 0.6,
+            olfato: 1.5,
             dig_algas: 0.6,
             dig_restos: 0.3,
             dig_carne: 0.1,
@@ -305,7 +309,7 @@ impl Animal {
 }
 
 /// Fósforo en el cuerpo de un animal de 1 unidad de largo.
-pub const CUERPO_UNIDAD: f32 = 300.0;
+pub const CUERPO_UNIDAD: f32 = 100.0;
 
 pub struct Vecindario {
     pub cabeza: Vec<i32>,
@@ -375,6 +379,7 @@ impl Mundo {
                     g,
                     generacion: 0,
                     hijos: 0,
+                    accion: 0,
                 });
             }
         }
@@ -565,6 +570,7 @@ impl Mundo {
                 if let Some((j, _)) = otro {
                     if atacar && a.g.arma + a.g.musculo > 0.35 {
                         ataques.push((k, j));
+                        a.accion |= 2;
                     }
                     if aparear && a.g.sexual > 0.05 {
                         parejas.push((k, j));
@@ -581,6 +587,9 @@ impl Mundo {
                 self.intentar_apareamiento(k, j);
             }
             self.animales.retain(|a| a.cuerpo > 0);
+            if self.grabacion.as_ref().is_some_and(|g| t % g.cada == 0) {
+                self.registrar_escenas();
+            }
         }
         self.liquidar_dia();
     }
@@ -612,6 +621,7 @@ impl Mundo {
                 bocado -= tomado;
                 let absorbido = crate::mundo::redondear_pub(tomado as f64 * ef_alga, &mut self.rng).min(tomado);
                 self.animales[k].reserva += absorbido;
+                self.animales[k].accion |= 1;
                 self.org[celda] += tomado - absorbido; // heces (L219)
             }
         }
@@ -634,6 +644,7 @@ impl Mundo {
         let celda = self.celda_de(self.animales[j].x, self.animales[j].y);
         let presa = &mut self.animales[j];
         presa.heridas += dano;
+        presa.accion |= 8;
         presa.dolor = (presa.dolor + dano * 5.0).min(1.0);
         if presa.heridas >= 1.0 {
             // muere: el atacante come lo que le cabe, el resto queda como cadáver (L218)
@@ -661,6 +672,8 @@ impl Mundo {
         if !quiere_j {
             return;
         }
+        self.animales[k].accion |= 4;
+        self.animales[j].accion |= 4;
         let gasto = self.animales[k].masa() as f64 * 0.002;
         self.animales[k].gasto += gasto;
         let dist = self.animales[k].g.distancia(&self.animales[j].g);
@@ -670,7 +683,7 @@ impl Mundo {
         }
         // hermafroditas: el individuo k queda fecundado y produce una cría si tiene reservas
         let madre = &self.animales[k];
-        let costo_cria = ((madre.adulto() as f32 * madre.g.cria) as i64).max(30);
+        let costo_cria = ((madre.adulto() as f32 * madre.g.cria) as i64).max(10);
         let madura = madre.cuerpo as f32 >= madre.adulto() as f32 * madre.g.madurez;
         if !madura || madre.reserva < costo_cria + costo_cria / 4 {
             return;
@@ -707,8 +720,10 @@ impl Mundo {
             g,
             generacion,
             hijos: 0,
+                    accion: 0,
         };
         self.animales[k].hijos += 1;
+        self.animales[k].accion |= if sexual { 16 } else { 32 };
         if sexual {
             self.contadores.nacimientos_sexuales += 1;
         } else {
@@ -800,7 +815,7 @@ impl Mundo {
             let a = &self.animales[k];
             // muerte por hambre, heridas o vejez (curva de Gompertz, L451)
             let minimo = (a.adulto() as f32 * 0.2) as i64;
-            if a.cuerpo < minimo.max(10) {
+            if a.cuerpo < minimo.max(4) {
                 self.morir(k, 0);
                 continue;
             }
