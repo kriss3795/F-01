@@ -45,7 +45,7 @@ impl Bitacora {
         let celda_de = |a: &crate::animales::Animal| m.celda_de(a.x, a.y);
         if m.dia == d1 + 1 {
             self.anotar(m, "platelmintos", "animal", "Aparecen los platelmintos",
-                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen 22 neuronas: siguen el olor de la comida y evitan lo seco. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
+                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen 24 neuronas: siguen el olor de la comida y evitan lo seco. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
                 m.animales.first().map(celda_de));
         }
         let n = m.animales.len();
@@ -122,6 +122,29 @@ impl Bitacora {
                         &format!("Una mutación creó un apéndice nuevo y el linaje que lo lleva ya suma más de 30 animales. {para}"), Some(celda_de(primero)));
                 }
             }
+        }
+        // rasgos de vida nuevos: establecidos cuando 30 animales o más los llevan desarrollados
+        for (k, titulo, texto) in [
+            (crate::animales::VISTA, "Aparecen animales que ven", "Sus ojos ya distinguen a otros animales a distancia: pueden perseguir, huir o buscar pareja sin tocarse."),
+            (crate::animales::CAMUFLAJE, "Aparece el camuflaje", "Un linaje se confunde con el fondo: los demás lo ven solo cuando está muy cerca."),
+            (crate::animales::VENENO, "Aparecen animales venenosos", "Comérselos enferma. Es una defensa que solo sirve si el depredador sobrevive para aprender."),
+            (crate::animales::ANTIVENENO, "Aparece resistencia al veneno", "Un linaje tolera venenos que a otros los dañan."),
+            (crate::animales::ESPINAS, "Aparecen animales con espinas", "Quien los muerde sale herido."),
+            (crate::animales::FILTRO, "Aparecen animales filtradores", "Cuelan su comida del agua mientras nadan, sin tener que buscarla."),
+            (crate::animales::SIMBIONTE, "Animales con algas dentro del cuerpo", "Un linaje aloja algas que le fabrican alimento con la luz del sol, como los corales."),
+            (crate::animales::LUZ, "Aparecen animales que brillan", "Un linaje produce luz propia: se lo ve desde más lejos, para bien o para mal."),
+            (crate::animales::LETARGO, "Aparece el letargo", "Cuando falta comida, un linaje se aquieta y gasta menos hasta que vuelven los buenos tiempos."),
+            (crate::animales::AGUIJON, "Aparecen animales con aguijón", "Su ataque inyecta veneno y daña aunque la presa tenga coraza."),
+        ] {
+            let mut con = m.animales.iter().filter(|a| a.g.rasgo[k] >= 0.3);
+            if let Some(primero) = con.next() {
+                if con.count() >= 29 {
+                    self.anotar(m, &format!("rasgo{k}"), "hito", titulo, texto, Some(celda_de(primero)));
+                }
+            }
+        }
+        if c.envenenados > 0 {
+            self.anotar(m, "envenenado1", "evolucion", "Un depredador se envenena con su presa", "Por primera vez, comerse a otro animal le salió caro a un cazador.", m.ultima_caza.map(|x| x.1));
         }
         if c.objetos_tomados > 0 {
             self.anotar(m, "objeto1", "hito", "Un animal toma un objeto",

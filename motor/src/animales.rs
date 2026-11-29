@@ -15,11 +15,28 @@ pub const ANCHO_CELDA: f32 = 10.0;
 pub const ALTO_CELDA: f32 = 8.66;
 
 /// Entradas del cerebro (sentidos y estados internos).
-pub const ENTRADAS: [&str; 15] = [
+pub const ENTRADAS: [&str; 17] = [
     "constante", "olor comida izq.", "olor comida der.", "luz", "energía", "dolor",
     "contacto", "tamaño del otro", "temperatura", "oscilador", "estómago", "parecido del otro",
-    "seco adelante", "llevo un objeto", "hay piedras aquí",
+    "seco adelante", "llevo un objeto", "hay piedras aquí", "rumbo del otro", "cercanía del otro",
 ];
+
+/// Rasgos de vida que pueden evolucionar. En el ancestro todos valen 0, salvo la grasa.
+#[allow(dead_code)]
+pub const RASGOS: [&str; 11] = [
+    "vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón",
+];
+pub const VISTA: usize = 0;
+pub const CAMUFLAJE: usize = 1;
+pub const VENENO: usize = 2;
+pub const ANTIVENENO: usize = 3;
+pub const ESPINAS: usize = 4;
+pub const FILTRO: usize = 5;
+pub const SIMBIONTE: usize = 6;
+pub const LUZ: usize = 7;
+pub const GRASA: usize = 8;
+pub const LETARGO: usize = 9;
+pub const AGUIJON: usize = 10;
 /// Salidas del cerebro (acciones).
 pub const SALIDAS: [&str; 7] = ["avanzar", "girar", "comer", "aparearse", "atacar", "tomar", "soltar"];
 
@@ -82,6 +99,8 @@ pub struct GenAnimal {
     pub ritmo: u8,
     /// tasa de aprendizaje (plasticidad, L148)
     pub aprendizaje: f32,
+    /// rasgos de vida (ver RASGOS)
+    pub rasgo: [f32; 11],
     pub color: [u8; 3],
     pub neuronas: u16,
     pub conexiones: Vec<Conexion>,
@@ -127,6 +146,8 @@ pub struct Contadores {
     pub apareamientos_mismo_sexo: u64,
     pub objetos_tomados: u64,
     pub golpes_con_objeto: u64,
+    pub envenenados: u64,
+    pub pinchados: u64,
 }
 
 pub const CAUSAS: [&str; 9] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad", "catástrofe"];
@@ -176,6 +197,7 @@ impl GenAnimal {
             mutacion: 0.15,
             ritmo: 2,
             aprendizaje: 0.0,
+            rasgo: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.17, 0.0, 0.0],
             color: [210, 120, 90],
             neuronas: 0,
             conexiones: c,
@@ -237,6 +259,9 @@ pub fn mutar(g: &mut GenAnimal, rng: &mut ChaCha8Rng, innov: &mut u32) {
     g.cria = d(g.cria, 0.04, 0.05, 0.5, rng);
     g.mutacion = d(g.mutacion, 0.02, 0.02, 0.5, rng);
     g.aprendizaje = d(g.aprendizaje, 0.02, 0.0, 0.3, rng);
+    for k in 0..g.rasgo.len() {
+        g.rasgo[k] = d(g.rasgo[k], 0.05, 0.0, 1.0, rng);
+    }
     if rng.r#gen::<f32>() < m * 0.3 {
         g.ritmo = [1u8, 2, 4, 8][rng.gen_range(0..4)];
     }
@@ -325,6 +350,9 @@ pub fn recombinar(a: &GenAnimal, b: &GenAnimal, rng: &mut ChaCha8Rng) -> GenAnim
     e(&mut h.cria, b.cria, rng);
     e(&mut h.mutacion, b.mutacion, rng);
     e(&mut h.aprendizaje, b.aprendizaje, rng);
+    for k in 0..h.rasgo.len() {
+        e(&mut h.rasgo[k], b.rasgo[k], rng);
+    }
     if rng.r#gen::<bool>() {
         h.partes = b.partes.clone();
     }
@@ -482,6 +510,9 @@ impl Mundo {
                 // vecino más cercano en contacto (3x3 celdas: sin costuras en los bordes, L478)
                 let largo = self.animales[k].largo();
                 let mut otro: Option<(usize, f32)> = None;
+                // el más cercano a la vista: (índice, distancia, dx, dy). Sin el gen de vista, no se ve a nadie (L161).
+                let mut visto: Option<(usize, f32, f32, f32)> = None;
+                let rango_vista = self.animales[k].g.rasgo[VISTA] * 10.0;
                 let (cx, cy) = (celda % self.mapa.ancho, celda / self.mapa.ancho);
                 // el contacto solo se percibe en los ticks en que el cerebro se actualiza (L426)
                 for dy in if piensa { -1i64..=1 } else { 1i64..=0 } {
@@ -495,15 +526,23 @@ impl Mundo {
                         while j >= 0 {
                             let ju = j as usize;
                             if ju != k && self.animales[ju].cuerpo > 0 {
-                                let mut ddx = (self.animales[ju].x - x).abs();
+                                let mut ddx = self.animales[ju].x - x;
                                 if ddx > ancho_mundo / 2.0 {
-                                    ddx = ancho_mundo - ddx;
+                                    ddx -= ancho_mundo;
+                                } else if ddx < -ancho_mundo / 2.0 {
+                                    ddx += ancho_mundo;
                                 }
                                 let ddy = self.animales[ju].y - y;
                                 let dist = (ddx * ddx + ddy * ddy).sqrt();
                                 let alcance = (largo + self.animales[ju].largo()) * 0.6 + 0.5;
                                 if dist < alcance && otro.map_or(true, |(_, d)| dist < d) {
                                     otro = Some((ju, dist));
+                                }
+                                // el camuflaje acorta la distancia a la que te ven; la luz propia la alarga
+                                let gj = &self.animales[ju].g;
+                                let visible = rango_vista * (1.0 - 0.8 * gj.rasgo[CAMUFLAJE]) * (1.0 + 1.5 * gj.rasgo[LUZ]);
+                                if dist < visible && visto.map_or(true, |v| dist < v.1) {
+                                    visto = Some((ju, dist, ddx, ddy));
                                 }
                             }
                             j = vec.siguiente[ju];
@@ -548,8 +587,15 @@ impl Mundo {
                     ent[13] = if a.objeto > 0 { 1.0 } else { 0.0 };
                     ent[14] = if self.mapa.rocas[celda].iter().any(|&r| r > 0) { 1.0 } else { 0.0 };
                     ent[10] = 0.0;
-                    if let Some((j, _)) = otro {
+                    if let Some((_, dist, vx, vy)) = visto {
+                        let ang = vy.atan2(vx) - dir;
+                        ent[15] = ang.sin();
+                        ent[16] = 1.0 - (dist / rango_vista.max(0.1)).min(1.0);
+                    }
+                    if otro.is_some() {
                         ent[6] = 1.0;
+                    }
+                    if let Some(j) = otro.map(|o| o.0).or(visto.map(|v| v.0)) {
                         ent[7] = (self.animales[j].masa() / a.masa().max(1.0)).min(4.0);
                         let dc = (0..3).map(|q| (a.g.color[q] as f32 - self.animales[j].g.color[q] as f32).abs()).sum::<f32>();
                         ent[11] = 1.0 - (dc / 300.0).min(1.0);
@@ -606,7 +652,10 @@ impl Mundo {
                 // aletas ayudan en el agua, patas en tierra; sin patas, fuera del agua apenas se avanza
                 let en_agua = self.mapa.es_oceano[celda] || self.agua[celda] > 3_000;
                 let impulso = if en_agua { 1.0 + 0.8 * a.g.apendice(0).min(1.0) } else { 0.25 + 1.5 * a.g.apendice(1).min(1.0) };
-                let lastre = 1.0 + a.g.coraza + if a.objeto > 0 { 0.3 } else { 0.0 };
+                let lastre = 1.0 + a.g.coraza + a.g.rasgo[ESPINAS] * 0.3 + if a.objeto > 0 { 0.3 } else { 0.0 };
+                // letargo: con las reservas casi vacías, el animal se aquieta para gastar menos (L215)
+                let dormido = a.g.rasgo[LETARGO] > 0.05 && a.reserva * 20 < a.cuerpo;
+                let avanzar = if dormido { avanzar * (1.0 - a.g.rasgo[LETARGO]) } else { avanzar };
                 let vel = avanzar * a.g.musculo * 0.6 * largo.sqrt() * impulso / lastre;
                 a.dir = (a.dir + girar * 0.3).rem_euclid(6.283);
                 let nx = (a.x + a.dir.cos() * vel).rem_euclid(ancho_mundo);
@@ -652,8 +701,9 @@ impl Mundo {
                         parejas.push((k, j));
                     }
                 }
-                if comer {
-                    self.comer(k, celda);
+                let filtra = if en_agua { self.animales[k].g.rasgo[FILTRO] } else { 0.0 };
+                if comer || filtra > 0.05 {
+                    self.comer(k, celda, comer, filtra);
                 }
             }
             for (k, j) in ataques {
@@ -668,17 +718,19 @@ impl Mundo {
                 self.registrar_escenas();
             }
         }
-        self.liquidar_dia();
+        self.liquidar_dia(q_filas);
     }
 
-    fn comer(&mut self, k: usize, celda: usize) {
+    /// `muerde`: el cerebro activó comer. `filtra`: además cuela comida del agua al pasar (sin decidirlo).
+    fn comer(&mut self, k: usize, celda: usize, muerde: bool, filtra: f32) {
         let (cap, ef_alga, ef_resto) = {
             let a = &self.animales[k];
             // L447: con el estómago lleno no se come más
-            if a.reserva >= a.cuerpo {
+            // la grasa define cuánta reserva cabe (ancestro: una vez su cuerpo)
+            if a.reserva as f32 >= a.cuerpo as f32 * (0.6 + a.g.rasgo[GRASA] * 2.4) {
                 return;
             }
-            let cap = (a.cuerpo as f64 * 0.0003).max(0.02) * (1.0 + a.g.apendice(4) as f64);
+            let cap = (a.cuerpo as f64 * 0.0003).max(0.02) * (if muerde { 1.0 + a.g.apendice(4) as f64 } else { 0.0 } + filtra as f64 * 0.6);
             (cap, a.g.dig_algas as f64, a.g.dig_restos as f64)
         };
         // Respuesta funcional de Holling tipo II: cuando la comida escasea cuesta más encontrarla,
@@ -729,7 +781,16 @@ impl Mundo {
         let at = &self.animales[k];
         let fuerza = at.masa() * (0.2 + at.g.arma + at.g.apendice(3) * 0.5) * at.g.musculo * herramienta;
         let defensa = self.animales[j].masa() * (0.3 + self.animales[j].g.coraza);
-        let dano = (fuerza / defensa.max(1.0)) * 0.05;
+        // el aguijón inyecta veneno: daña aunque haya coraza
+        let dano = (fuerza / defensa.max(1.0)) * 0.05 + self.animales[k].g.rasgo[AGUIJON] * 0.06 * (1.0 - self.animales[j].g.rasgo[ANTIVENENO]);
+        // las espinas de la presa hieren a quien la muerde
+        let pinchazo = self.animales[j].g.rasgo[ESPINAS] * 0.04 / (1.0 + self.animales[k].g.coraza);
+        if pinchazo > 0.002 {
+            self.animales[k].heridas += pinchazo;
+            self.animales[k].accion |= 8;
+            self.contadores.pinchados += 1;
+        }
+        let veneno_presa = self.animales[j].g.rasgo[VENENO];
         let celda = self.celda_de(self.animales[j].x, self.animales[j].y);
         let presa = &mut self.animales[j];
         presa.heridas += dano;
@@ -748,6 +809,12 @@ impl Mundo {
             let absorbido = crate::mundo::redondear_pub(comido as f64 * ef, &mut self.rng).min(comido);
             self.animales[k].reserva += absorbido;
             self.org[celda] += total - absorbido;
+            // comerse a un animal venenoso enferma, salvo que se tenga resistencia
+            let intox = veneno_presa * (1.0 - self.animales[k].g.rasgo[ANTIVENENO]) * 0.9;
+            if intox > 0.02 && comido > 0 {
+                self.animales[k].heridas += intox;
+                self.contadores.envenenados += 1;
+            }
             self.ultima_caza = Some((self.animales[k].id, celda, self.animales[k].g.dig_carne));
         }
     }
@@ -845,7 +912,7 @@ impl Mundo {
     }
 
     /// Una vez al día: se paga el gasto en materia, se crece, se envejece y se decide la fisión.
-    fn liquidar_dia(&mut self) {
+    fn liquidar_dia(&mut self, q_filas: &[f64]) {
         let n = self.animales.len();
         for k in 0..n {
             if self.animales[k].cuerpo <= 0 {
@@ -863,7 +930,28 @@ impl Mundo {
             let q10 = 2f64.powf(((tl - 20.0) / 10.0) as f64).clamp(0.2, 4.0);
             // cada apéndice cuesta mantenerlo (L12, L466)
             let anatomia: f64 = a.g.partes.iter().map(|p| 0.02 + p.tam as f64 * 0.25).sum();
-            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia);
+            // cada rasgo cuesta mantenerlo: nada es gratis (L12)
+            let r = &a.g.rasgo;
+            let rasgos_costo = (r[VISTA] * 0.25 + r[CAMUFLAJE] * 0.08 + r[VENENO] * 0.25 + r[ANTIVENENO] * 0.1 + r[ESPINAS] * 0.12
+                + r[FILTRO] * 0.12 + r[SIMBIONTE] * 0.06 + r[LUZ] * 0.08 + r[LETARGO] * 0.03 + r[AGUIJON] * 0.2) as f64;
+            let dormido = r[LETARGO] > 0.05 && a.reserva * 20 < a.cuerpo;
+            let ahorro = if dormido { 1.0 - 0.7 * r[LETARGO] as f64 } else { 1.0 };
+            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia + rasgos_costo) * ahorro;
+            // algas simbiontes (L483): con luz y nutrientes del agua, fabrican alimento dentro del animal
+            let simb = r[SIMBIONTE] as f64;
+            if simb > 0.02 && acuatico && !self.hielo[celda] {
+                let luz = (q_filas[self.mapa.fila(celda)] / 400.0).min(1.0);
+                let quiere = simb * luz * (a.cuerpo as f64).powf(0.67) * 0.25;
+                let dp = crate::mundo::redondear_pub(quiere, &mut self.rng).min(self.p_disp[celda]).min(self.n_disp[celda] / N_POR_P).max(0);
+                if dp > 0 {
+                    self.p_disp[celda] -= dp;
+                    self.n_disp[celda] -= dp * N_POR_P;
+                    self.co2 -= dp * C_POR_P;
+                    self.o2 += dp * C_POR_P;
+                    self.animales[k].reserva += dp;
+                }
+            }
+            let a = &mut self.animales[k];
             a.gasto += basal;
             // estrés del ambiente
             let dt = ((tl - a.g.t_opt) / a.g.t_ancho).abs();
