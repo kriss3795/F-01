@@ -22,9 +22,24 @@ pub const ENTRADAS: [&str; 17] = [
 ];
 
 /// Rasgos de vida que pueden evolucionar. En el ancestro todos valen 0, salvo la grasa.
-pub const RASGOS: [&str; 11] = [
-    "vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón",
+pub const RASGOS: [&str; 12] = [
+    "vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón", "branquias",
 ];
+pub const BRANQUIAS: usize = 11;
+
+/// Una cepa de patógeno (Cap. 13). Infecta mejor a quien tiene genes inmunes parecidos a su firma.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Cepa {
+    pub firma: [u8; 4],
+    pub virulencia: f32,
+    pub transmision: f32,
+}
+
+/// Qué tan susceptible es un animal a una cepa: 0 = inmune, 1 = indefenso (modelo de alelos coincidentes).
+pub fn susceptibilidad(inmune: &[u8; 4], firma: &[u8; 4]) -> f32 {
+    let iguales = (0..4).filter(|&k| inmune[k] == firma[k]).count() as f32 / 4.0;
+    iguales * iguales
+}
 pub const VISTA: usize = 0;
 pub const CAMUFLAJE: usize = 1;
 pub const VENENO: usize = 2;
@@ -99,7 +114,9 @@ pub struct GenAnimal {
     /// tasa de aprendizaje (plasticidad, L148)
     pub aprendizaje: f32,
     /// rasgos de vida (ver RASGOS)
-    pub rasgo: [f32; 11],
+    pub rasgo: [f32; 12],
+    /// genes inmunes: cuatro posiciones con cuatro variantes posibles cada una (L229)
+    pub inmune: [u8; 4],
     pub color: [u8; 3],
     pub neuronas: u16,
     pub conexiones: Vec<Conexion>,
@@ -130,6 +147,8 @@ pub struct Animal {
     pub hijos: u32,
     /// objeto que lleva: 0 = nada; 1..=6 = una piedra (pedernal, granito, caliza, arcilla, pirita, hierro)
     pub objeto: u8,
+    /// cepa que lo infecta (0 = sano; n = cepa n-1)
+    pub infeccion: u16,
     /// lo que hizo en los últimos ticks (solo para el visor; no forma parte del estado)
     #[serde(skip)]
     pub accion: u8,
@@ -139,7 +158,8 @@ pub struct Animal {
 pub struct Contadores {
     pub nacimientos_fision: u64,
     pub nacimientos_sexuales: u64,
-    pub muertes: [u64; 9],
+    pub muertes: [u64; 11],
+    pub contagios: u64,
     pub presas_cazadas: u64,
     pub apareamientos_esteriles: u64,
     pub apareamientos_mismo_sexo: u64,
@@ -149,7 +169,9 @@ pub struct Contadores {
     pub pinchados: u64,
 }
 
-pub const CAUSAS: [&str; 9] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad", "catástrofe"];
+pub const CAUSAS: [&str; 11] = [
+    "hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad", "catástrofe", "enfermedad", "asfixia",
+];
 
 fn sigmoide(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
@@ -196,7 +218,8 @@ impl GenAnimal {
             mutacion: 0.15,
             ritmo: 2,
             aprendizaje: 0.0,
-            rasgo: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.17, 0.0, 0.0],
+            rasgo: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.17, 0.0, 0.0, 0.0],
+            inmune: [0, 0, 0, 0],
             color: [210, 120, 90],
             neuronas: 0,
             conexiones: c,
@@ -260,6 +283,11 @@ pub fn mutar(g: &mut GenAnimal, rng: &mut ChaCha8Rng, innov: &mut u32) {
     g.aprendizaje = d(g.aprendizaje, 0.02, 0.0, 0.3, rng);
     for k in 0..g.rasgo.len() {
         g.rasgo[k] = d(g.rasgo[k], 0.05, 0.0, 1.0, rng);
+    }
+    for k in 0..4 {
+        if rng.r#gen::<f32>() < m * 0.15 {
+            g.inmune[k] = rng.gen_range(0..4);
+        }
     }
     if rng.r#gen::<f32>() < m * 0.3 {
         g.ritmo = [1u8, 2, 4, 8][rng.gen_range(0..4)];
@@ -351,6 +379,12 @@ pub fn recombinar(a: &GenAnimal, b: &GenAnimal, rng: &mut ChaCha8Rng) -> GenAnim
     e(&mut h.aprendizaje, b.aprendizaje, rng);
     for k in 0..h.rasgo.len() {
         e(&mut h.rasgo[k], b.rasgo[k], rng);
+    }
+    // el sexo baraja los genes inmunes: por eso ayuda contra los patógenos (Reina Roja)
+    for k in 0..4 {
+        if rng.r#gen::<bool>() {
+            h.inmune[k] = b.inmune[k];
+        }
     }
     if rng.r#gen::<bool>() {
         h.partes = b.partes.clone();
@@ -457,6 +491,7 @@ impl Mundo {
                     hijos: 0,
                     accion: 0,
                     objeto: 0,
+                    infeccion: 0,
                 });
             }
         }
@@ -545,6 +580,30 @@ impl Mundo {
                                 }
                             }
                             j = vec.siguiente[ju];
+                        }
+                    }
+                }
+                // contagio por contacto (L227): depende de cuánto se parecen los genes inmunes a la cepa
+                if let Some((j, _)) = otro {
+                    let (ia, ij) = (self.animales[k].infeccion, self.animales[j].infeccion);
+                    if (ia == 0) != (ij == 0) {
+                        let (cepa, sano) = if ia > 0 { (ia, j) } else { (ij, k) };
+                        let c = self.cepas[cepa as usize - 1].clone();
+                        let s = susceptibilidad(&self.animales[sano].g.inmune, &c.firma);
+                        if s > 0.0 && self.rng.r#gen::<f32>() < c.transmision * s * 0.25 {
+                            let mut nueva = cepa;
+                            // los patógenos mutan mucho más rápido que los animales (L228)
+                            if self.cepas.len() < 60_000 && self.rng.r#gen::<f32>() < 0.01 {
+                                let mut m = c.clone();
+                                let pos = self.rng.gen_range(0..4);
+                                m.firma[pos] = self.rng.gen_range(0..4);
+                                m.virulencia = (m.virulencia + (self.rng.r#gen::<f32>() - 0.5) * 0.1).clamp(0.01, 0.6);
+                                m.transmision = (m.transmision + (self.rng.r#gen::<f32>() - 0.5) * 0.1).clamp(0.05, 1.0);
+                                self.cepas.push(m);
+                                nueva = self.cepas.len() as u16;
+                            }
+                            self.animales[sano].infeccion = nueva;
+                            self.contadores.contagios += 1;
                         }
                     }
                 }
@@ -730,7 +789,8 @@ impl Mundo {
                 return;
             }
             let cap = (a.cuerpo as f64 * 0.0003).max(0.02) * (if muerde { 1.0 + a.g.apendice(4) as f64 } else { 0.0 } + filtra as f64 * 0.6);
-            (cap, a.g.dig_algas as f64, a.g.dig_restos as f64)
+            let reparto = (1.2 / (a.g.dig_algas + a.g.dig_restos + a.g.dig_carne).max(1.2)) as f64;
+            (cap, a.g.dig_algas as f64 * reparto, a.g.dig_restos as f64 * reparto)
         };
         // Respuesta funcional de Holling tipo II: cuando la comida escasea cuesta más encontrarla,
         // así que el consumo baja y el alimento nunca se agota por completo.
@@ -802,7 +862,8 @@ impl Mundo {
             presa.reserva = 0;
             self.contadores.muertes[2] += 1;
             self.contadores.presas_cazadas += 1;
-            let ef = self.animales[k].g.dig_carne as f64;
+            let gk = &self.animales[k].g;
+            let ef = (gk.dig_carne * 1.2 / (gk.dig_algas + gk.dig_restos + gk.dig_carne).max(1.2)) as f64;
             let cabe = ((self.animales[k].cuerpo as f64) * 0.5) as i64;
             let comido = total.min(cabe);
             let absorbido = crate::mundo::redondear_pub(comido as f64 * ef, &mut self.rng).min(comido);
@@ -877,6 +938,7 @@ impl Mundo {
             hijos: 0,
                     accion: 0,
                     objeto: 0,
+                    infeccion: 0,
         };
         self.animales[k].hijos += 1;
         self.animales[k].accion |= if sexual { 16 } else { 32 };
@@ -923,6 +985,7 @@ impl Mundo {
             let salinidad = if self.mapa.es_oceano[celda] { 1.0 } else { 0.0 };
             let expuesto = !acuatico || self.mapa.es_costa[celda];
             let ozono = self.ozono as f32;
+            let o2_aire = self.o2_frac() as f32;
             let a = &mut self.animales[k];
             // metabolismo basal: Kleiber, sangre fría con Q10 (L110)
             let masa = a.masa() as f64;
@@ -935,7 +998,11 @@ impl Mundo {
                 + r[FILTRO] * 0.12 + r[SIMBIONTE] * 0.06 + r[LUZ] * 0.08 + r[LETARGO] * 0.03 + r[AGUIJON] * 0.2) as f64;
             let dormido = r[LETARGO] > 0.05 && a.reserva * 20 < a.cuerpo;
             let ahorro = if dormido { 1.0 - 0.7 * r[LETARGO] as f64 } else { 1.0 };
-            let basal = 0.15 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia + rasgos_costo) * ahorro;
+            // tejidos caros: músculo, coraza, armas, olfato y tolerancia térmica amplia también se pagan cada día
+            let tejidos = (a.g.musculo * 0.5 + a.g.coraza * 0.2 + a.g.arma * 0.12 + a.g.olfato * 0.03 + (a.g.t_ancho - 3.0) / 40.0
+                + a.g.terrestre * 0.1 + a.g.uv * 0.05 + r[BRANQUIAS] * 0.15) as f64;
+            let enfermo = if a.infeccion > 0 { 1.3 } else { 1.0 };
+            let basal = 0.11 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia + rasgos_costo + tejidos) * ahorro * enfermo;
             // algas simbiontes (L483): con luz y nutrientes del agua, fabrican alimento dentro del animal
             let simb = r[SIMBIONTE] as f64;
             if simb > 0.02 && acuatico && !self.hielo[celda] {
@@ -956,6 +1023,27 @@ impl Mundo {
             let dt = ((tl - a.g.t_opt) / a.g.t_ancho).abs();
             let mut dano = 0.0f32;
             let mut causa = 4;
+            // respiración (L114, L115): sin branquias el oxígeno entra solo por la piel, y eso limita el tamaño.
+            // El agua tibia lleva menos oxígeno; el aire, más.
+            let oxigeno = o2_aire / 0.21 * if acuatico { (1.25 - 0.02 * tl).clamp(0.5, 1.3) } else { 1.4 };
+            let limite = 2.2 * oxigeno * (1.0 + 6.0 * a.g.rasgo[BRANQUIAS]);
+            let largo_real = a.largo();
+            if largo_real > limite {
+                dano += (largo_real / limite - 1.0) * 0.25;
+                causa = 10;
+            }
+            // enfermedad: la cepa hace daño hasta que el animal la vence o muere
+            if a.infeccion > 0 {
+                let c = &self.cepas[a.infeccion as usize - 1];
+                let s = susceptibilidad(&a.g.inmune, &c.firma);
+                dano += c.virulencia * 0.12;
+                if c.virulencia > 0.1 {
+                    causa = 9;
+                }
+                if self.rng.r#gen::<f32>() < 0.06 + (1.0 - s) * 0.3 {
+                    a.infeccion = 0;
+                }
+            }
             if dt > 1.5 {
                 dano += (dt - 1.5) * 0.15;
             }

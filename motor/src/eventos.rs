@@ -70,6 +70,17 @@ impl Mundo {
             }
         }
 
+        // --- Un patógeno salta desde el ambiente a un animal (reservorio natural): raro ---
+        if !self.animales.is_empty() && !self.cepas.is_empty() && self.rng.r#gen::<f64>() < f / 40.0 {
+            let k = self.rng.gen_range(0..self.animales.len());
+            if self.animales[k].infeccion == 0 && self.cepas.len() < 60_000 {
+                let firma = [self.rng.gen_range(0..4), self.rng.gen_range(0..4), self.rng.gen_range(0..4), self.rng.gen_range(0..4)];
+                let virulencia = 0.03 + self.rng.r#gen::<f32>() * 0.3;
+                self.cepas.push(crate::animales::Cepa { firma, virulencia, transmision: 0.3 + self.rng.r#gen::<f32>() * 0.5 });
+                self.animales[k].infeccion = self.cepas.len() as u16;
+            }
+        }
+
         // --- Erupción volcánica: una cada 8 años en promedio ---
         if self.rng.r#gen::<f64>() < f / (8.0 * anio) {
             let cand: Vec<usize> = (0..n).filter(|&i| !self.mapa.es_oceano[i] && self.mapa.altitud[i] > 1200.0).collect();

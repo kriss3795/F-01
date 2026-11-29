@@ -251,7 +251,11 @@ impl Sesion {
         let f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
         let mut gz = flate2::write::GzEncoder::new(f, flate2::Compression::fast());
         bincode::serialize_into(&mut gz, self).map_err(std::io::Error::other)?;
-        gz.finish()?;
+        gz.finish()?.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        // se conserva siempre la copia anterior, por si la nueva quedara dañada
+        if std::path::Path::new(ruta).exists() {
+            std::fs::rename(ruta, format!("{ruta}.anterior"))?;
+        }
         std::fs::rename(&tmp, ruta)
     }
     fn cargar(ruta: &str) -> Option<Sesion> {
@@ -287,6 +291,10 @@ fn exportar_bitacora(s: &Sesion, dir: &str) -> std::io::Result<()> {
         ("objetos_tomados".into(), c.objetos_tomados as f64),
         ("golpes_con_objeto".into(), c.golpes_con_objeto as f64),
         ("envenenados".into(), c.envenenados as f64),
+        ("contagios".into(), c.contagios as f64),
+        ("enfermos_ahora".into(), m.animales.iter().filter(|a| a.infeccion > 0).count() as f64),
+        ("cepas_que_han_existido".into(), m.cepas.len() as f64),
+        ("variantes_inmunes_distintas".into(), { let mut v: Vec<[u8; 4]> = m.animales.iter().map(|a| a.g.inmune).collect(); v.sort_unstable(); v.dedup(); v.len() as f64 }),
         ("ozono_pct".into(), m.ozono * 100.0),
         ("co2_ppm".into(), m.co2_ppm()),
         ("o2_pct".into(), m.o2_frac() * 100.0),
@@ -342,13 +350,28 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
         }
     }
     let actual = format!("{cps}/actual.bin.gz");
-    let mut s = match Sesion::cargar(&actual) {
+    let anterior = format!("{actual}.anterior");
+    let dia1 = std::path::Path::new(&format!("{dir}/DIA1")).exists() || std::path::Path::new(&format!("{dir}/../DIA1")).exists();
+    let mut s = match Sesion::cargar(&actual).or_else(|| {
+        let s = Sesion::cargar(&anterior);
+        if s.is_some() {
+            println!("El guardado más reciente no se pudo leer: se usa la copia anterior");
+        }
+        s
+    }) {
         Some(s) => {
             println!("Retomando {} desde el día {} (año {})", s.mundo.acta.nombre, s.mundo.dia, s.mundo.anio());
             s
         }
+        None if dia1 => {
+            // Después del Día 1 el motor JAMÁS crea un mundo nuevo por su cuenta (L3, L8).
+            eprintln!("ALERTA: el Día 1 ya comenzó y no se pudo leer ningún guardado del mundo. El motor se detiene sin tocar nada. Solo Kriss decide qué hacer.");
+            let _ = std::fs::write(format!("{web}/ALERTA.txt"), "No se pudo leer el guardado del mundo. El motor está detenido. No se ha creado ni borrado nada.");
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+            std::process::exit(1);
+        }
         None => {
-            println!("No hay checkpoint compatible: nace un mundo nuevo");
+            println!("No hay checkpoint compatible (ensayo, antes del Día 1): nace un mundo nuevo");
             Sesion::nueva(semilla, 600)
         }
     };

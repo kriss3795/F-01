@@ -113,6 +113,8 @@ pub struct Mundo {
     pub max_generacion: u32,
     pub ultima_caza: Option<(u64, usize, f32)>,
     pub ultimo_objeto: Option<usize>,
+    /// cepas de patógenos que han existido (Cap. 13)
+    pub cepas: Vec<crate::animales::Cepa>,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
     pub dia_uno: Option<u64>,
 
@@ -188,6 +190,7 @@ impl Mundo {
             max_generacion: 0,
             ultima_caza: None,
             ultimo_objeto: None,
+            cepas: Vec::new(),
             dia_uno: None,
             aerosol: 0.0,
             nino: 0.0,
@@ -319,6 +322,15 @@ impl Mundo {
         self.paso_productores(&q);
         if self.dia_uno.is_none() && self.anio() >= self.acta.anios_prehistoria && self.acta.platelmintos > 0 {
             self.sembrar_platelmintos(self.acta.platelmintos, 10);
+            // A7: unas pocas cepas simples de patógenos
+            for k in 0..3u8 {
+                self.cepas.push(crate::animales::Cepa { firma: [0, k % 2, 0, k / 2], virulencia: 0.08 + 0.06 * k as f32, transmision: 0.5 });
+            }
+            for k in 0..self.animales.len() {
+                if k % 50 == 0 {
+                    self.animales[k].infeccion = (k / 50 % 3) as u16 + 1;
+                }
+            }
             self.dia_uno = Some(self.dia);
         }
         self.paso_animales(&q);

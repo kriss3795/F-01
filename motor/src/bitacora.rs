@@ -135,6 +135,7 @@ impl Bitacora {
             (crate::animales::LUZ, "Aparecen animales que brillan", "Un linaje produce luz propia: se lo ve desde más lejos, para bien o para mal."),
             (crate::animales::LETARGO, "Aparece el letargo", "Cuando falta comida, un linaje se aquieta y gasta menos hasta que vuelven los buenos tiempos."),
             (crate::animales::AGUIJON, "Aparecen animales con aguijón", "Su ataque inyecta veneno y daña aunque la presa tenga coraza."),
+            (crate::animales::BRANQUIAS, "Aparecen las branquias", "Un linaje ya no respira solo por la piel: puede crecer mucho más sin asfixiarse."),
         ] {
             let mut con = m.animales.iter().filter(|a| a.g.rasgo[k] >= 0.3);
             if let Some(primero) = con.next() {
@@ -142,6 +143,18 @@ impl Bitacora {
                     self.anotar(m, &format!("rasgo{k}"), "hito", titulo, texto, Some(celda_de(primero)));
                 }
             }
+        }
+        // enfermedades
+        let enfermos = m.animales.iter().filter(|a| a.infeccion > 0).count();
+        if enfermos * 4 >= n && n >= 200 {
+            self.anotar(m, &format!("epidemia{}", m.anio() / 15), "extincion", "Epidemia",
+                &format!("Uno de cada cuatro animales está enfermo ({} de {}). Los patógenos se contagian por contacto, así que golpean más donde hay más animales juntos.", enfermos, n), m.animales.iter().find(|a| a.infeccion > 0).map(celda_de));
+        }
+        if c.muertes[9] >= 1 {
+            self.anotar(m, "enfermedad1", "evolucion", "Primera muerte por enfermedad", "Un patógeno mata a su primer animal. Quien tenga genes inmunes distintos a la firma del patógeno, resiste mejor.", None);
+        }
+        if c.muertes[10] >= 100 {
+            self.anotar(m, "asfixia", "evolucion", "El oxígeno limita el tamaño", "Ya murieron cien animales por crecer más de lo que su piel alcanza a oxigenar. Sin branquias, ser grande es un riesgo.", None);
         }
         if c.envenenados > 0 {
             self.anotar(m, "envenenado1", "evolucion", "Un depredador se envenena con su presa", "Por primera vez, comerse a otro animal le salió caro a un cazador.", m.ultima_caza.map(|x| x.1));
