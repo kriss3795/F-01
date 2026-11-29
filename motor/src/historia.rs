@@ -11,9 +11,11 @@ use std::io::Write;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Cuadro {
     /// [día, T media, ozono, CO2 ppm, tierra con vida, biomasa, linajes vivos]
-    pub stats: [f64; 7],
+    pub stats: [f64; 8],
     pub temp: Vec<u8>,
     pub vida: Vec<u8>,
+    /// densidad de animales
+    pub animales: Vec<u8>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -84,10 +86,18 @@ impl Historia {
         let mut ids: Vec<u64> = m.linajes.iter().flatten().map(|l| l.id).collect();
         ids.sort_unstable();
         ids.dedup();
+        let mut cuenta = vec![0u32; w * h];
+        for a in &m.animales {
+            let c = m.celda_de(a.x, a.y);
+            let (cx, cy) = ((c % m.mapa.ancho) / 2, (c / m.mapa.ancho) / 2);
+            cuenta[cy.min(h - 1) * w + cx.min(w - 1)] += 1;
+        }
+        let animales: Vec<u8> = cuenta.iter().map(|&n| (60.0 * (1.0 + n as f64).ln()).min(255.0) as u8).collect();
         self.cuadros.push(Cuadro {
-            stats: [m.dia as f64, tg / wt, m.ozono, m.co2_ppm(), tierra as f64, bio as f64, ids.len() as f64],
+            stats: [m.dia as f64, tg / wt, m.ozono, m.co2_ppm(), tierra as f64, bio as f64, ids.len() as f64, m.animales.len() as f64],
             temp,
             vida,
+            animales,
         });
         if self.cuadros.len() > self.maximo {
             self.adelgazar();
@@ -110,6 +120,7 @@ impl Historia {
         for c in &self.cuadros {
             crudo.extend_from_slice(&c.temp);
             crudo.extend_from_slice(&c.vida);
+            crudo.extend_from_slice(&c.animales);
         }
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(6));
         gz.write_all(&crudo)?;
@@ -119,11 +130,11 @@ impl Historia {
             .iter()
             .map(|c| {
                 let s = c.stats;
-                format!("[{},{:.2},{:.3},{:.0},{},{},{}]", s[0], s[1], s[2], s[3], s[4], s[5], s[6])
+                format!("[{},{:.2},{:.3},{:.0},{},{},{},{}]", s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7])
             })
             .collect();
         let json = format!(
-            "{{\"nombre\":{},\"semilla\":{},\"w\":{},\"h\":{},\"dias_por_anio\":{},\"generado\":{},\"dia_actual\":{},\"relieve\":\"{}\",\"cuadros\":\"{}\",\"stats\":[{}],\"bitacora\":{}}}",
+            "{{\"capas\":3,\"nombre\":{},\"semilla\":{},\"w\":{},\"h\":{},\"dias_por_anio\":{},\"generado\":{},\"dia_actual\":{},\"relieve\":\"{}\",\"cuadros\":\"{}\",\"stats\":[{}],\"bitacora\":{}}}",
             serde_json::to_string(&m.acta.nombre).unwrap(),
             m.acta.semilla,
             self.w,

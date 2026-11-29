@@ -33,7 +33,7 @@ button{font:500 14px Inter,sans-serif;color:var(--ink);background:transparent;bo
 button:focus-visible{outline:2px solid var(--vida);outline-offset:2px}
 button[aria-pressed=true]{background:#1b2a44;color:#fff}
 .play{min-width:48px;font-size:18px;background:var(--vida);color:#04140c;border-radius:12px;font-weight:600}
-.cifras{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.cifras{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
 .cifra{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
 .cifra span{display:block;color:var(--dim);font-size:13px}
 .cifra b{font:600 20px/1.2 Inter,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -56,7 +56,7 @@ aside p.nota{margin:0 20px 10px;color:var(--dim);font-size:14px}
 .futuro{color:var(--dim);font-size:14px;padding:6px 14px 14px}
 .carga{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
 @media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line);max-height:none;position:static}.lista{overflow:visible}}
-@media(max-width:600px){.fig{min-height:58vw;flex:none;height:62vw}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.cifra:last-child{grid-column:span 2}button{padding:0 10px}}
+@media(max-width:600px){.fig{min-height:58vw;flex:none;height:62vw}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}button{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){.marca,.evento.nuevo{animation:none}}
 </style>
 </head>
@@ -94,6 +94,7 @@ aside p.nota{margin:0 20px 10px;color:var(--dim);font-size:14px}
     <div class="leyenda">
       <span><i style="background:var(--vida)"></i>territorios de tierra con vida</span>
       <span><i style="background:var(--cielo)"></i>capa de ozono</span>
+      <span><i style="background:#ff9d3c"></i>animales (en el globo)</span>
       <span><i style="background:var(--oro)"></i>sucesos de la bitácora</span>
     </div>
   </main>
@@ -106,10 +107,10 @@ aside p.nota{margin:0 20px 10px;color:var(--dim);font-size:14px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
-const COL={origen:'#ffffff',hito:'#f5c04a',vida:'#6ff0a8',evolucion:'#9be37a',extincion:'#ff7a7a',atmosfera:'#7cc4ff',geografia:'#d8b98a',resumen:'#8d99ad',volcan:'#ff8a4c',meteorito:'#ff5c8a',terremoto:'#c9a27a',ciclon:'#9ad0ff',clima:'#f2d16b'};
+const COL={origen:'#ffffff',hito:'#f5c04a',vida:'#6ff0a8',evolucion:'#9be37a',extincion:'#ff7a7a',atmosfera:'#7cc4ff',geografia:'#d8b98a',resumen:'#8d99ad',animal:'#ff9d3c',volcan:'#ff8a4c',meteorito:'#ff5c8a',terremoto:'#c9a27a',ciclon:'#9ad0ff',clima:'#f2d16b'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let D=null,W=0,H=0,N=0,FR=0,relieve=null,cuadros=null,sombra=null,DIAS=[],DPA=100;
+let CAPAS=2;let D=null,W=0,H=0,N=0,FR=0,relieve=null,cuadros=null,sombra=null,DIAS=[],DPA=100;
 let t=0,jugando=false,vel=4,capa='vida',vista='globo',ultimoMostrado=-1;
 const TW=512,TH=256;
 const tex=document.createElement('canvas');tex.width=TW;tex.height=TH;
@@ -122,7 +123,7 @@ function tDeDia(d){if(d<=DIAS[0])return 0;if(d>=DIAS[FR-1])return FR-1;let a=0,b
 function diaDeT(t){const k=Math.min(Math.floor(t),FR-1),k2=Math.min(k+1,FR-1);return DIAS[k]+(DIAS[k2]-DIAS[k])*(t-k)}
 function mezcla(a,b,f){return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const P={hondo:hex('#05162e'),bajo:hex('#1b6f8c'),plancton:hex('#29d49b'),llano:hex('#8f7c5f'),alto:hex('#6d6259'),cumbre:hex('#c9c2b8'),musgo:hex('#7cf06c'),hielo:hex('#eef6fb')};
+const P={hondo:hex('#05162e'),bajo:hex('#1b6f8c'),plancton:hex('#29d49b'),llano:hex('#8f7c5f'),alto:hex('#6d6259'),cumbre:hex('#c9c2b8'),musgo:hex('#7cf06c'),hielo:hex('#eef6fb'),animal:hex('#ff9d3c')};
 const rampaT=[[-40,'#2b2f8f'],[-15,'#3d7fe0'],[0,'#bfe3ff'],[12,'#f4efd2'],[24,'#f2a040'],[38,'#c92a2a']].map(([v,c])=>[v,hex(c)]);
 function colorT(v){for(let k=1;k<rampaT.length;k++){if(v<=rampaT[k][0]){const [a,ca]=rampaT[k-1],[b,cb]=rampaT[k];return mezcla(ca,cb,Math.max(0,(v-a)/(b-a)))}}return rampaT[rampaT.length-1][1]}
 
@@ -154,7 +155,7 @@ function calcularSombra(){ // sombreado del relieve, una sola vez
 
 function componer(ft){
   const k=Math.min(Math.floor(ft),FR-1),k2=Math.min(k+1,FR-1),f=ft-k;
-  const oT=k*2*N,oV=oT+N,oT2=k2*2*N,oV2=oT2+N;
+  const oT=k*CAPAS*N,oV=oT+N,oT2=k2*CAPAS*N,oV2=oT2+N,oA=oT+2*N,oA2=oT2+2*N;
   const d=img.data;let p=0;
   for(let j=0;j<TH;j++){const y=(j+0.5)/TH;for(let i=0;i<TW;i++){
     const x=(i+0.5)/TW;
@@ -171,6 +172,7 @@ function componer(ft){
         c=c.map(q=>q*sombra[p/4]);if(capa==='vida'&&v>0.12)c=mezcla(c,P.musgo,Math.min(1,0.3+v*1.2));}
       if(capa!=='relieve'&&hielo>0)c=mezcla(c,P.hielo,0.85*hielo);
     }
+    if(CAPAS>2&&capa==='vida'){const an=(muestra(cuadros,oA,x,y)*(1-f)+muestra(cuadros,oA2,x,y)*f)/255;if(an>0.02)c=mezcla(c,P.animal,Math.min(0.95,an*2.2))}
     d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;p+=4;
   }}
   tctx.putImageData(img,0,0);
@@ -240,7 +242,7 @@ const fmt=new Intl.NumberFormat('es-CL');
 function actualizarTextos(ft){
   const s=statsEn(ft),dia=Math.round(s[0]),anio=Math.floor(dia/DPA);
   $('fecha').innerHTML='Año <b>'+fmt.format(anio)+'</b> · día '+(dia%DPA)+' · '+estacion(dia)+estadoVivo();
-  const c=[['Temperatura media',s[1].toFixed(1)+' °C'],['Capa de ozono',Math.round(s[2]*100)+'%'],['CO2',fmt.format(Math.round(s[3]))+' ppm'],['Tierra con vida',fmt.format(Math.round(s[4]))+' territorios'],['Linajes vivos',fmt.format(Math.round(s[6]))]];
+  const c=[['Temperatura media',s[1].toFixed(1)+' °C'],['Capa de ozono',Math.round(s[2]*100)+'%'],['CO2',fmt.format(Math.round(s[3]))+' ppm'],['Tierra con vida',fmt.format(Math.round(s[4]))+' territorios'],['Linajes de algas',fmt.format(Math.round(s[6]))],['Animales',fmt.format(Math.round(s[7]||0))]];
   $('cifras').innerHTML=c.map(([a,b])=>'<div class="cifra"><span>'+a+'</span><b>'+b+'</b></div>').join('');
   const visibles=D.bitacora.filter(e=>e.dia<=dia);
   if(visibles.length!==ultimoMostrado){
@@ -319,7 +321,7 @@ async function cargarDatos(recarga){
   if(recarga&&D&&datos.dia_actual===D.dia_actual)return;
   const enFinal=!D||t>=FR-1.05,diaVisto=D?diaDeT(t):0;
   const rel=b64(datos.relieve),cua=await gunzip(b64(datos.cuadros));
-  W=datos.w;H=datos.h;N=W*H;relieve=rel;cuadros=cua;FR=datos.stats.length;DIAS=datos.stats.map(s=>s[0]);DPA=datos.dias_por_anio||100;
+  CAPAS=datos.capas||2;W=datos.w;H=datos.h;N=W*H;relieve=rel;cuadros=cua;FR=datos.stats.length;DIAS=datos.stats.map(s=>s[0]);DPA=datos.dias_por_anio||100;
   D=datos;if(!sombra||recarga)calcularSombra();
   ultimoMostrado=-1;if(recarga){t=enFinal?FR-1:tDeDia(diaVisto);redibujar(true)}
 }

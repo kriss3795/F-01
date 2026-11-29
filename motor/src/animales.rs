@@ -428,7 +428,8 @@ impl Mundo {
                 let largo = self.animales[k].largo();
                 let mut otro: Option<(usize, f32)> = None;
                 let (cx, cy) = (celda % self.mapa.ancho, celda / self.mapa.ancho);
-                for dy in -1i64..=1 {
+                // el contacto solo se percibe en los ticks en que el cerebro se actualiza (L426)
+                for dy in if piensa { -1i64..=1 } else { 1i64..=0 } {
                     let yy = cy as i64 + dy;
                     if yy < 0 || yy >= self.mapa.alto as i64 {
                         continue;
@@ -587,11 +588,19 @@ impl Mundo {
     fn comer(&mut self, k: usize, celda: usize) {
         let (cap, ef_alga, ef_resto) = {
             let a = &self.animales[k];
+            // L447: con el estómago lleno no se come más
+            if a.reserva >= a.cuerpo {
+                return;
+            }
             let cap = (a.cuerpo as f64 * 0.0003).max(0.02);
             (cap, a.g.dig_algas as f64, a.g.dig_restos as f64)
         };
-        // L447: bocado limitado por el estómago; L448: solo cuenta lo absorbido
-        let mut bocado = crate::mundo::redondear_pub(cap, &mut self.rng);
+        // Respuesta funcional de Holling tipo II: cuando la comida escasea cuesta más encontrarla,
+        // así que el consumo baja y el alimento nunca se agota por completo.
+        const K_BUSQUEDA: f64 = 400.0;
+        let comida = self.linajes[celda].iter().map(|l| l.bio).max().unwrap_or(0) as f64 * ef_alga.min(1.0).ceil()
+            + self.org[celda] as f64 * if ef_resto > 0.05 { 1.0 } else { 0.0 };
+        let mut bocado = crate::mundo::redondear_pub(cap * comida / (comida + K_BUSQUEDA), &mut self.rng);
         if bocado == 0 {
             return;
         }

@@ -39,6 +39,94 @@ impl Bitacora {
         println!("  ★ Año {} día {}: {}", m.anio(), m.dia % m.acta.dias_por_anio, titulo);
     }
 
+    /// Detectores de vida animal (Cap. 17). Solo leen.
+    fn revisar_animales(&mut self, m: &Mundo) {
+        let Some(d1) = m.dia_uno else { return };
+        let celda_de = |a: &crate::animales::Animal| m.celda_de(a.x, a.y);
+        if m.dia == d1 + 1 {
+            self.anotar(m, "platelmintos", "animal", "Aparecen los platelmintos",
+                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen unas 18 neuronas: siguen el olor de la comida y evitan lo seco. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
+                m.animales.first().map(celda_de));
+        }
+        let n = m.animales.len();
+        if n == 0 {
+            if m.dia > d1 + 1 {
+                self.anotar(m, "fin_animales", "extincion", "Se extinguen los animales",
+                    "Murió el último animal del planeta. Las algas siguen su camino.", None);
+            }
+            return;
+        }
+        if m.dia % 10 != 0 {
+            return;
+        }
+        let c = &m.contadores;
+        for k in [5_000usize, 10_000, 15_000] {
+            if n >= k {
+                self.anotar(m, &format!("pob{k}"), "animal", &format!("La población animal supera los {k}"),
+                    "Los animales se multiplican y se dispersan por las costas.", m.animales.last().map(celda_de));
+            }
+        }
+        for g in [10u32, 50, 100, 500, 1000, 5000, 10000] {
+            if m.max_generacion >= g {
+                self.anotar(m, &format!("gen{g}"), "animal", &format!("Generación {g}"),
+                    &format!("Ya hay animales separados por {g} generaciones de los primeros platelmintos."), None);
+            }
+        }
+        if c.presas_cazadas > 0 {
+            let lugar = m.ultima_caza.map(|x| x.1);
+            self.anotar(m, "caza1", "hito", "Primera caza",
+                "Por primera vez un animal mata a otro y se lo come. Nadie lo programó: su cerebro activó el ataque y su cuerpo pudo digerir carne.", lugar);
+        }
+        if c.presas_cazadas >= 1000 {
+            self.anotar(m, "caza1000", "animal", "La depredación se vuelve común", "Ya van mil cazas: hay linajes que viven de comerse a otros.", m.ultima_caza.map(|x| x.1));
+        }
+        if c.apareamientos_esteriles > 0 {
+            self.anotar(m, "esteril1", "evolucion", "Primer apareamiento sin descendencia posible",
+                "Dos animales intentaron aparearse, pero sus genomas ya son demasiado distintos. Es el primer paso hacia especies separadas.", None);
+        }
+        let nf = n as f64;
+        let prom = |f: &dyn Fn(&crate::animales::Animal) -> f64| m.animales.iter().map(f).sum::<f64>() / nf;
+        let largo = prom(&|a| a.g.tamano as f64);
+        for (k, t) in [(15, "1,5"), (20, "2"), (50, "5"), (100, "10")] {
+            if largo * 10.0 >= k as f64 {
+                self.anotar(m, &format!("largo{k}"), "evolucion", &format!("Los animales ya miden {t} unidades en promedio"),
+                    "El tamaño corporal va en aumento respecto del platelminto original, que medía 1.", None);
+            }
+        }
+        let con_neurona = m.animales.iter().filter(|a| a.g.neuronas > 0).count();
+        if con_neurona >= 50 && con_neurona * 4 >= n {
+            let a = m.animales.iter().find(|a| a.g.neuronas > 0).unwrap();
+            self.anotar(m, "neurona1", "hito", "Crece el cerebro",
+                "Uno de cada cuatro animales ya tiene neuronas nuevas entre los sentidos y los músculos: un cerebro más complejo que el original se está imponiendo.", Some(celda_de(a)));
+        }
+        if let Some(a) = m.animales.iter().max_by_key(|a| a.g.neuronas) {
+            for k in [10u16, 50, 100, 500, 1000] {
+                if a.g.neuronas >= k {
+                    self.anotar(m, &format!("neuronas{k}"), "hito", &format!("Un cerebro con {k} neuronas nuevas"),
+                        &format!("Un animal tiene {} neuronas y {} conexiones.", a.g.total_neuronas(), a.g.conexiones.len()), Some(celda_de(a)));
+                }
+            }
+        }
+        let sexual = prom(&|a| a.g.sexual as f64);
+        if sexual >= 0.6 {
+            self.anotar(m, "sexo", "evolucion", "El sexo le gana a la fisión", "La mayoría de los animales ya se reproduce apareándose en vez de partirse en dos.", None);
+        }
+        if sexual <= 0.08 {
+            self.anotar(m, "asexual", "evolucion", "La fisión le gana al sexo", "Casi todos los animales se reproducen partiéndose en dos; el apareamiento casi desaparece.", None);
+        }
+        if prom(&|a| a.g.aprendizaje as f64) >= 0.05 {
+            self.anotar(m, "aprende", "hito", "Los animales aprenden", "La capacidad de cambiar el cerebro con la experiencia se volvió común en la población.", None);
+        }
+        let en_tierra: Vec<&crate::animales::Animal> = m.animales.iter().filter(|a| { let c = celda_de(a); !m.mapa.es_oceano[c] && m.agua[c] <= 3_000 }).collect();
+        if en_tierra.len() >= 30 {
+            self.anotar(m, "animal_tierra", "hito", "Animales en tierra firme", "Una población de animales vive fuera del agua.", Some(celda_de(en_tierra[0])));
+        }
+        let dulce = m.animales.iter().filter(|a| { let c = celda_de(a); !m.mapa.es_oceano[c] && m.agua[c] > 3_000 }).count();
+        if dulce >= 30 {
+            self.anotar(m, "animal_dulce", "hito", "Animales en agua dulce", "Una población de animales vive en lagos, lejos del mar.", None);
+        }
+    }
+
     pub fn revisar(&mut self, m: &Mundo) {
         let n = m.temp.len();
         // sucesos naturales del día (erupciones, meteoritos, terremotos...)
@@ -70,6 +158,7 @@ impl Bitacora {
                     &format!("El ozono ya bloquea {txt} la radiación que bloquearía en su máximo. La tierra firme se vuelve menos hostil."), None);
             }
         }
+        self.revisar_animales(m);
         if m.dia % 5 != 0 {
             return;
         }

@@ -144,8 +144,10 @@ impl Mundo {
                     self.linajes[z].retain(|l| l.bio > 0);
                 }
                 self.org[c] += arrastrada;
+                if arrastrada > 0 || m > 0.8 {
                 self.anotar_suceso("terremoto", format!("Terremoto de magnitud {:.1}", 7.0 + m * 2.3),
                     format!("Un terremoto sacude la costa. El tsunami barre {} territorios bajos y arrastra al mar {} de biomasa.", zona.len(), arrastrada), Some(c));
+                }
             }
         }
 

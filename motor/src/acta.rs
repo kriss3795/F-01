@@ -86,8 +86,7 @@ impl Default for Acta {
             max_linajes_por_celda: 4,
             tasa_mutacion_productores: 0.01,
             anios_prehistoria: 50,
-            // 0 = desactivados mientras se calibran (activar en pruebas con F01_PLATELMINTOS=1000)
-            platelmintos: 0,
+            platelmintos: 1000,
             distancia_reproductiva: 1.5,
             frecuencia_eventos: 1.0,
         }
