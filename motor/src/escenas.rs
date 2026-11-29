@@ -13,6 +13,8 @@ use std::io::Write;
 pub struct Grabacion {
     /// cada cuántos ticks se toma una muestra
     pub cada: u64,
+    /// si hay demasiados animales, se graba uno de cada `uno_de` para no saturar el servidor ni el teléfono
+    pub uno_de: u64,
     indices: HashMap<u64, u16>,
     tabla: Vec<String>,
     frames: Vec<u8>,
@@ -28,10 +30,12 @@ fn gz_b64(datos: &[u8]) -> std::io::Result<String> {
 impl Mundo {
     pub fn preparar_grabacion(&mut self) {
         // presupuesto de unos 0,9 MB sin comprimir: con más animales, menos muestras por día
-        let n = self.animales.len().max(1) as u64;
+        let total = self.animales.len().max(1) as u64;
+        let uno_de = total.div_ceil(6_000);
+        let n = total / uno_de + 1;
         let muestras = (900_000 / (n * 8)).clamp(20, 150);
         let cada = (self.acta.ticks_por_dia / muestras).max(1);
-        self.grabacion = Some(Grabacion { cada, ..Grabacion::default() });
+        self.grabacion = Some(Grabacion { cada, uno_de, ..Grabacion::default() });
     }
 
     /// Se llama dentro del día, cada `cada` ticks.
@@ -41,6 +45,9 @@ impl Mundo {
         g.frames.extend_from_slice(&[0, 0]);
         let mut n: u16 = 0;
         for a in &self.animales {
+            if a.id % g.uno_de != 0 {
+                continue;
+            }
             let idx = match g.indices.get(&a.id) {
                 Some(&i) => i,
                 None => {
@@ -105,12 +112,13 @@ impl Mundo {
         }
         let desde = bit.eventos.len().saturating_sub(40);
         let json = format!(
-            "{{\"nombre\":{},\"dia\":{},\"dpa\":{},\"tpd\":{},\"cada\":{},\"ancho\":{},\"alto\":{},\"celda\":[{},{}],\"animales\":{},\"generacion\":{},\"prehistoria\":{},\"hay_animales\":{},\"generado\":{},\"bitacora\":{},\"terreno\":\"{}\",\"tabla\":[{}],\"n_frames\":{},\"frames\":\"{}\"}}",
+            "{{\"nombre\":{},\"dia\":{},\"dpa\":{},\"tpd\":{},\"cada\":{},\"uno_de\":{},\"ancho\":{},\"alto\":{},\"celda\":[{},{}],\"animales\":{},\"generacion\":{},\"prehistoria\":{},\"hay_animales\":{},\"generado\":{},\"bitacora\":{},\"terreno\":\"{}\",\"tabla\":[{}],\"n_frames\":{},\"frames\":\"{}\"}}",
             serde_json::to_string(&self.acta.nombre).unwrap(),
             self.dia,
             self.acta.dias_por_anio,
             self.acta.ticks_por_dia,
             g.cada,
+            g.uno_de,
             self.mapa.ancho,
             self.mapa.alto,
             ANCHO_CELDA,

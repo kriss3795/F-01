@@ -8,6 +8,8 @@ WorkingDirectory=/opt/f01
 Restart=always
 RestartSec=10
 Nice=5
+# si el motor llegara a usar demasiada memoria, se reinicia solo desde el último checkpoint en vez de botar la máquina
+MemoryMax=750M
 StandardOutput=append:/opt/f01/datos/motor.log
 StandardError=append:/opt/f01/datos/motor.log
 

@@ -289,12 +289,12 @@ async function cargar(primera){
   if(idSeg>=0){seguir=TAB.findIndex(x=>x[0]===idSeg);if(seguir<0)soltar('El animal que seguías ya no está.')}
   if(primera){cam.z=10;if(grupos.length){cam.x=grupos[0].x;cam.y=grupos[0].y;grupoI=1}else{cam.x=WU/2;cam.y=HU/2;cam.z=Math.max(zMin(),0.25);aviso(d.hay_animales?'No quedan animales vivos.':'Todavía no hay animales. Los platelmintos aparecen en el año '+d.prehistoria+'. Mientras, recorre el planeta.',9000)}}}
 let ultimaCarga=0;
-setInterval(async()=>{if(document.hidden||!D)return;try{const e=await(await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();if(e.dia_actual!==D.dia&&Date.now()-ultimaCarga>90000){ultimaCarga=Date.now();await cargar(false)}}catch(x){}},30000);
+setInterval(async()=>{if(document.hidden||!D)return;try{const e=await(await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();if(e.dia_actual!==D.dia&&Date.now()-ultimaCarga>300000){ultimaCarga=Date.now();await cargar(false)}}catch(x){}},60000);
 let antes=performance.now(),cuadro=0;
 function bucle(ahora){const dt=Math.min(0.1,(ahora-antes)/1000);antes=ahora;
   if(D){if(!pausa&&NF)tf=(tf+dt*30*vel/D.cada)%NF;const n=dibujar(ahora/1000);
     if(cuadro++%10===0){$('fecha').textContent='Año '+Math.floor(D.dia/D.dpa)+' · día '+(D.dia%D.dpa)+' · '+horaTxt;
-      $('cuenta').textContent=D.animales?D.animales.toLocaleString('es-CL')+' animales · '+n+' a la vista':'Sin animales todavía';refrescarMini()}}
+      $('cuenta').textContent=D.animales?D.animales.toLocaleString('es-CL')+' animales · '+n+' a la vista'+(D.uno_de>1?' (se muestra 1 de cada '+D.uno_de+')':''):'Sin animales todavía';refrescarMini()}}
   requestAnimationFrame(bucle)}
 addEventListener('resize',medir);
 (async function inicio(){medir();try{await cargar(true);ultimaCarga=Date.now();$('carga').remove();requestAnimationFrame(bucle)}

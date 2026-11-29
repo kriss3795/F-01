@@ -8,6 +8,11 @@ set -euo pipefail
 export HOME=${HOME:-/root}
 BASE=/opt/f01
 export PATH=/root/.cargo/bin:$PATH
+# el registro del motor no debe llenar el disco
+if [ -f $BASE/datos/motor.log ] && [ $(stat -c%s $BASE/datos/motor.log) -gt 50000000 ]; then
+  tail -c 5000000 $BASE/datos/motor.log > $BASE/datos/motor.log.tmp && cat $BASE/datos/motor.log.tmp > $BASE/datos/motor.log && rm $BASE/datos/motor.log.tmp
+fi
+# si cambió la definición del servicio, se reinstala
 cd $BASE/repo
 git fetch --depth 1 origin main
 if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
@@ -25,6 +30,7 @@ fi
 if git diff --quiet "$ANTES" HEAD -- motor 2>/dev/null; then
   exit 0
 fi
+cp servidor/f01-motor.service /etc/systemd/system/ && systemctl daemon-reload
 echo "motor cambió: recompilando (prehistoria de prueba)"
 cd motor
 cargo build --release
