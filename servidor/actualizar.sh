@@ -5,6 +5,7 @@
 #   el código del universo queda congelado (L3) y cualquier versión nueva
 #   requiere una decisión de Kriss (una nueva rama del universo, L380).
 set -euo pipefail
+export HOME=${HOME:-/root}
 BASE=/opt/f01
 export PATH=/root/.cargo/bin:$PATH
 cd $BASE/repo

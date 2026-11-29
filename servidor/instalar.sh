@@ -4,6 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/kriss3795/f-01/main/servidor/instalar.sh | sudo bash
 # Deja el planeta corriendo 24/7 y el visor en http://IP-DEL-SERVIDOR/
 set -euo pipefail
+export HOME=${HOME:-/root}
 
 BASE=/opt/f01
 REPO=https://github.com/kriss3795/f-01.git
@@ -40,7 +41,7 @@ systemctl daemon-reload
 systemctl enable --now f01-motor.service f01-web.service f01-actualizar.timer
 
 echo ">> Abriendo el puerto 80 en el firewall interno de Ubuntu"
-iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -I INPUT 5 -p tcp --dport 80 -j ACCEPT
+iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
 netfilter-persistent save || true
 
 IP=$(curl -fsS https://ifconfig.me || echo "IP-DEL-SERVIDOR")
