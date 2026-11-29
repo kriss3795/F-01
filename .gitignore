@@ -3,3 +3,4 @@ motor/target/
 *.bin.gz
 *.rec
 __pycache__/
+public/
