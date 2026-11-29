@@ -6,10 +6,6 @@
   "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/prueba-motor",
-      "destination": "https://example.com/"
-    },
-    {
       "source": "/(.*)",
       "destination": "http://34-136-66-193.sslip.io/$1"
     }
