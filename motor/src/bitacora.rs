@@ -41,6 +41,25 @@ impl Bitacora {
 
     pub fn revisar(&mut self, m: &Mundo) {
         let n = m.temp.len();
+        // sucesos naturales del día (erupciones, meteoritos, terremotos...)
+        for s in &m.sucesos {
+            let lugar = s.celda.map(|i| {
+                let y = m.mapa.fila(i);
+                let x = i % m.mapa.ancho;
+                [m.mapa.latitud_fila[y].to_degrees(), (x as f64 + 0.5) / m.mapa.ancho as f64 * 360.0 - 180.0]
+            });
+            self.eventos.push(Evento { dia: s.dia, tipo: s.tipo.clone(), titulo: s.titulo.clone(), texto: s.texto.clone(), lugar });
+            println!("  ★ Año {} día {}: {}", m.anio(), m.dia % m.acta.dias_por_anio, s.titulo);
+        }
+        // para correr años sin llenarse: de los sucesos menores antiguos se conserva solo una parte
+        if self.eventos.len() > 1500 {
+            let corte = self.eventos.len() - 500;
+            let mut k = 0;
+            self.eventos.retain(|e| {
+                k += 1;
+                k > corte || !matches!(e.tipo.as_str(), "ciclon" | "terremoto" | "clima" | "volcan") || e.titulo.starts_with("Super") || e.titulo.starts_with("Gran e")
+            });
+        }
         if m.dia == 1 {
             self.anotar(m, "nace", "origen", &format!("Nace el planeta {}", m.acta.nombre),
                 "Un océano tibio con microalgas y tapetes microbianos en las costas. La tierra firme está desnuda y la capa de ozono es débil.", None);

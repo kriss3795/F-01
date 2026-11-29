@@ -42,6 +42,15 @@ pub struct Linaje {
     pub g: GenProductor,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Suceso {
+    pub dia: u64,
+    pub tipo: String,
+    pub titulo: String,
+    pub texto: String,
+    pub celda: Option<usize>,
+}
+
 #[derive(Clone, Copy, Serialize, Deserialize, Default, Debug, PartialEq)]
 pub struct Totales {
     pub p: i64,
@@ -105,6 +114,14 @@ pub struct Mundo {
     pub ultima_caza: Option<(u64, usize, f32)>,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
     pub dia_uno: Option<u64>,
+
+    // Eventos naturales
+    /// polvo y ceniza en la atmósfera: fracción de luz solar bloqueada
+    pub aerosol: f64,
+    pub nino: f64,
+    pub nino_dias: u32,
+    /// sucesos naturales del día en curso (los lee la bitácora)
+    pub sucesos: Vec<Suceso>,
 }
 
 fn sat(t: f64) -> f64 {
@@ -167,6 +184,10 @@ impl Mundo {
             max_generacion: 0,
             ultima_caza: None,
             dia_uno: None,
+            aerosol: 0.0,
+            nino: 0.0,
+            nino_dias: 0,
+            sucesos: Vec::new(),
             rng: ChaCha8Rng::seed_from_u64(0),
             mapa,
             acta,
@@ -262,7 +283,7 @@ impl Mundo {
     /// Insolación media diaria por fila (W/m²).
     fn insolacion_filas(&self) -> Vec<f64> {
         let d = self.declinacion();
-        let s0 = 1361.0 * self.acta.brillo_sol;
+        let s0 = 1361.0 * self.acta.brillo_sol * (1.0 - self.aerosol);
         self.mapa
             .latitud_fila
             .iter()
@@ -283,6 +304,7 @@ impl Mundo {
 
     /// Avanza un día completo del mundo.
     pub fn paso_dia(&mut self) {
+        self.sucesos.clear();
         let q = self.insolacion_filas();
         for _ in 0..self.acta.pasos_clima_por_dia {
             self.paso_temperatura(&q);
@@ -297,6 +319,9 @@ impl Mundo {
         self.paso_quimica();
         self.paso_geologia();
         self.dia += 1;
+        if self.acta.frecuencia_eventos > 0.0 {
+            self.paso_eventos();
+        }
         self.tick += self.acta.ticks_por_dia;
         if self.dia % self.acta.dias_por_anio == 0 {
             self.lluvia_anual.iter_mut().for_each(|x| *x = 0);
@@ -603,7 +628,7 @@ impl Mundo {
                 self.n2 += ent * N_POR_P;
                 // surgencia: más fuerte en costas y latitudes altas
                 let lat = self.mapa.latitud_fila[self.mapa.fila(i)].to_degrees().abs();
-                let u = 0.002 + if self.mapa.es_costa[i] { 0.01 } else { 0.0 } + if lat > 50.0 { 0.005 } else { 0.0 };
+                let u = 0.002 + if self.mapa.es_costa[i] { 0.01 * (1.0 - 0.8 * self.nino) } else { 0.0 } + if lat > 50.0 { 0.005 } else { 0.0 };
                 let sube_p = redondear(self.p_prof[i] as f64 * u * 0.01, &mut self.rng).min(self.p_prof[i]);
                 let baja_p = redondear(self.p_disp[i] as f64 * u, &mut self.rng).min(self.p_disp[i]);
                 self.p_prof[i] += baja_p - sube_p;

@@ -6,6 +6,7 @@
 mod acta;
 mod animales;
 mod bitacora;
+mod eventos;
 mod historia;
 mod mapa;
 mod mundo;
@@ -213,6 +214,12 @@ impl Sesion {
         if let Some(p) = std::env::var("F01_PREHISTORIA").ok().and_then(|v| v.parse().ok()) {
             acta.anios_prehistoria = p;
         }
+        if let Some(p) = std::env::var("F01_EVENTOS").ok().and_then(|v| v.parse().ok()) {
+            acta.frecuencia_eventos = p;
+        }
+        if let Some(p) = std::env::var("F01_PLATELMINTOS").ok().and_then(|v| v.parse().ok()) {
+            acta.platelmintos = p;
+        }
         let t0 = Instant::now();
         let mundo = Mundo::crear(acta);
         println!("Planeta {} creado con semilla {} en {:.1} s", mundo.acta.nombre, mundo.acta.semilla, t0.elapsed().as_secs_f64());
@@ -258,8 +265,13 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
             Sesion::nueva(semilla, 600)
         }
     };
+    if s.historia.cuadros.is_empty() {
+        // el visor necesita al menos un cuadro desde el primer segundo
+        s.historia.capturar(&s.mundo, 0);
+    }
     let visor = format!("{web}/f01.json");
-    let mut ultimo_export = Instant::now() - std::time::Duration::from_secs(3600);
+    // primera exportación inmediata (sin restar al reloj: recién encendida la máquina, el reloj parte en cero)
+    let mut ultimo_export: Option<Instant> = None;
     let mut ultimo_cp = Instant::now();
     let mut dia_respaldo = s.mundo.dia / s.mundo.acta.dias_por_anio / 1000;
     loop {
@@ -272,12 +284,15 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
                 println!("AUDITOR — posible vacío: {}", err.join("; "));
             }
         }
-        if ultimo_export.elapsed().as_secs() >= cp_seg.min(120) {
+        if ultimo_export.map_or(true, |t| t.elapsed().as_secs() >= cp_seg.min(120)) {
             match s.historia.exportar(&s.mundo, &s.bitacora, &visor) {
                 Ok(b) => println!("visor actualizado: año {}, {:.1} MB", s.mundo.anio(), b as f64 / 1e6),
                 Err(e) => println!("error al exportar visor: {e}"),
             }
-            ultimo_export = Instant::now();
+            ultimo_export = Some(Instant::now());
+            // archivo chico para que el visor sepa si hay novedades sin descargar todo
+            let _ = std::fs::write(format!("{web}/estado.json.tmp"), format!("{{\"dia_actual\":{},\"anio\":{}}}", s.mundo.dia, s.mundo.anio()))
+                .and_then(|_| std::fs::rename(format!("{web}/estado.json.tmp"), format!("{web}/estado.json")));
         }
         if ultimo_cp.elapsed().as_secs() >= cp_seg {
             if let Err(e) = s.guardar(&actual) {

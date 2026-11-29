@@ -106,7 +106,7 @@ aside p.nota{margin:0 20px 10px;color:var(--dim);font-size:14px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
-const COL={origen:'#ffffff',hito:'#f5c04a',vida:'#6ff0a8',evolucion:'#9be37a',extincion:'#ff7a7a',atmosfera:'#7cc4ff',geografia:'#d8b98a',resumen:'#8d99ad'};
+const COL={origen:'#ffffff',hito:'#f5c04a',vida:'#6ff0a8',evolucion:'#9be37a',extincion:'#ff7a7a',atmosfera:'#7cc4ff',geografia:'#d8b98a',resumen:'#8d99ad',volcan:'#ff8a4c',meteorito:'#ff5c8a',terremoto:'#c9a27a',ciclon:'#9ad0ff',clima:'#f2d16b'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D=null,W=0,H=0,N=0,FR=0,relieve=null,cuadros=null,sombra=null,DIAS=[],DPA=100;
@@ -315,6 +315,7 @@ function esVivo(){return !!(D&&D.generado&&(Date.now()/1000-D.generado)<900)}
 function estadoVivo(){if(!esVivo())return ' · grabación';return t>=FR-1.05?' · <b style="color:var(--vida)">● en vivo</b>':' · viendo el pasado'}
 async function cargarDatos(recarga){
   const datos=await (await fetch('f01.json'+(recarga?'?v='+Date.now():''),{cache:'no-store'})).json();
+  if(!datos.stats||!datos.stats.length)throw new Error('sin cuadros');
   if(recarga&&D&&datos.dia_actual===D.dia_actual)return;
   const enFinal=!D||t>=FR-1.05,diaVisto=D?diaDeT(t):0;
   const rel=b64(datos.relieve),cua=await gunzip(b64(datos.cuadros));
@@ -322,14 +323,22 @@ async function cargarDatos(recarga){
   D=datos;if(!sombra||recarga)calcularSombra();
   ultimoMostrado=-1;if(recarga){t=enFinal?FR-1:tDeDia(diaVisto);redibujar(true)}
 }
-setInterval(()=>{if(esVivo())cargarDatos(true).catch(()=>{})},60000);
+// en vivo: cada minuto se consulta un archivo chico; el planeta completo se descarga a lo más cada 5 minutos
+let ultimaDescarga=Date.now();
+setInterval(async()=>{
+  if(!esVivo()||document.hidden)return;
+  try{
+    const e=await (await fetch('estado.json?v='+Date.now(),{cache:'no-store'})).json();
+    if(e.dia_actual!==D.dia_actual&&Date.now()-ultimaDescarga>300000){ultimaDescarga=Date.now();await cargarDatos(true)}
+  }catch(err){}
+},60000);
 (async()=>{
   try{
     await cargarDatos(false);
     iniciarGlobo();
     if(vista==='mapa')document.querySelector('[data-vista=mapa]').click();
     $('carga').remove();if(esVivo())t=FR-1;redibujar(true);jugando=true;$('play').textContent='❚❚';
-  }catch(err){$('carga').textContent='No se pudo cargar la historia del planeta: '+err.message}
+  }catch(err){const c=$('carga');if(c)c.textContent='El planeta todavía se está instalando. Vuelve a cargar en unos minutos.';console.error('carga:',err&&err.stack||err);setTimeout(()=>location.reload(),20000)}
   requestAnimationFrame(bucle);
 })();
 }

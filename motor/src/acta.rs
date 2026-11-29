@@ -49,6 +49,9 @@ pub struct Acta {
     pub anios_prehistoria: u64,
     pub platelmintos: usize,
     pub distancia_reproductiva: f64,
+
+    /// multiplicador de la frecuencia de eventos naturales (0 = sin eventos; perilla de dios)
+    pub frecuencia_eventos: f64,
 }
 
 impl Default for Acta {
@@ -83,8 +86,10 @@ impl Default for Acta {
             max_linajes_por_celda: 4,
             tasa_mutacion_productores: 0.01,
             anios_prehistoria: 50,
-            platelmintos: 1000,
+            // 0 = desactivados mientras se calibran (activar en pruebas con F01_PLATELMINTOS=1000)
+            platelmintos: 0,
             distancia_reproductiva: 1.5,
+            frecuencia_eventos: 1.0,
         }
     }
 }

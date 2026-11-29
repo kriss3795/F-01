@@ -101,13 +101,13 @@ pub struct Animal {
 pub struct Contadores {
     pub nacimientos_fision: u64,
     pub nacimientos_sexuales: u64,
-    pub muertes: [u64; 8],
+    pub muertes: [u64; 9],
     pub presas_cazadas: u64,
     pub apareamientos_esteriles: u64,
     pub apareamientos_mismo_sexo: u64,
 }
 
-pub const CAUSAS: [&str; 8] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad"];
+pub const CAUSAS: [&str; 9] = ["hambre", "vejez", "depredación", "heridas", "frío o calor", "desecación", "radiación", "salinidad", "catástrofe"];
 
 fn sigmoide(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
@@ -720,7 +720,7 @@ impl Mundo {
         self.o2 -= p * C_POR_P;
     }
 
-    fn morir(&mut self, k: usize, causa: usize) {
+    pub(crate) fn morir(&mut self, k: usize, causa: usize) {
         let celda = self.celda_de(self.animales[k].x, self.animales[k].y);
         let a = &mut self.animales[k];
         let total = a.cuerpo + a.reserva;
