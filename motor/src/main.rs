@@ -194,6 +194,10 @@ fn main() {
     }
     let seg = t0.elapsed().as_secs_f64();
     println!("{} años en {:.1} s ({:.2} s por año del mundo) | huella del estado: {:016x}", anios, seg, seg / anios.max(1) as f64, huella(&s.mundo));
+    if let Some(d) = valor("--bitacora") {
+        exportar_bitacora(&s, &d).expect("bitácora");
+        println!("Bitácora exportada en {d}/bitacora.txt y bitacora.json");
+    }
     if let Some(r) = valor("--escenas") {
         let b = s.mundo.exportar_escenas(&s.bitacora, &r).expect("escenas");
         println!("Escenas en {r} ({:.2} MB)", b as f64 / 1e6);
@@ -254,6 +258,69 @@ impl Sesion {
         let f = std::io::BufReader::new(std::fs::File::open(ruta).ok()?);
         bincode::deserialize_from(flate2::read::GzDecoder::new(f)).ok()
     }
+}
+
+/// Bitácora completa para analizar: un archivo de texto legible y otro de datos (JSON).
+fn exportar_bitacora(s: &Sesion, dir: &str) -> std::io::Result<()> {
+    let m = &s.mundo;
+    let dpa = m.acta.dias_por_anio;
+    let c = &m.contadores;
+    let n = m.animales.len().max(1) as f64;
+    let prom = |f: &dyn Fn(&animales::Animal) -> f64| m.animales.iter().map(f).sum::<f64>() / n;
+    let mut estado: Vec<(String, f64)> = vec![
+        ("animales".into(), m.animales.len() as f64),
+        ("generacion_maxima".into(), m.max_generacion as f64),
+        ("largo_promedio".into(), prom(&|a| a.g.tamano as f64)),
+        ("neuronas_promedio".into(), prom(&|a| a.g.total_neuronas() as f64)),
+        ("conexiones_promedio".into(), prom(&|a| a.g.conexiones.len() as f64)),
+        ("reproduccion_sexual".into(), prom(&|a| a.g.sexual as f64)),
+        ("digestion_carne".into(), prom(&|a| a.g.dig_carne as f64)),
+        ("aprendizaje".into(), prom(&|a| a.g.aprendizaje as f64)),
+        ("coraza".into(), prom(&|a| a.g.coraza as f64)),
+        ("arma".into(), prom(&|a| a.g.arma as f64)),
+        ("vida_en_tierra".into(), prom(&|a| a.g.terrestre as f64)),
+        ("apendices_por_animal".into(), prom(&|a| a.g.partes.len() as f64)),
+        ("nacimientos_fision".into(), c.nacimientos_fision as f64),
+        ("nacimientos_sexuales".into(), c.nacimientos_sexuales as f64),
+        ("cazas".into(), c.presas_cazadas as f64),
+        ("apareamientos_esteriles".into(), c.apareamientos_esteriles as f64),
+        ("objetos_tomados".into(), c.objetos_tomados as f64),
+        ("golpes_con_objeto".into(), c.golpes_con_objeto as f64),
+        ("envenenados".into(), c.envenenados as f64),
+        ("ozono_pct".into(), m.ozono * 100.0),
+        ("co2_ppm".into(), m.co2_ppm()),
+        ("o2_pct".into(), m.o2_frac() * 100.0),
+    ];
+    for (k, nombre) in animales::RASGOS.iter().enumerate() {
+        estado.push((format!("rasgo_{}", nombre.replace(' ', "_")), prom(&|a| a.g.rasgo[k] as f64)));
+    }
+    for (k, nombre) in animales::CAUSAS.iter().enumerate() {
+        estado.push((format!("muertes_{}", nombre.replace(' ', "_")), c.muertes[k] as f64));
+    }
+    let mut txt = format!(
+        "BITÁCORA DEL PLANETA {} · semilla {} · año {} día {}\nEscrita por detectores automáticos. Nadie provocó estos sucesos.\n\nESTADO ACTUAL\n",
+        m.acta.nombre, m.acta.semilla, m.anio(), m.dia % dpa
+    );
+    for (k, v) in &estado {
+        txt += &format!("  {k}: {}\n", (v * 1000.0).round() / 1000.0);
+    }
+    txt += "\nSUCESOS (del más antiguo al más reciente)\n";
+    for e in &s.bitacora.eventos {
+        let lugar = e.lugar.map(|l| format!(" [lat {:.0}, lon {:.0}]", l[0], l[1])).unwrap_or_default();
+        txt += &format!("Año {} día {} | {} | {}{} | {}\n", e.dia / dpa, e.dia % dpa, e.tipo, e.titulo, lugar, e.texto);
+    }
+    let estado_json: Vec<String> = estado.iter().map(|(k, v)| format!("{}:{}", serde_json::to_string(k).unwrap(), if v.is_finite() { *v } else { 0.0 })).collect();
+    let json = format!(
+        "{{\"planeta\":{},\"semilla\":{},\"dia\":{},\"dias_por_anio\":{},\"estado\":{{{}}},\"sucesos\":{}}}",
+        serde_json::to_string(&m.acta.nombre).unwrap(), m.acta.semilla, m.dia, dpa, estado_json.join(","),
+        serde_json::to_string(&s.bitacora.eventos).unwrap()
+    );
+    for (nombre, datos) in [("bitacora.txt", txt), ("bitacora.json", json)] {
+        let tmp = format!("{dir}/{nombre}.tmp");
+        std::fs::write(&tmp, datos.as_bytes())?;
+        std::fs::rename(&tmp, format!("{dir}/{nombre}"))?;
+    }
+    Ok(())
 }
 
 /// Modo 24/7: corre para siempre, exporta el visor y guarda checkpoints.
@@ -317,6 +384,9 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
             match s.historia.exportar(&s.mundo, &s.bitacora, &visor) {
                 Ok(b) => println!("visor actualizado: año {}, {:.1} MB", s.mundo.anio(), b as f64 / 1e6),
                 Err(e) => println!("error al exportar visor: {e}"),
+            }
+            if let Err(e) = exportar_bitacora(&s, &web) {
+                println!("error al exportar bitácora: {e}");
             }
             ultimo_export = Some(Instant::now());
             // archivo chico para que el visor sepa si hay novedades sin descargar todo

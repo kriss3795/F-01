@@ -46,6 +46,7 @@ button.on{background:#1f6f52}
 .ev p{margin:2px 0 0;font-size:15px;color:#d6dcec;font-family:system-ui,sans-serif;line-height:1.4}
 #carga{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;background:#0b2a4a}
 a{color:var(--vida)}
+a.boton{display:inline-flex;align-items:center;min-height:46px;padding:0 12px;border:2px solid var(--borde);border-radius:6px;background:var(--marco);color:var(--tinta);text-decoration:none;font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -65,7 +66,7 @@ a{color:var(--vida)}
   <button id="bitacora">Bitácora</button>
   <button id="planeta">Planeta</button>
 </div>
-<div id="panel"><div class="caja"><h2>Bitácora</h2><p style="margin:0 0 8px;font-size:15px">Lo que ha pasado en el mundo. Nadie lo provocó. <a href="planeta.html">Ver la historia completa en el globo</a></p><div id="eventos"></div><button id="cerrarPanel" style="margin-top:10px">Cerrar</button></div></div>
+<div id="panel"><div class="caja"><h2>Bitácora</h2><p style="margin:0 0 8px;font-size:15px">Lo que ha pasado en el mundo. Nadie lo provocó. <a href="planeta.html">Ver la historia completa en el globo</a></p><p style="margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap"><button id="copiarBit">Copiar todo</button><a class="boton" href="bitacora.txt" target="_blank">Abrir texto</a><a class="boton" href="bitacora.json" target="_blank">Abrir datos</a></p><p id="copiado" style="margin:0 0 8px;font-size:14px;color:var(--vida);display:none"></p><div id="eventos"></div><button id="cerrarPanel" style="margin-top:10px">Cerrar</button></div></div>
 <div id="carga">Entrando al mundo…</div>
 <script>
 {
@@ -266,6 +267,7 @@ $('cerrarFicha').onclick=()=>soltar();
 $('bitacora').onclick=()=>{const ev=(D.bitacora||[]).slice().reverse();$('eventos').innerHTML=ev.length?ev.map((e,i)=>'<div class="ev" data-i="'+i+'"><small>Año '+Math.floor(e.dia/D.dpa)+' · día '+(e.dia%D.dpa)+'</small><strong>'+esc(e.titulo)+'</strong><p>'+esc(e.texto)+'</p></div>').join(''):'<p>Todavía no ha pasado nada.</p>';$('panel').style.display='block';
   $('eventos').onclick=x=>{const d=x.target.closest('.ev');if(!d)return;const e=ev[+d.dataset.i];if(e.lugar){soltar();cam.x=(e.lugar[1]+180)/360*WU;cam.y=(1-Math.sin(e.lugar[0]*Math.PI/180))/2*HU;if(cam.z<3)cam.z=6;$('panel').style.display='none';aviso('Aquí ocurrió: '+e.titulo,3500)}}};
 $('cerrarPanel').onclick=()=>$('panel').style.display='none';
+$('copiarBit').onclick=async()=>{const c=$('copiado');c.style.display='block';try{const t=await(await fetch('bitacora.txt?v='+Date.now(),{cache:'no-store'})).text();await navigator.clipboard.writeText(t);c.textContent='Bitácora completa copiada ('+t.split('\n').length+' líneas). Pégala donde quieras analizarla.'}catch(e){c.textContent='No se pudo copiar aquí. Usa «Abrir texto» y copia desde esa página.'}};
 // gestos: arrastrar, pellizcar, tocar
 const dedos=new Map();let toque=null,pinch=0;
 lienzo.addEventListener('pointerdown',e=>{lienzo.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===1)toque={x:e.clientX,y:e.clientY,t:performance.now(),mov:0};else{toque=null;const p=[...dedos.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});

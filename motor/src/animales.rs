@@ -22,7 +22,6 @@ pub const ENTRADAS: [&str; 17] = [
 ];
 
 /// Rasgos de vida que pueden evolucionar. En el ancestro todos valen 0, salvo la grasa.
-#[allow(dead_code)]
 pub const RASGOS: [&str; 11] = [
     "vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón",
 ];
