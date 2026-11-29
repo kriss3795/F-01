@@ -1,0 +1,65 @@
+# F-01
+
+Un planeta artificial donde la vida evoluciona sola, 24/7, sin que nadie la dirija.
+Nombrado en honor a Falco.
+
+Las reglas del universo están en la **Constitución del Universo** (documento aparte, 493 leyes).
+Este repositorio contiene el código que las implementa.
+
+## Qué hay aquí
+
+- `motor/` — la simulación, en Rust. Planeta hexagonal de 384 × 192 celdas, clima, química
+  (fósforo, nitrógeno, carbono, oxígeno y agua se conservan exactamente), algas que evolucionan,
+  capa de ozono, bitácora automática y checkpoints.
+- `visor/` — la página para mirar el planeta: globo 3D, línea de tiempo que se puede mover
+  hacia atrás y adelante, bitácora de sucesos y modo en vivo.
+- `servidor/` — instalación automática para que corra 24/7 en un servidor gratuito.
+
+## Estado
+
+- Fase 1 (planeta, clima, química y algas): **lista**.
+- Fase 2 (platelmintos): en construcción.
+- Día 1 oficial: cuando estén los platelmintos y pasen las pruebas.
+
+Semilla elegida: **36** (5 continentes, 9 islas grandes, mucha costa).
+
+## Ponerlo a correr 24/7 en Oracle Cloud (gratis)
+
+Solo se hace una vez. Toma unos 20 minutos.
+
+1. **Crear la cuenta** en <https://www.oracle.com/cloud/free/>. Pide una tarjeta para verificar
+   identidad; el plan "Always Free" no cobra. Como región de origen, elige **Chile Central (Santiago)**.
+   La región de origen no se puede cambiar después.
+2. **Poner una alerta de gasto en cero**: menú → Billing & Cost Management → Budgets → Create Budget,
+   monto 1 USD, alerta al 1%. Así sabrás de inmediato si algo empieza a cobrar.
+3. **Crear la máquina**: menú → Compute → Instances → Create instance.
+   - Nombre: `f01`.
+   - Image: **Canonical Ubuntu 24.04**.
+   - Shape: **Ampere → VM.Standard.A1.Flex**, con **2 OCPU y 12 GB** de memoria (el máximo gratis desde junio de 2026).
+   - Networking: crear una red nueva con subred pública y **dirección IPv4 pública**.
+   - SSH keys: "Generate a key pair" y **descarga la clave privada** (guárdala).
+   - Abre "Show advanced options" → Management → **Initialization script** → "Paste cloud-init script" y pega:
+
+     ```
+     #!/bin/bash
+     curl -fsSL https://raw.githubusercontent.com/kriss3795/f-01/main/servidor/instalar.sh | bash
+     ```
+   - Create. Si dice "Out of capacity", vuelve a intentar más tarde o con 1 OCPU y 6 GB.
+4. **Abrir el puerto del visor**: en la página de la máquina, entra a la subred (Subnet) →
+   Security Lists → la lista por defecto → Add Ingress Rules:
+   Source CIDR `0.0.0.0/0`, IP Protocol `TCP`, Destination Port Range `80`.
+5. Espera unos 15 minutos (compila el motor) y abre en el navegador: `http://IP-PUBLICA-DE-LA-MAQUINA/`.
+
+Desde ahí el planeta corre solo. Cada 30 minutos el servidor revisa este repositorio:
+el visor se actualiza siempre; el motor solo se actualiza antes del Día 1.
+Cuando empiece el Día 1 oficial se crea el archivo `/opt/f01/DIA1` y el código del universo queda congelado (ley L3).
+
+## Correrlo en un computador
+
+```
+cd motor
+cargo build --release
+./target/release/motor --anios 100 --exportar ../visor/f01.json   # 100 años y archivo para el visor
+./target/release/motor --servir ./datos                              # modo 24/7
+./target/release/motor --explorar 40                                 # comparar semillas
+```

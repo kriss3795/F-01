@@ -1,0 +1,15 @@
+[Unit]
+Description=Universo F-01 - motor de la simulacion
+After=network.target
+
+[Service]
+ExecStart=/opt/f01/repo/motor/target/release/motor --servir /opt/f01/datos
+WorkingDirectory=/opt/f01
+Restart=always
+RestartSec=10
+Nice=5
+StandardOutput=append:/opt/f01/datos/motor.log
+StandardError=append:/opt/f01/datos/motor.log
+
+[Install]
+WantedBy=multi-user.target

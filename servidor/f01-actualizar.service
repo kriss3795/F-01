@@ -1,0 +1,6 @@
+[Unit]
+Description=Universo F-01 - actualizacion desde GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/opt/f01/repo/servidor/actualizar.sh

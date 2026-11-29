@@ -1,0 +1,272 @@
+//! Motor del universo F-01 — fase 1: planeta, clima, química y productores.
+//!
+//! Uso:
+//!   f01 [--anios N] [--semilla S] [--guardar archivo] [--cargar archivo]
+
+mod acta;
+mod bitacora;
+mod historia;
+mod mapa;
+mod mundo;
+
+use acta::Acta;
+use bitacora::Bitacora;
+use historia::Historia;
+use mundo::Mundo;
+use serde::{Deserialize, Serialize};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::time::Instant;
+
+fn huella(m: &Mundo) -> u64 {
+    let bytes = bincode::serialize(m).expect("serializar");
+    let mut h = DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
+}
+
+fn informe(m: &Mundo) -> String {
+    let n = m.temp.len();
+    let (mut tg, mut w) = (0.0, 0.0);
+    let (mut t_ecuador, mut ne, mut t_polo, mut np) = (0.0, 0, 0.0, 0);
+    for i in 0..n {
+        let lat = m.mapa.latitud_fila[m.mapa.fila(i)];
+        let t = m.temp_local(i);
+        tg += t * lat.cos();
+        w += lat.cos();
+        if lat.abs() < 0.17 {
+            t_ecuador += t;
+            ne += 1;
+        }
+        if lat.abs() > 1.22 {
+            t_polo += t;
+            np += 1;
+        }
+    }
+    let (mut hielo, mut area) = (0.0, 0.0);
+    for i in 0..n {
+        let c = m.mapa.latitud_fila[m.mapa.fila(i)].cos();
+        area += c;
+        if m.hielo[i] {
+            hielo += c;
+        }
+    }
+    let lagos = (0..n).filter(|&i| !m.mapa.es_oceano[i] && m.agua[i] > 3_000).count();
+    let bio: i64 = m.linajes.iter().flatten().map(|l| l.bio).sum();
+    let mut vivos: Vec<u64> = m.linajes.iter().flatten().map(|l| l.id).collect();
+    vivos.sort_unstable();
+    vivos.dedup();
+    let tierra_viva = (0..n)
+        .filter(|&i| !m.mapa.es_oceano[i] && m.agua[i] <= 3_000 && m.linajes[i].iter().map(|l| l.bio).sum::<i64>() > 20)
+        .count();
+    let agua_dulce = (0..n)
+        .filter(|&i| !m.mapa.es_oceano[i] && m.agua[i] > 3_000 && !m.linajes[i].is_empty())
+        .count();
+    let todos: Vec<&mundo::Linaje> = m.linajes.iter().flatten().collect();
+    let prom = |f: &dyn Fn(&mundo::Linaje) -> f32| {
+        let s: f64 = todos.iter().map(|l| f(l) as f64 * l.bio as f64).sum();
+        s / bio.max(1) as f64
+    };
+    format!(
+        "Año {:>4} | T media {:5.1} °C (ecuador {:5.1}, polos {:5.1}) | hielo {:4.1}% | lagos {:4}\n\
+         \x20         CO2 {:6.0} ppm | O2 {:5.2}% | ozono {:.2} | biomasa {:>12} | linajes vivos {:>6} (creados {}, en genealogía {})\n\
+         \x20         celdas de tierra con vida {:>5} | lagos con vida {:>4} | promedio: desecación {:.2}, UV {:.2}, T óptima {:.1}, mutación {:.3}",
+        m.anio(),
+        tg / w,
+        t_ecuador / ne.max(1) as f64,
+        t_polo / np.max(1) as f64,
+        100.0 * hielo / area,
+        lagos,
+        m.co2_ppm(),
+        100.0 * m.o2_frac(),
+        m.ozono,
+        bio,
+        vivos.len(),
+        m.proximo_id,
+        m.padres.len(),
+        tierra_viva,
+        agua_dulce,
+        prom(&|l| l.g.desecacion),
+        prom(&|l| l.g.uv),
+        prom(&|l| l.g.t_opt),
+        prom(&|l| l.g.mutacion),
+    )
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let valor = |nombre: &str| args.iter().position(|a| a == nombre).and_then(|p| args.get(p + 1)).cloned();
+    let anios: u64 = valor("--anios").and_then(|v| v.parse().ok()).unwrap_or(10);
+    let semilla: u64 = valor("--semilla").and_then(|v| v.parse().ok()).unwrap_or(Acta::default().semilla);
+
+    if let Some(n) = valor("--explorar").and_then(|v| v.parse::<u64>().ok()) {
+        for s in 1..=n {
+            let acta = Acta { semilla: s, ..Acta::default() };
+            let mapa = mapa::Mapa::generar(&acta);
+            let total = mapa.altitud.len();
+            let mut visto = vec![false; total];
+            let mut masas: Vec<(usize, usize)> = Vec::new(); // (tamaño, celdas templadas)
+            for i in 0..total {
+                if mapa.es_oceano[i] || visto[i] {
+                    continue;
+                }
+                let mut pila = vec![i];
+                visto[i] = true;
+                let (mut tam, mut templ) = (0, 0);
+                while let Some(c) = pila.pop() {
+                    tam += 1;
+                    if mapa.latitud_fila[mapa.fila(c)].to_degrees().abs() < 50.0 {
+                        templ += 1;
+                    }
+                    for &v in &mapa.vecinos[c] {
+                        if v != mapa::SIN_VECINO && !mapa.es_oceano[v as usize] && !visto[v as usize] {
+                            visto[v as usize] = true;
+                            pila.push(v as usize);
+                        }
+                    }
+                }
+                masas.push((tam, templ));
+            }
+            masas.sort_unstable_by(|a, b| b.cmp(a));
+            let tierra: usize = masas.iter().map(|m| m.0).sum();
+            let continentes = masas.iter().filter(|m| m.0 >= 800).count();
+            let islas = masas.iter().filter(|m| m.0 >= 10 && m.0 < 800).count();
+            let mayor = masas[0].0 as f64 / tierra as f64;
+            let templada: usize = masas.iter().map(|m| m.1).sum();
+            let costa = mapa.es_costa.iter().filter(|&&c| c).count();
+            println!("semilla {s:>3}: continentes {continentes}, islas {islas:>3}, mayor {:>4.0}% de la tierra, tierra templada {:>4.0}%, costa {costa}",
+                mayor * 100.0, templada as f64 / tierra as f64 * 100.0);
+        }
+        return;
+    }
+    let cada: u64 = valor("--cada").and_then(|v| v.parse().ok()).unwrap_or(20);
+    if let Some(dir) = valor("--servir") {
+        let cp_seg: u64 = valor("--cp-seg").and_then(|v| v.parse().ok()).unwrap_or(600);
+        servir(&dir, semilla, cada, cp_seg);
+        return;
+    }
+
+    let mut s = if let Some(arch) = valor("--cargar") {
+        let s = Sesion::cargar(&arch).expect("checkpoint inválido");
+        println!("Checkpoint cargado: {arch} (día {})", s.mundo.dia);
+        s
+    } else {
+        Sesion::nueva(semilla, 600)
+    };
+    let fin = s.mundo.dia + anios * s.mundo.acta.dias_por_anio;
+    let t0 = Instant::now();
+    while s.mundo.dia < fin {
+        s.paso(cada);
+        if s.mundo.dia % s.mundo.acta.dias_por_anio == 0 {
+            println!("{}", informe(&s.mundo));
+            let err = s.mundo.auditar();
+            if err.is_empty() {
+                println!("          auditor: P, N, C, O y agua conservados exactamente");
+            } else {
+                println!("          AUDITOR — posible vacío: {}", err.join("; "));
+            }
+        }
+    }
+    let seg = t0.elapsed().as_secs_f64();
+    println!("{} años en {:.1} s ({:.2} s por año del mundo) | huella del estado: {:016x}", anios, seg, seg / anios.max(1) as f64, huella(&s.mundo));
+    if let Some(r) = valor("--exportar") {
+        let b = s.historia.exportar(&s.mundo, &s.bitacora, &r).expect("exportar");
+        println!("Visor: {} cuadros y {} sucesos en {r} ({:.1} MB)", s.historia.cuadros.len(), s.bitacora.eventos.len(), b as f64 / 1e6);
+    }
+    if let Some(arch) = valor("--guardar") {
+        s.guardar(&arch).expect("guardar");
+        println!("Checkpoint guardado en {arch}");
+    }
+}
+
+/// Todo lo que se guarda en un checkpoint: el mundo, su bitácora y su historia visual.
+#[derive(Serialize, Deserialize)]
+struct Sesion {
+    mundo: Mundo,
+    bitacora: Bitacora,
+    historia: Historia,
+}
+
+impl Sesion {
+    fn nueva(semilla: u64, max_cuadros: usize) -> Sesion {
+        let acta = Acta { semilla, ..Acta::default() };
+        let t0 = Instant::now();
+        let mundo = Mundo::crear(acta);
+        println!("Planeta {} creado con semilla {} en {:.1} s", mundo.acta.nombre, mundo.acta.semilla, t0.elapsed().as_secs_f64());
+        println!("{}", mundo.mapa.resumen());
+        let historia = Historia::nueva(&mundo, max_cuadros);
+        Sesion { mundo, bitacora: Bitacora::default(), historia }
+    }
+    fn paso(&mut self, cada: u64) {
+        self.mundo.paso_dia();
+        self.bitacora.revisar(&self.mundo);
+        if self.mundo.dia % cada == 0 {
+            self.historia.capturar(&self.mundo, self.bitacora.tierra_establecida);
+        }
+    }
+    fn guardar(&self, ruta: &str) -> std::io::Result<()> {
+        let tmp = format!("{ruta}.tmp");
+        let f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        let mut gz = flate2::write::GzEncoder::new(f, flate2::Compression::fast());
+        bincode::serialize_into(&mut gz, self).map_err(std::io::Error::other)?;
+        gz.finish()?;
+        std::fs::rename(&tmp, ruta)
+    }
+    fn cargar(ruta: &str) -> Option<Sesion> {
+        let f = std::io::BufReader::new(std::fs::File::open(ruta).ok()?);
+        bincode::deserialize_from(flate2::read::GzDecoder::new(f)).ok()
+    }
+}
+
+/// Modo 24/7: corre para siempre, exporta el visor y guarda checkpoints.
+fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
+    let web = format!("{dir}/web");
+    let cps = format!("{dir}/checkpoints");
+    std::fs::create_dir_all(&web).expect("carpeta web");
+    std::fs::create_dir_all(&cps).expect("carpeta checkpoints");
+    let actual = format!("{cps}/actual.bin.gz");
+    let mut s = match Sesion::cargar(&actual) {
+        Some(s) => {
+            println!("Retomando {} desde el día {} (año {})", s.mundo.acta.nombre, s.mundo.dia, s.mundo.anio());
+            s
+        }
+        None => {
+            println!("No hay checkpoint compatible: nace un mundo nuevo");
+            Sesion::nueva(semilla, 600)
+        }
+    };
+    let visor = format!("{web}/f01.json");
+    let mut ultimo_export = Instant::now() - std::time::Duration::from_secs(3600);
+    let mut ultimo_cp = Instant::now();
+    let mut dia_respaldo = s.mundo.dia / s.mundo.acta.dias_por_anio / 1000;
+    loop {
+        s.paso(cada);
+        let m = &s.mundo;
+        if m.dia % m.acta.dias_por_anio == 0 && m.anio() % 10 == 0 {
+            let err = m.auditar();
+            println!("{}", informe(m));
+            if !err.is_empty() {
+                println!("AUDITOR — posible vacío: {}", err.join("; "));
+            }
+        }
+        if ultimo_export.elapsed().as_secs() >= cp_seg.min(120) {
+            match s.historia.exportar(&s.mundo, &s.bitacora, &visor) {
+                Ok(b) => println!("visor actualizado: año {}, {:.1} MB", s.mundo.anio(), b as f64 / 1e6),
+                Err(e) => println!("error al exportar visor: {e}"),
+            }
+            ultimo_export = Instant::now();
+        }
+        if ultimo_cp.elapsed().as_secs() >= cp_seg {
+            if let Err(e) = s.guardar(&actual) {
+                println!("error al guardar checkpoint: {e}");
+            }
+            // un respaldo permanente cada 1000 años del mundo (uno por era)
+            let era = s.mundo.anio() / 1000;
+            if era != dia_respaldo {
+                let _ = std::fs::copy(&actual, format!("{cps}/era_{:06}.bin.gz", s.mundo.anio()));
+                dia_respaldo = era;
+            }
+            ultimo_cp = Instant::now();
+        }
+    }
+}
