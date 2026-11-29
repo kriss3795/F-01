@@ -115,6 +115,9 @@ pub struct Mundo {
     pub ultimo_objeto: Option<usize>,
     /// cepas de patógenos que han existido (Cap. 13)
     pub cepas: Vec<crate::animales::Cepa>,
+    pub cepas_extintas: u64,
+    /// veces que el auditor encontró materia que no cuadra (debe ser siempre 0)
+    pub alertas_auditor: u64,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
     pub dia_uno: Option<u64>,
 
@@ -191,6 +194,8 @@ impl Mundo {
             ultima_caza: None,
             ultimo_objeto: None,
             cepas: Vec::new(),
+            cepas_extintas: 0,
+            alertas_auditor: 0,
             dia_uno: None,
             aerosol: 0.0,
             nino: 0.0,
@@ -344,6 +349,13 @@ impl Mundo {
         if self.dia % self.acta.dias_por_anio == 0 {
             self.lluvia_anual.iter_mut().for_each(|x| *x = 0);
             self.podar_genealogia();
+            self.podar_cepas();
+            // el auditor revisa la conservación de la materia cada año (L329)
+            let fallas = self.auditar();
+            if !fallas.is_empty() {
+                self.alertas_auditor += 1;
+                self.sucesos.push(Suceso { dia: self.dia, tipo: "alerta".into(), titulo: "Alerta del auditor: posible vacío en las leyes".into(), texto: format!("La materia del planeta no cuadra: {}. Algo creó o destruyó materia sin explicación física.", fallas.join("; ")), celda: None });
+            }
         }
     }
 

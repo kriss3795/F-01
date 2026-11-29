@@ -871,7 +871,7 @@ impl Mundo {
             self.org[celda] += total - absorbido;
             // comerse a un animal venenoso enferma, salvo que se tenga resistencia
             let intox = veneno_presa * (1.0 - self.animales[k].g.rasgo[ANTIVENENO]) * 0.9;
-            if intox > 0.02 && comido > 0 {
+            if intox > 0.15 && comido > 0 {
                 self.animales[k].heridas += intox;
                 self.contadores.envenenados += 1;
             }
@@ -1133,6 +1133,31 @@ impl Mundo {
                 self.animales[k].objeto = 0;
             }
         }
+    }
+
+    /// Una vez al año se olvidan las cepas que ya no infectan a nadie (L432): sin esto la lista
+    /// se llenaría y los patógenos dejarían de poder mutar.
+    pub fn podar_cepas(&mut self) {
+        let mut nuevo_indice = vec![0u16; self.cepas.len() + 1];
+        let mut vivas = Vec::new();
+        for a in &self.animales {
+            let i = a.infeccion as usize;
+            if i > 0 && nuevo_indice[i] == 0 {
+                vivas.push(self.cepas[i - 1].clone());
+                nuevo_indice[i] = vivas.len() as u16;
+            }
+        }
+        // siempre queda al menos una cepa en el ambiente
+        if vivas.is_empty() {
+            if let Some(c) = self.cepas.last() {
+                vivas.push(c.clone());
+            }
+        }
+        for a in self.animales.iter_mut() {
+            a.infeccion = nuevo_indice[a.infeccion as usize];
+        }
+        self.cepas_extintas += (self.cepas.len() - vivas.len()) as u64;
+        self.cepas = vivas;
     }
 
     pub fn materia_animal(&self) -> i64 {

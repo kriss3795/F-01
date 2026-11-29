@@ -27,6 +27,23 @@ if [ -e $BASE/DIA1 ]; then
   echo "Día 1 iniciado: el motor está congelado, no se toca."
   exit 0
 fi
+
+# PUNTAPIÉ INICIAL: cuando Kriss lo decide, aparece el archivo servidor/DIA1 en el repositorio.
+# Se compila esa versión exacta, se borra el mundo de ensayo, nace el mundo definitivo
+# y el motor queda congelado para siempre (L3). Esto ocurre una sola vez.
+if [ -e servidor/DIA1 ]; then
+  echo "PUNTAPIÉ INICIAL: preparando el mundo definitivo"
+  cp servidor/f01-motor.service /etc/systemd/system/ && systemctl daemon-reload
+  (cd motor && cargo build --release)
+  systemctl stop f01-motor.service
+  mkdir -p $BASE/ensayos
+  mv $BASE/datos/checkpoints $BASE/ensayos/checkpoints-$(date +%s) 2>/dev/null || true
+  rm -f $BASE/datos/web/*.json $BASE/datos/web/bitacora.txt
+  { echo "Día 1 del universo F-01"; date -u; git rev-parse HEAD; sha256sum motor/target/release/motor; } > $BASE/DIA1
+  cp $BASE/DIA1 $BASE/datos/web/dia1.txt
+  systemctl start f01-motor.service
+  exit 0
+fi
 if git diff --quiet "$ANTES" HEAD -- motor 2>/dev/null; then
   exit 0
 fi

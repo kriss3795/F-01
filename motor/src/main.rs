@@ -293,7 +293,9 @@ fn exportar_bitacora(s: &Sesion, dir: &str) -> std::io::Result<()> {
         ("envenenados".into(), c.envenenados as f64),
         ("contagios".into(), c.contagios as f64),
         ("enfermos_ahora".into(), m.animales.iter().filter(|a| a.infeccion > 0).count() as f64),
-        ("cepas_que_han_existido".into(), m.cepas.len() as f64),
+        ("cepas_activas".into(), m.cepas.len() as f64),
+        ("cepas_extintas".into(), m.cepas_extintas as f64),
+        ("alertas_del_auditor".into(), m.alertas_auditor as f64),
         ("variantes_inmunes_distintas".into(), { let mut v: Vec<[u8; 4]> = m.animales.iter().map(|a| a.g.inmune).collect(); v.sort_unstable(); v.dedup(); v.len() as f64 }),
         ("ozono_pct".into(), m.ozono * 100.0),
         ("co2_ppm".into(), m.co2_ppm()),
@@ -363,7 +365,7 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
             println!("Retomando {} desde el día {} (año {})", s.mundo.acta.nombre, s.mundo.dia, s.mundo.anio());
             s
         }
-        None if dia1 => {
+        None if dia1 && std::path::Path::new(&format!("{cps}/NACIDO")).exists() => {
             // Después del Día 1 el motor JAMÁS crea un mundo nuevo por su cuenta (L3, L8).
             eprintln!("ALERTA: el Día 1 ya comenzó y no se pudo leer ningún guardado del mundo. El motor se detiene sin tocar nada. Solo Kriss decide qué hacer.");
             let _ = std::fs::write(format!("{web}/ALERTA.txt"), "No se pudo leer el guardado del mundo. El motor está detenido. No se ha creado ni borrado nada.");
@@ -371,14 +373,24 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
             std::process::exit(1);
         }
         None => {
-            println!("No hay checkpoint compatible (ensayo, antes del Día 1): nace un mundo nuevo");
-            Sesion::nueva(semilla, 600)
+            if dia1 {
+                println!("DÍA 1: nace el mundo definitivo. Desde ahora nadie lo toca.");
+            } else {
+                println!("No hay checkpoint compatible (ensayo, antes del Día 1): nace un mundo nuevo");
+            }
+            let s = Sesion::nueva(semilla, 600);
+            if dia1 {
+                s.guardar(&actual).expect("no se pudo guardar el mundo recién nacido");
+                std::fs::write(format!("{cps}/NACIDO"), "El mundo definitivo ya nació. Si este archivo existe, el motor nunca crea otro mundo.").expect("marca de nacimiento");
+            }
+            s
         }
     };
     if s.historia.cuadros.is_empty() {
         // el visor necesita al menos un cuadro desde el primer segundo
         s.historia.capturar(&s.mundo, 0);
     }
+    let _ = std::fs::remove_file(format!("{web}/ALERTA.txt"));
     let visor = format!("{web}/f01.json");
     // primera exportación inmediata (sin restar al reloj: recién encendida la máquina, el reloj parte en cero)
     let mut ultimo_export: Option<Instant> = None;
@@ -389,7 +401,15 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
         if toca_exportar {
             s.mundo.preparar_grabacion();
         }
-        s.paso(cada);
+        // si el código fallara en un punto, el mundo no se pierde: el motor se detiene, avisa y deja el guardado intacto
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.paso(cada))).is_err() {
+            let msg = format!("El motor encontró un error interno en el día {} y se detuvo. El último guardado del mundo está intacto. No se ha borrado nada.", s.mundo.dia);
+            eprintln!("ALERTA: {msg}");
+            let _ = std::fs::write(format!("{web}/ALERTA.txt"), &msg);
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(3600));
+            }
+        }
         if toca_exportar {
             if let Err(e) = s.mundo.exportar_escenas(&s.bitacora, &format!("{web}/escenas.json")) {
                 println!("error al exportar escenas: {e}");
