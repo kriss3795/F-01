@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo sin dependencias",
+  "buildCommand": "V=visor; [ -d visor ] || V=../visor; rm -rf public; mkdir -p public; cp $V/*.html $V/*.png $V/*.webmanifest $V/sw.js public/",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/prueba-motor",
+      "destination": "https://example.com/"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "http://34-136-66-193.sslip.io/$1"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}
