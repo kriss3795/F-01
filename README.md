@@ -17,11 +17,22 @@ Este repositorio contiene el código que las implementa.
 
 ## Estado
 
-- Fase 1 (planeta, clima, química y algas): **lista**.
-- Fase 2 (platelmintos): en construcción.
-- Día 1 oficial: cuando estén los platelmintos y pasen las pruebas.
+**Día 1 decidido el 29 de noviembre de 2026.** Al procesar `servidor/DIA1`, el servidor compila esta
+versión, archiva los mundos de ensayo, crea el mundo definitivo (semilla 36) y congela el motor.
+Desde entonces:
 
-Semilla elegida: **36** (5 continentes, 9 islas grandes, mucha costa).
+- El motor no se vuelve a compilar ni a reiniciar desde cero. Si la máquina se reinicia, retoma
+  del último guardado; si no puede leerlo, se detiene y avisa: nunca crea otro mundo.
+- El visor (`visor/`) sí puede mejorar: mirar no altera el mundo.
+- Los actos divinos van en `servidor/actos_divinos.json` (solo Kriss decide). Ejemplo:
+  `[{"id":1,"acto":"meteorito","valor":0.3,"lat":10,"lon":20}]`.
+  Actos: `meteorito`, `erupcion`, `brillo_sol`, `frecuencia_eventos`, `co2`, `sembrar`.
+  Cada `id` se aplica una sola vez y queda en la bitácora.
+
+Lo que este mundo tiene: clima, química con conservación exacta, algas que evolucionan, eventos
+naturales, platelmintos con cerebro que crece, más de 45 genes, anatomía por mutación, objetos,
+patógenos y respiración. Lo que NO tiene (quedaría para un F-02): fuego, sonidos y señales,
+huevos y crianza, sexos separados, plantas terrestres con madera, tectónica y glaciaciones.
 
 ## Ponerlo a correr 24/7 en Oracle Cloud (gratis)
 

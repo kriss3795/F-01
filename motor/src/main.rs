@@ -218,6 +218,8 @@ struct Sesion {
     mundo: Mundo,
     bitacora: Bitacora,
     historia: Historia,
+    #[serde(skip)]
+    ruta_actos: Option<String>,
 }
 
 impl Sesion {
@@ -237,10 +239,31 @@ impl Sesion {
         println!("Planeta {} creado con semilla {} en {:.1} s", mundo.acta.nombre, mundo.acta.semilla, t0.elapsed().as_secs_f64());
         println!("{}", mundo.mapa.resumen());
         let historia = Historia::nueva(&mundo, max_cuadros);
-        Sesion { mundo, bitacora: Bitacora::default(), historia }
+        Sesion { mundo, bitacora: Bitacora::default(), historia, ruta_actos: None }
+    }
+    /// Lee los actos divinos pendientes (archivo que solo Kriss cambia) y los aplica una sola vez.
+    fn actos_divinos(&mut self, ruta: &str) {
+        let Ok(txt) = std::fs::read_to_string(ruta) else { return };
+        let Ok(lista) = serde_json::from_str::<Vec<serde_json::Value>>(&txt) else { return };
+        for a in lista {
+            let Some(id) = a["id"].as_u64() else { continue };
+            if self.mundo.actos_aplicados.contains(&id) {
+                continue;
+            }
+            self.mundo.actos_aplicados.insert(id);
+            let acto = a["acto"].as_str().unwrap_or("");
+            let f = |k: &str| a[k].as_f64().unwrap_or(0.0);
+            match self.mundo.acto_divino(acto, f("valor"), f("lat"), f("lon")) {
+                Some(h) => println!("  ✦ ACTO DIVINO #{id} (día {}): {h}", self.mundo.dia),
+                None => println!("  acto divino #{id} no reconocido: {acto}"),
+            }
+        }
     }
     fn paso(&mut self, cada: u64) {
         self.mundo.paso_dia();
+        if let Some(r) = self.ruta_actos.clone() {
+            self.actos_divinos(&r);
+        }
         self.bitacora.revisar(&self.mundo);
         if self.mundo.dia % cada == 0 {
             self.historia.capturar(&self.mundo, self.bitacora.tierra_establecida);
@@ -386,6 +409,7 @@ fn servir(dir: &str, semilla: u64, cada: u64, cp_seg: u64) {
             s
         }
     };
+    s.ruta_actos = Some(format!("{dir}/actos_divinos.json"));
     if s.historia.cuadros.is_empty() {
         // el visor necesita al menos un cuadro desde el primer segundo
         s.historia.capturar(&s.mundo, 0);

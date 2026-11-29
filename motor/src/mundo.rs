@@ -118,6 +118,8 @@ pub struct Mundo {
     pub cepas_extintas: u64,
     /// veces que el auditor encontró materia que no cuadra (debe ser siempre 0)
     pub alertas_auditor: u64,
+    /// actos divinos ya aplicados (para no repetirlos)
+    pub actos_aplicados: BTreeSet<u64>,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
     pub dia_uno: Option<u64>,
 
@@ -196,6 +198,7 @@ impl Mundo {
             cepas: Vec::new(),
             cepas_extintas: 0,
             alertas_auditor: 0,
+            actos_aplicados: BTreeSet::new(),
             dia_uno: None,
             aerosol: 0.0,
             nino: 0.0,
