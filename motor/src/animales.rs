@@ -15,11 +15,11 @@ pub const ANCHO_CELDA: f32 = 10.0;
 pub const ALTO_CELDA: f32 = 8.66;
 
 /// Entradas del cerebro (sentidos y estados internos).
-pub const ENTRADAS: [&str; 18] = [
+pub const ENTRADAS: [&str; 19] = [
     "constante", "olor comida izq.", "olor comida der.", "luz", "energía", "dolor",
     "contacto", "tamaño del otro", "temperatura", "oscilador", "estómago", "parecido del otro",
     "seco adelante", "llevo un objeto", "hay piedras aquí", "rumbo del otro", "cercanía del otro",
-    "señal cercana",
+    "señal cercana", "pareja posible",
 ];
 
 /// Rasgos de vida que pueden evolucionar. En el ancestro todos valen 0, salvo la grasa.
@@ -114,6 +114,15 @@ pub struct GenAnimal {
     pub ritmo: u8,
     /// tasa de aprendizaje (plasticidad, L148)
     pub aprendizaje: f32,
+    /// sexos separados: sobre 0,5 cada individuo nace hembra o macho; bajo eso es hermafrodita (ancestro)
+    #[serde(default)]
+    pub dioico: f32,
+    /// sobre 0,5 pone huevos en vez de parir crías vivas
+    #[serde(default)]
+    pub oviparo: f32,
+    /// cuidado de las crías: cuánto alimento propio les entrega al tocarlas
+    #[serde(default)]
+    pub cuidado: f32,
     /// rasgos de vida (ver RASGOS)
     pub rasgo: [f32; 12],
     /// genes inmunes: cuatro posiciones con cuatro variantes posibles cada una (L229)
@@ -154,6 +163,12 @@ pub struct Animal {
     /// Nadie define qué significa una señal; si sirve de algo, lo decide la selección (L251).
     #[serde(default)]
     pub senal: f32,
+    /// 0 = hermafrodita, 1 = hembra, 2 = macho. Se decide al nacer según el gen `dioico`.
+    #[serde(default)]
+    pub sexo: u8,
+    /// días que faltan para salir del huevo (0 = ya nació)
+    #[serde(default)]
+    pub huevo: u16,
     pub g: GenAnimal,
     pub generacion: u32,
     pub hijos: u32,
@@ -168,6 +183,12 @@ pub struct Animal {
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Contadores {
+    #[serde(default)]
+    pub huevos_puestos: u64,
+    #[serde(default)]
+    pub huevos_eclosionados: u64,
+    #[serde(default)]
+    pub crias_alimentadas: u64,
     pub nacimientos_fision: u64,
     pub nacimientos_sexuales: u64,
     pub muertes: [u64; 11],
@@ -230,6 +251,9 @@ impl GenAnimal {
             mutacion: 0.15,
             ritmo: 2,
             aprendizaje: 0.0,
+            dioico: 0.0,
+            oviparo: 0.0,
+            cuidado: 0.0,
             rasgo: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.17, 0.0, 0.0, 0.0],
             inmune: [0, 0, 0, 0],
             color: [210, 120, 90],
@@ -293,6 +317,9 @@ pub fn mutar(g: &mut GenAnimal, rng: &mut ChaCha8Rng, innov: &mut u32) {
     g.cria = d(g.cria, 0.04, 0.05, 0.5, rng);
     g.mutacion = d(g.mutacion, 0.02, 0.02, 0.5, rng);
     g.aprendizaje = d(g.aprendizaje, 0.02, 0.0, 0.3, rng);
+    g.dioico = d(g.dioico, 0.08, 0.0, 1.0, rng);
+    g.oviparo = d(g.oviparo, 0.08, 0.0, 1.0, rng);
+    g.cuidado = d(g.cuidado, 0.05, 0.0, 1.0, rng);
     for k in 0..g.rasgo.len() {
         g.rasgo[k] = d(g.rasgo[k], 0.05, 0.0, 1.0, rng);
     }
@@ -389,6 +416,9 @@ pub fn recombinar(a: &GenAnimal, b: &GenAnimal, rng: &mut ChaCha8Rng) -> GenAnim
     e(&mut h.cria, b.cria, rng);
     e(&mut h.mutacion, b.mutacion, rng);
     e(&mut h.aprendizaje, b.aprendizaje, rng);
+    e(&mut h.dioico, b.dioico, rng);
+    e(&mut h.oviparo, b.oviparo, rng);
+    e(&mut h.cuidado, b.cuidado, rng);
     for k in 0..h.rasgo.len() {
         e(&mut h.rasgo[k], b.rasgo[k], rng);
     }
@@ -501,6 +531,8 @@ impl Mundo {
                     plastico: Vec::new(),
                     memoria_inmune: Vec::new(),
                     senal: 0.0,
+                    sexo: 0,
+                    huevo: 0,
                     g,
                     generacion: 0,
                     hijos: 0,
@@ -548,7 +580,7 @@ impl Mundo {
             let mut ataques: Vec<(usize, usize)> = Vec::new();
             let mut parejas: Vec<(usize, usize)> = Vec::new();
             for &k in &orden {
-                if self.animales[k].cuerpo <= 0 {
+                if self.animales[k].cuerpo <= 0 || self.animales[k].huevo > 0 {
                     continue;
                 }
                 let tick_global = self.tick + t;
@@ -629,6 +661,23 @@ impl Mundo {
                         }
                     }
                 }
+                // cuidado de las crías: al tocar a una cría propia que aún crece, le pasa parte de su alimento
+                if let Some((j, _)) = otro {
+                    let a = &self.animales[k];
+                    if a.g.cuidado > 0.05 && self.animales[j].madre == a.id && self.animales[j].huevo == 0 && a.reserva > a.cuerpo / 4 {
+                        let cria = &self.animales[j];
+                        if (cria.cuerpo as f32) < cria.adulto() as f32 * cria.g.madurez {
+                            let quiere = a.reserva as f64 * a.g.cuidado as f64 * 0.01;
+                            let tope = a.reserva;
+                            let da = crate::mundo::redondear_pub(quiere, &mut self.rng).min(tope);
+                            if da > 0 {
+                                self.animales[k].reserva -= da;
+                                self.animales[j].reserva += da;
+                                self.contadores.crias_alimentadas += 1;
+                            }
+                        }
+                    }
+                }
                 if piensa {
                     let a = &self.animales[k];
                     let olf = a.g.olfato * ANCHO_CELDA;
@@ -677,6 +726,11 @@ impl Mundo {
                         ent[6] = 1.0;
                     }
                     ent[17] = oido;
+                    if let Some(j) = otro.map(|o| o.0).or(visto.map(|v| v.0)) {
+                        let (sa, sj) = (a.sexo, self.animales[j].sexo);
+                        let compatible = self.animales[j].huevo == 0 && (sa == 0 || sj == 0 || sa != sj);
+                        ent[18] = if compatible { 1.0 } else { 0.0 };
+                    }
                     if let Some(j) = otro.map(|o| o.0).or(visto.map(|v| v.0)) {
                         ent[7] = (self.animales[j].masa() / a.masa().max(1.0)).min(4.0);
                         let dc = (0..3).map(|q| (a.g.color[q] as f32 - self.animales[j].g.color[q] as f32).abs()).sum::<f32>();
@@ -841,7 +895,9 @@ impl Mundo {
                 let tomado = bocado.min(l.bio);
                 l.bio -= tomado;
                 bocado -= tomado;
-                let absorbido = crate::mundo::redondear_pub(tomado as f64 * ef_alga, &mut self.rng).min(tomado);
+                // la madera se digiere mal: gran parte sale como heces
+                let digerible = 1.0 - 0.7 * l.g.lenoso as f64;
+                let absorbido = crate::mundo::redondear_pub(tomado as f64 * ef_alga * digerible, &mut self.rng).min(tomado);
                 self.animales[k].reserva += absorbido;
                 self.animales[k].accion |= 1;
                 self.org[celda] += tomado - absorbido; // heces (L219)
@@ -919,7 +975,11 @@ impl Mundo {
         }
         // solo si ambos quieren: el otro también debe estar intentando aparearse con alguien
         let quiere_j = self.animales[j].actividad.get(NE + 3).copied().unwrap_or(0.0) > 0.0;
-        if !quiere_j {
+        if !quiere_j || self.animales[j].huevo > 0 {
+            return;
+        }
+        // con sexos separados: quien gesta debe ser hembra o hermafrodita; quien fecunda, macho o hermafrodita
+        if self.animales[k].sexo == 2 || self.animales[j].sexo == 1 {
             return;
         }
         self.animales[k].accion |= 4;
@@ -946,7 +1006,11 @@ impl Mundo {
 
     /// Una cría nace del cuerpo de su madre: la materia sale de sus reservas (L418, L459).
     fn nacer(&mut self, k: usize, g: GenAnimal, costo: i64, generacion: u32, sexual: bool) {
-        let extra = costo / 4; // la gestación cuesta más de lo que la cría recibe
+        // poner un huevo cuesta menos que gestar una cría viva, pero el huevo queda indefenso
+        let pone_huevo = sexual && self.animales[k].g.oviparo > 0.5;
+        let extra = if pone_huevo { costo / 10 } else { costo / 4 };
+        let sexo = if g.dioico > 0.5 { 1 + (self.rng.r#gen::<f32>() < 0.5) as u8 } else { 0 };
+        let incubacion = if pone_huevo { ((3.0 + 12.0 * g.cria * g.tamano) as u16).clamp(2, 40) } else { 0 };
         let celda = self.celda_de(self.animales[k].x, self.animales[k].y);
         self.animales[k].reserva -= costo + extra;
         self.respirar(celda, extra);
@@ -970,6 +1034,8 @@ impl Mundo {
             plastico: Vec::new(),
             memoria_inmune: Vec::new(),
             senal: 0.0,
+            sexo,
+            huevo: incubacion,
             g,
             generacion,
             hijos: 0,
@@ -978,7 +1044,10 @@ impl Mundo {
                     infeccion: 0,
         };
         self.animales[k].hijos += 1;
-        self.animales[k].accion |= if sexual { 16 } else { 32 };
+        self.animales[k].accion |= 16;
+        if pone_huevo {
+            self.contadores.huevos_puestos += 1;
+        }
         if sexual {
             self.contadores.nacimientos_sexuales += 1;
         } else {
@@ -989,7 +1058,7 @@ impl Mundo {
     }
 
     /// Respiración: materia orgánica vuelve a nutrientes disueltos y CO2.
-    fn respirar(&mut self, celda: usize, p: i64) {
+    pub(crate) fn respirar(&mut self, celda: usize, p: i64) {
         if p <= 0 {
             return;
         }
@@ -1021,6 +1090,33 @@ impl Mundo {
             let acuatico = self.mapa.es_oceano[celda] || self.agua[celda] > 3_000;
             let salinidad = if self.mapa.es_oceano[celda] { 1.0 } else { 0.0 };
             let expuesto = !acuatico || self.mapa.es_costa[celda];
+            if self.animales[k].huevo > 0 {
+                // un huevo no come ni se mueve: gasta un poco de su propia materia y espera
+                let a = &mut self.animales[k];
+                let dt = ((tl - a.g.t_opt) / a.g.t_ancho).abs();
+                let mut dano = if dt > 1.5 { (dt - 1.5) * 0.15 } else { 0.0 };
+                if !acuatico {
+                    dano += (1.0 - a.g.terrestre) * 0.5;
+                }
+                a.heridas += dano;
+                let q10h = 2f64.powf(((tl - 20.0) / 10.0) as f64).clamp(0.2, 4.0);
+                let gasto = crate::mundo::redondear_pub(0.01 * (a.cuerpo as f64).powf(0.75) * q10h, &mut self.rng).min(self.animales[k].cuerpo);
+                self.animales[k].cuerpo -= gasto;
+                self.respirar(celda, gasto);
+                let a = &mut self.animales[k];
+                if a.heridas >= 1.0 {
+                    self.morir(k, if acuatico { 4 } else { 5 });
+                } else if a.cuerpo < 4 {
+                    self.morir(k, 0);
+                } else if dt <= 1.5 {
+                    a.huevo -= 1;
+                    if a.huevo == 0 {
+                        a.nacido = self.dia;
+                        self.contadores.huevos_eclosionados += 1;
+                    }
+                }
+                continue;
+            }
             let ozono = self.ozono as f32;
             let o2_aire = self.o2_frac() as f32;
             let a = &mut self.animales[k];
@@ -1037,7 +1133,8 @@ impl Mundo {
             let ahorro = if dormido { 1.0 - 0.7 * r[LETARGO] as f64 } else { 1.0 };
             // tejidos caros: músculo, coraza, armas, olfato y tolerancia térmica amplia también se pagan cada día
             let tejidos = (a.g.musculo * 0.5 + a.g.coraza * 0.2 + a.g.arma * 0.12 + a.g.olfato * 0.03 + (a.g.t_ancho - 3.0) / 40.0
-                + a.g.terrestre * 0.1 + a.g.uv * 0.05 + r[BRANQUIAS] * 0.15 + a.g.aprendizaje * 0.5 + a.g.regeneracion * 0.1) as f64;
+                + a.g.terrestre * 0.1 + a.g.uv * 0.05 + r[BRANQUIAS] * 0.15 + a.g.aprendizaje * 0.5 + a.g.regeneracion * 0.03
+                + a.g.sexual * if a.sexo == 0 { 0.04 } else { 0.015 } + a.g.cuidado * 0.03) as f64;
             let enfermo = if a.infeccion > 0 { 1.3 } else { 1.0 };
             let basal = 0.11 * masa.powf(0.75) * q10 * (1.0 + a.g.reparacion as f64 * 0.5 + anatomia + rasgos_costo + tejidos) * ahorro * enfermo;
             // algas simbiontes (L483): con luz y nutrientes del agua, fabrican alimento dentro del animal

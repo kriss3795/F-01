@@ -83,7 +83,7 @@ impl Default for Acta {
             p_superficie_por_celda: 2_000,
             p_roca_por_celda: 500_000,
             p_suelo_por_celda: 1_000,
-            max_linajes_por_celda: 4,
+            max_linajes_por_celda: 5,
             tasa_mutacion_productores: 0.01,
             anios_prehistoria: 10,
             platelmintos: 1000,

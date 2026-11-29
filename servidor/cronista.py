@@ -16,8 +16,8 @@ MAX_TXT = 6_000_000     # al pasar este tamaño el archivo se comprime y se abre
 RASGOS = ["vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón", "branquias"]
 APEND = ["aletas", "patas", "brazos", "pinzas", "tentáculos"]
 BANDAS = ["polar norte", "templada norte", "tropical norte", "tropical sur", "templada sur", "polar sur"]
-ACCION = [(1, "comieron"), (2, "atacaron"), (8, "fueron atacados"), (4, "se aparearon"), (48, "tuvieron crías"), (64, "golpearon con una piedra"), (128, "cargaron una piedra")]
-ACUM = ["nacimientos_fision", "nacimientos_sexuales", "cazas", "apareamientos_esteriles", "objetos_tomados", "golpes_con_objeto", "envenenados", "contagios", "cepas_extintas", "alertas_del_auditor"]
+ACCION = [(1, "comieron"), (2, "atacaron"), (8, "fueron atacados"), (4, "se aparearon"), (16, "tuvieron crías"), (64, "golpearon con una piedra"), (128, "cargaron una piedra")]
+ACUM = ["nacimientos_fision", "nacimientos_sexuales", "cazas", "huevos_puestos", "huevos_eclosionados", "crias_alimentadas", "incendios", "territorios_emergidos", "territorios_inundados", "apareamientos_esteriles", "objetos_tomados", "golpes_con_objeto", "envenenados", "contagios", "cepas_extintas", "alertas_del_auditor"]
 
 
 def leer(nombre):
@@ -164,7 +164,10 @@ def relato(m, prev, hitos):
     else:
         L.append("Primera muestra del cronista. Animales: %d." % n)
     L.append("Planeta: CO2 %.0f ppm, oxígeno %.2f%%, ozono %.1f%%. Enfermos ahora: %d. Cepas activas: %d. Variantes inmunes: %d." % (est.get("co2_ppm", 0), est.get("o2_pct", 0), est.get("ozono_pct", 0), est.get("enfermos_ahora", 0), est.get("cepas_activas", 0), est.get("variantes_inmunes_distintas", 0)))
-    for clave, minimo, texto in [("animales_que_senalan", 1, "Primera vez que hay animales emitiendo señales: %d."), ("animales_con_aprendizaje", 1, "Primera vez que hay animales capaces de aprender en vida: %d."), ("golpes_con_objeto", 1, "Primeros golpes con un objeto en la historia: %d."), ("objetos_tomados", 1, "Primera vez que un animal toma un objeto del suelo (total: %d)."), ("cazas", 1, "Primera caza de la historia (total: %d)."), ("nacimientos_sexuales", 1, "Primer nacimiento por apareamiento (total: %d).")]:
+    L.append("Tierra y mar: hielo %.1f%%, nivel del mar %+.0f m, biomasa en tierra %d, leñosa %d, de hongos y descomponedores %d." % (est.get("hielo_pct", 0), est.get("nivel_del_mar_m", 0), est.get("biomasa_en_tierra", 0), est.get("biomasa_lenosa", 0), est.get("biomasa_de_hongos", 0)))
+    if n:
+        L.append("Reproducción: %d hembras, %d machos y %d hermafroditas; %d huevos sin nacer. Genes promedio: poner huevos %.2f, cuidar crías %.2f, sexos separados %.2f." % (est.get("hembras", 0), est.get("machos", 0), n - est.get("hembras", 0) - est.get("machos", 0) , est.get("huevos_ahora", 0), est.get("gen_oviparo", 0), est.get("gen_cuidado", 0), est.get("gen_sexos_separados", 0)))
+    for clave, minimo, texto in [("huevos_puestos", 1, "Primer huevo de la historia (total: %d)."), ("hembras", 1, "Primeros animales con sexos separados: %d hembras."), ("crias_alimentadas", 1, "Primera vez que un animal alimenta a su cría (total: %d)."), ("incendios", 1, "Primer incendio de la historia (total: %d)."), ("biomasa_en_tierra", 1000, "La vida vegetal se instala en tierra firme (biomasa %d)."), ("biomasa_lenosa", 1000, "Aparecen plantas leñosas (biomasa %d)."), ("animales_que_senalan", 1, "Primera vez que hay animales emitiendo señales: %d."), ("animales_con_aprendizaje", 1, "Primera vez que hay animales capaces de aprender en vida: %d."), ("golpes_con_objeto", 1, "Primeros golpes con un objeto en la historia: %d."), ("objetos_tomados", 1, "Primera vez que un animal toma un objeto del suelo (total: %d)."), ("cazas", 1, "Primera caza de la historia (total: %d)."), ("nacimientos_sexuales", 1, "Primer nacimiento por apareamiento (total: %d).")]:
         if est.get(clave, 0) >= minimo:
             hito("primero_" + clave, texto % est[clave])
     if n and est.get("animales_que_senalan", 0) >= n * 0.1:

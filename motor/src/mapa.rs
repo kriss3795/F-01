@@ -30,6 +30,23 @@ pub struct Mapa {
 }
 
 impl Mapa {
+    /// Tras un cambio del relieve o del nivel del mar: vuelve a calcular costas y pendientes.
+    pub fn recalcular(&mut self) {
+        let n = self.altitud.len();
+        for i in 0..n {
+            self.es_costa[i] = self.es_oceano[i] && self.vecinos[i].iter().any(|&v| v != SIN_VECINO && !self.es_oceano[v as usize]);
+            let mut alt = self.altitud[i];
+            let mut mejor = SIN_VECINO;
+            for &v in &self.vecinos[i] {
+                if v != SIN_VECINO && self.altitud[v as usize] < alt {
+                    alt = self.altitud[v as usize];
+                    mejor = v;
+                }
+            }
+            self.cuesta_abajo[i] = mejor;
+        }
+    }
+
     pub fn indice(&self, x: usize, y: usize) -> usize {
         y * self.ancho + x
     }

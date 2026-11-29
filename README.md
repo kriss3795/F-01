@@ -17,10 +17,11 @@ Este repositorio contiene el código que las implementa.
 
 ## Estado
 
-**Lanzamiento 2 (definitivo), decidido por Kriss el 29 de noviembre de 2026.** El primer lanzamiento
-duró menos de una hora: se descubrió que lo aprendido en vida se heredaba (herencia lamarckiana) y se
-relanzó corregido. Al procesar `servidor/DIA1`, el servidor compila esta versión, borra los mundos
-anteriores, crea el mundo definitivo (semilla 36) y congela el motor. Desde entonces:
+**Lanzamiento 3 (definitivo), decidido por Kriss el 29 de noviembre de 2026.** Los dos primeros
+lanzamientos duraron menos de una hora cada uno: en el primero lo aprendido en vida se heredaba
+(herencia lamarckiana) y el segundo se reemplazó para agregar sexos, huevos, hongos, fuego y geología.
+Al procesar `servidor/DIA1`, el servidor compila esta versión, borra los mundos anteriores, crea el
+mundo definitivo (semilla 36) y congela el motor. Desde entonces:
 
 - El motor no se vuelve a compilar ni a reiniciar desde cero. Si la máquina se reinicia, retoma
   del último guardado; si no puede leerlo, se detiene y avisa: nunca crea otro mundo.
@@ -37,11 +38,14 @@ anteriores, crea el mundo definitivo (semilla 36) y congela el motor. Desde ento
 Herencia: las crías reciben solo genes (mutación y recombinación). Lo adquirido en vida no se
 hereda: lo aprendido por el cerebro, la memoria inmune, las heridas, el desgaste y las reservas.
 
-Lo que este mundo tiene: clima con estaciones, química con conservación exacta, algas que
-evolucionan, eventos naturales, platelmintos con cerebro que crece y puede aprender, más de 45
-genes, anatomía por mutación, objetos, patógenos con memoria inmune, respiración y señales entre
-animales (nadie define qué significan). Lo que NO tiene: fuego, huevos y crianza, sexos separados,
-plantas terrestres con madera, tectónica y glaciaciones.
+Lo que este mundo tiene: clima con estaciones y ciclos orbitales lentos, química con conservación
+exacta, algas, plantas (pueden volverse leñosas) y descomponedores u hongos, todos con genes que
+mutan; incendios, tectónica lenta con isostasia y erosión, nivel del mar que sigue al hielo, eventos
+naturales; platelmintos con cerebro que crece y puede aprender, más de 45 genes, anatomía por
+mutación, objetos, patógenos con memoria inmune, respiración, señales, y la posibilidad de sexos
+separados, huevos y cuidado de crías (el ancestro es hermafrodita, pare crías vivas y no las cuida).
+Lo que NO tiene: deriva de continentes (las placas no se mueven de lugar), uso del fuego por
+animales, y todo lo que no esté en esta lista.
 
 ## Ponerlo a correr 24/7 en Oracle Cloud (gratis)
 

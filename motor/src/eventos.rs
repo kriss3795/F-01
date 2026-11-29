@@ -53,6 +53,72 @@ impl Mundo {
         total
     }
 
+    /// ¿Puede arder esta celda? Tierra sin hielo, con bastante vegetación y poca humedad.
+    fn arde(&self, c: usize) -> bool {
+        if self.mapa.es_oceano[c] || self.hielo[c] || self.agua[c] > 400 {
+            return false;
+        }
+        let combustible: f64 = self.linajes[c].iter().map(|l| l.bio as f64 * (1.0 + 2.0 * l.g.lenoso as f64)).sum::<f64>() + self.org[c] as f64 * 0.5;
+        combustible > 800.0
+    }
+
+    /// El fuego avanza de celda en celda mientras encuentre combustible seco. Devuelve la materia a
+    /// nutrientes y CO2, consumiendo oxígeno (lo mismo que respirar, pero de golpe).
+    pub fn incendio(&mut self, origen: usize) {
+        let mut quemadas = vec![origen];
+        let mut frente = vec![origen];
+        while !frente.is_empty() && quemadas.len() < 400 {
+            let mut sig = Vec::new();
+            for &z in &frente {
+                for q in 0..6 {
+                    let v = self.mapa.vecinos[z][q];
+                    if v == crate::mapa::SIN_VECINO {
+                        continue;
+                    }
+                    let v = v as usize;
+                    if !quemadas.contains(&v) && self.arde(v) && self.rng.r#gen::<f32>() < 0.55 {
+                        quemadas.push(v);
+                        sig.push(v);
+                    }
+                }
+            }
+            frente = sig;
+        }
+        let mut total = 0i64;
+        for &c in &quemadas {
+            let mut quema = 0i64;
+            for l in self.linajes[c].iter_mut() {
+                // la madera viva resiste un poco más; lo demás arde casi todo
+                let k = (l.bio as f64 * (0.8 - 0.3 * l.g.lenoso as f64)) as i64;
+                l.bio -= k;
+                quema += k;
+            }
+            self.linajes[c].retain(|l| l.bio > 0);
+            let seco = self.org[c] / 2;
+            self.org[c] -= seco;
+            quema += seco;
+            self.respirar(c, quema);
+            total += quema;
+        }
+        if !self.animales.is_empty() {
+            let set: BTreeSet<usize> = quemadas.iter().copied().collect();
+            for k in 0..self.animales.len() {
+                let c = self.celda_de(self.animales[k].x, self.animales[k].y);
+                if set.contains(&c) && self.rng.r#gen::<f64>() < 0.5 {
+                    self.morir(k, 8);
+                }
+            }
+            self.soltar_objetos_de_muertos();
+            self.animales.retain(|a| a.cuerpo > 0);
+        }
+        self.aerosol = (self.aerosol + quemadas.len() as f64 * 0.00002).min(0.15);
+        self.incendios += 1;
+        if quemadas.len() >= 5 {
+            self.anotar_suceso("incendio", if quemadas.len() >= 80 { "Gran incendio".into() } else { "Incendio".into() },
+                format!("Un rayo enciende vegetación seca y el fuego recorre {} territorios ({} de biomasa quemada). La ceniza devuelve los nutrientes al suelo.", quemadas.len(), total), Some(origen));
+        }
+    }
+
     fn anotar_suceso(&mut self, tipo: &str, titulo: String, texto: String, celda: Option<usize>) {
         self.sucesos.push(Suceso { dia: self.dia, tipo: tipo.into(), titulo, texto, celda });
     }
@@ -131,6 +197,18 @@ impl Mundo {
                 if !self.animales[k].memoria_inmune.contains(&firma) {
                     self.cepas.push(crate::animales::Cepa { firma, virulencia, transmision });
                     self.animales[k].infeccion = self.cepas.len() as u16;
+                }
+            }
+        }
+
+        // --- Incendio: un rayo cae en tierra con vegetación seca. Necesita oxígeno para arder. ---
+        let o2 = self.o2_frac();
+        if o2 > 0.13 && self.rng.r#gen::<f64>() < f * 0.05 * ((o2 - 0.13) / 0.08).min(3.0) {
+            for _ in 0..20 {
+                let c = self.rng.gen_range(0..n);
+                if self.arde(c) {
+                    self.incendio(c);
+                    break;
                 }
             }
         }

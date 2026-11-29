@@ -57,7 +57,7 @@ impl Mundo {
                     let i = g.tabla.len() as u16;
                     g.indices.insert(a.id, i);
                     g.tabla.push(format!(
-                        "[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},[{}],[{}],{}]",
+                        "[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},[{}],[{}],{},{}]",
                         a.id, a.g.color[0], a.g.color[1], a.g.color[2], a.generacion, a.nacido,
                         a.g.total_neuronas(), a.g.conexiones.iter().filter(|c| c.activa).count(),
                         (a.g.sexual * 100.0) as u32, (a.g.dig_carne * 100.0) as u32, (a.g.tamano * 100.0) as u32,
@@ -66,7 +66,7 @@ impl Mundo {
                         (a.g.musculo * 100.0) as u32, (a.g.olfato * 100.0) as u32, (a.g.aprendizaje * 1000.0) as u32,
                         a.g.partes.iter().map(|p| format!("[{},{},{}]", p.tipo, (p.tam * 100.0) as u32, (p.pos * 100.0) as u32)).collect::<Vec<_>>().join(","),
                         a.g.rasgo.iter().map(|v| ((v * 100.0) as u32).to_string()).collect::<Vec<_>>().join(","),
-                        if a.infeccion > 0 { 1 } else { 0 }
+                        if a.infeccion > 0 { 1 } else { 0 }, a.sexo
                     ));
                     i
                 }
@@ -75,7 +75,8 @@ impl Mundo {
             g.frames.extend_from_slice(&((a.x * 16.0) as u16).to_le_bytes());
             g.frames.extend_from_slice(&((a.y * 16.0) as u16).to_le_bytes());
             g.frames.push((a.dir.rem_euclid(6.2832) / 6.2832 * 256.0) as u8);
-            g.frames.push(a.accion);
+            // bit 32 = es un huevo
+            g.frames.push((a.accion & !32) | if a.huevo > 0 { 32 } else { 0 });
             n += 1;
             if n == u16::MAX {
                 break;

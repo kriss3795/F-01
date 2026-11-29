@@ -32,6 +32,12 @@ pub struct GenProductor {
     pub fija_n: f32,
     /// tasa de mutación heredable (L136)
     pub mutacion: f32,
+    /// tejido leñoso: en tierra permite crecer alto y ganar la luz, a cambio de crecer más lento
+    #[serde(default)]
+    pub lenoso: f32,
+    /// 0 = vive de la luz (alga o planta); 1 = vive de materia muerta (hongo o descomponedor)
+    #[serde(default)]
+    pub saprofito: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -118,6 +124,22 @@ pub struct Mundo {
     pub cepas_extintas: u64,
     /// veces que el auditor encontró materia que no cuadra (debe ser siempre 0)
     pub alertas_auditor: u64,
+    /// nivel del mar en metros respecto del inicial: baja cuando crece el hielo y sube cuando se derrite
+    #[serde(default)]
+    pub nivel_mar: f32,
+    #[serde(default)]
+    pub hielo_ref: Option<f32>,
+    #[serde(default)]
+    pub tierra_ref: Option<f32>,
+    /// cambios de costa aún no contados en la bitácora: (emergidos, inundados)
+    #[serde(default)]
+    pub costa_pendiente: (u64, u64),
+    #[serde(default)]
+    pub incendios: u64,
+    #[serde(default)]
+    pub celdas_emergidas: u64,
+    #[serde(default)]
+    pub celdas_inundadas: u64,
     /// actos divinos ya aplicados (para no repetirlos)
     pub actos_aplicados: BTreeSet<u64>,
     /// día en que aparecieron los platelmintos (Día 1 de la vida animal)
@@ -198,6 +220,13 @@ impl Mundo {
             cepas: Vec::new(),
             cepas_extintas: 0,
             alertas_auditor: 0,
+            nivel_mar: 0.0,
+            hielo_ref: None,
+            tierra_ref: None,
+            costa_pendiente: (0, 0),
+            incendios: 0,
+            celdas_emergidas: 0,
+            celdas_inundadas: 0,
             actos_aplicados: BTreeSet::new(),
             dia_uno: None,
             aerosol: 0.0,
@@ -229,8 +258,12 @@ impl Mundo {
         let microalga = GenProductor {
             t_opt: 20.0, t_ancho: 8.0, marino: 1.0, desecacion: 0.0, uv: 0.1,
             crecimiento: 0.25, fija_n: 0.05, mutacion: m.acta.tasa_mutacion_productores as f32,
+            lenoso: 0.0, saprofito: 0.0,
         };
         let tapete = GenProductor { desecacion: 0.25, uv: 0.3, fija_n: 0.3, crecimiento: 0.18, ..microalga.clone() };
+        // descomponedores: viven de la materia muerta. También evolucionan (pueden dar hongos).
+        let hongo = GenProductor { saprofito: 1.0, desecacion: 0.2, uv: 0.2, fija_n: 0.0, crecimiento: 0.25, ..microalga.clone() };
+        let id_hongo = m.nuevo_id(u64::MAX);
         let id_alga = m.nuevo_id(u64::MAX);
         let id_tapete = m.nuevo_id(u64::MAX);
         for i in 0..n {
@@ -239,6 +272,10 @@ impl Mundo {
                 m.p_disp[i] -= b;
                 m.n_disp[i] -= b * N_POR_P;
                 m.linajes[i].push(Linaje { id: id_alga, bio: b, g: microalga.clone() });
+                let bh = 60.min(m.p_disp[i]);
+                m.p_disp[i] -= bh;
+                m.n_disp[i] -= bh * N_POR_P;
+                m.linajes[i].push(Linaje { id: id_hongo, bio: bh, g: hongo.clone() });
                 if m.mapa.es_costa[i] {
                     let b2 = 300.min(m.p_disp[i]);
                     m.p_disp[i] -= b2;
@@ -294,13 +331,20 @@ impl Mundo {
 
     fn declinacion(&self) -> f64 {
         let t = (self.dia % self.acta.dias_por_anio) as f64 / self.acta.dias_por_anio as f64;
-        self.acta.inclinacion_eje_grados.to_radians() * (2.0 * std::f64::consts::PI * t).sin()
+        // ciclos orbitales lentos (como los de Milankovitch, acelerados): la inclinación del eje oscila
+        let anios = self.dia as f64 / self.acta.dias_por_anio as f64;
+        let inclinacion = self.acta.inclinacion_eje_grados + 1.2 * (2.0 * std::f64::consts::PI * anios / 410.0).sin();
+        inclinacion.to_radians() * (2.0 * std::f64::consts::PI * t).sin()
     }
 
     /// Insolación media diaria por fila (W/m²).
     fn insolacion_filas(&self) -> Vec<f64> {
         let d = self.declinacion();
-        let s0 = 1361.0 * self.acta.brillo_sol * (1.0 - self.aerosol);
+        // la órbita se alarga y se acorta: la energía que llega cambia un poco, con períodos largos
+        let anios = self.dia as f64 / self.acta.dias_por_anio as f64;
+        let tau = 2.0 * std::f64::consts::PI;
+        let orbita = 1.0 + 0.004 * (tau * anios / 1000.0).sin() + 0.003 * (tau * anios / 230.0).sin();
+        let s0 = 1361.0 * self.acta.brillo_sol * orbita * (1.0 - self.aerosol);
         self.mapa
             .latitud_fila
             .iter()
@@ -353,6 +397,7 @@ impl Mundo {
             self.lluvia_anual.iter_mut().for_each(|x| *x = 0);
             self.podar_genealogia();
             self.podar_cepas();
+            self.geologia_anual();
             // el auditor revisa la conservación de la materia cada año (L329)
             let fallas = self.auditar();
             if !fallas.is_empty() {
@@ -516,7 +561,10 @@ impl Mundo {
             let humedad = (self.agua[i] as f64 / CAP_SUELO as f64).min(1.0);
             let expuesto_uv = acuatico.is_none() || self.mapa.es_costa[i];
             let total: i64 = self.linajes[i].iter().map(|l| l.bio).sum();
-            let sombra = 1.0 / (1.0 + total as f64 / 4_000.0);
+            // solo lo que vive de la luz hace sombra; en tierra, lo leñoso crece alto y recibe menos sombra
+            let verde: f64 = self.linajes[i].iter().map(|l| l.bio as f64 * (1.0 - l.g.saprofito as f64)).sum();
+            let altura_media = if verde > 0.0 { self.linajes[i].iter().map(|l| l.bio as f64 * (1.0 - l.g.saprofito as f64) * l.g.lenoso as f64).sum::<f64>() / verde } else { 0.0 };
+            let _ = total;
             let q10 = 2f64.powf((tl - 20.0) / 10.0);
 
             let mut orden: Vec<usize> = (0..self.linajes[i].len()).collect();
@@ -528,7 +576,11 @@ impl Mundo {
                 let costo = (1.0 - (g.t_ancho as f64 - 3.0) / 40.0)
                     * (1.0 - 0.3 * g.uv as f64)
                     * (1.0 - 0.4 * g.fija_n as f64)
-                    * (1.0 - 0.3 * g.desecacion as f64);
+                    * (1.0 - 0.3 * g.desecacion as f64)
+                    * (1.0 - 0.35 * g.lenoso as f64);
+                let ventaja = if acuatico.is_none() { (1.0 - 0.8 * (g.lenoso as f64 - altura_media)).clamp(0.2, 1.8) } else { 1.0 };
+                let sombra = 1.0 / (1.0 + verde * ventaja / 4_000.0);
+                let sap = g.saprofito as f64;
                 let (habitat, estres) = match acuatico {
                     Some(sal) => {
                         let h = 1.0 - (g.marino - sal).abs() as f64;
@@ -541,7 +593,13 @@ impl Mundo {
                 };
                 let p = self.p_disp[i] as f64;
                 let f_p = p / (p + 200.0);
-                let tasa = g.crecimiento as f64 * costo * f_t * f_luz * f_p * habitat.max(0.0) * sombra;
+                let tasa = g.crecimiento as f64 * costo * f_t * f_luz * f_p * habitat.max(0.0) * sombra * (1.0 - sap);
+                // lo que vive de materia muerta: la toma del suelo o del agua, sin luz
+                let muerta = self.org[i] as f64;
+                let tasa_sap = g.crecimiento as f64 * costo * f_t * (muerta / (muerta + 5.0)) * habitat.max(0.0) * sap;
+                // de lo muerto solo alcanza a tomar una décima parte al día: el resto se hunde o se descompone solo
+                let ds = redondear(bio * tasa_sap, &mut self.rng).min(self.org[i] / 10).max(0);
+                self.org[i] -= ds;
 
                 // crecimiento: limitado por P y N disponibles (más fijación)
                 let mut dp = redondear(bio * tasa, &mut self.rng).min(self.p_disp[i]);
@@ -556,9 +614,10 @@ impl Mundo {
                 self.co2 -= dp * C_POR_P;
                 self.o2 += dp * C_POR_P;
 
-                let mut b = self.linajes[i][k].bio + dp;
+                let mut b = self.linajes[i][k].bio + dp + ds;
                 // respiración: vuelve a nutrientes disueltos y CO2
-                let r = redondear(b as f64 * 0.03 * q10.min(4.0), &mut self.rng).min(b);
+                // la madera casi no respira; los descomponedores queman rápido lo que comen
+                let r = redondear(b as f64 * 0.03 * q10.min(4.0) * (1.0 - 0.5 * g.lenoso as f64) * (1.0 + 1.5 * sap), &mut self.rng).min(b);
                 b -= r;
                 self.p_disp[i] += r;
                 self.n_disp[i] += r * N_POR_P;
@@ -566,7 +625,7 @@ impl Mundo {
                 self.o2 -= r * C_POR_P;
                 // muerte: pasa a materia orgánica
                 let uv = if expuesto_uv { (1.0 - self.ozono) * (1.0 - g.uv as f64) * 0.15 } else { 0.0 };
-                let mrt = redondear(b as f64 * (0.015 + uv + estres), &mut self.rng).min(b);
+                let mrt = redondear(b as f64 * (0.015 * (1.0 - 0.6 * g.lenoso as f64) + uv * (1.0 - 0.5 * sap) + estres), &mut self.rng).min(b);
                 b -= mrt;
                 self.org[i] += mrt;
                 // dispersión de propágulos, con mutación
@@ -597,6 +656,118 @@ impl Mundo {
             } else {
                 self.org[d] += hijo.bio;
             }
+        }
+    }
+
+    /// Una vez al año: el relieve se mueve muy despacio (levantamientos, hundimientos, erosión) y el
+    /// nivel del mar sigue al hielo. Las costas cambian solas; nadie decide dónde (L16).
+    fn geologia_anual(&mut self) {
+        let n = self.temp.len();
+        // tectónica lenta: tres regiones al año suben o bajan unos metros
+        // isostasia: los continentes flotan sobre el manto; si se pierde tierra, la corteza tiende a subir
+        let tierra = self.mapa.es_oceano.iter().filter(|&&o| !o).count() as f32 / n as f32;
+        let t_ref = *self.tierra_ref.get_or_insert(tierra);
+        let p_sube = (0.5 + 40.0 * (t_ref - tierra)).clamp(0.2, 0.8);
+        for _ in 0..3 {
+            let c = self.rng.gen_range(0..n);
+            let radio = self.rng.gen_range(2..6usize);
+            let delta = (5.0 + self.rng.r#gen::<f32>() * 35.0) * if self.rng.r#gen::<f32>() < p_sube { 1.0 } else { -1.0 };
+            let mut zona = vec![c];
+            let mut frente = vec![c];
+            for _ in 0..radio {
+                let mut sig = Vec::new();
+                for &z in &frente {
+                    for &v in &self.mapa.vecinos[z] {
+                        if v != SIN_VECINO && !zona.contains(&(v as usize)) {
+                            zona.push(v as usize);
+                            sig.push(v as usize);
+                        }
+                    }
+                }
+                frente = sig;
+            }
+            for z in zona {
+                self.mapa.altitud[z] += delta;
+            }
+        }
+        // erosión: la lluvia rebaja la tierra alta
+        for i in 0..n {
+            if !self.mapa.es_oceano[i] && self.mapa.altitud[i] > 0.0 {
+                self.mapa.altitud[i] *= 0.99998;
+            }
+        }
+        // el nivel del mar baja cuando el hielo crece y sube cuando se derrite
+        // (la referencia se fija al terminar la prehistoria, cuando el clima ya se asentó)
+        let hielo = self.hielo.iter().filter(|&&h| h).count() as f32 / n as f32;
+        if self.anio() >= self.acta.anios_prehistoria {
+            let h_ref = *self.hielo_ref.get_or_insert(hielo);
+            let objetivo = (-120.0 * (hielo - h_ref)).clamp(-60.0, 20.0);
+            self.nivel_mar += (objetivo - self.nivel_mar).clamp(-0.3, 0.3);
+        }
+        // celdas que cambian entre mar y tierra
+        let mut emergen = Vec::new();
+        let mut se_inundan = Vec::new();
+        for i in 0..n {
+            let alt = self.mapa.altitud[i];
+            if self.mapa.es_oceano[i] {
+                if alt >= self.nivel_mar {
+                    emergen.push(i);
+                }
+            } else if alt < self.nivel_mar && self.mapa.vecinos[i].iter().any(|&v| v != SIN_VECINO && self.mapa.es_oceano[v as usize]) {
+                se_inundan.push(i);
+            }
+        }
+        if emergen.is_empty() && se_inundan.is_empty() {
+            self.mapa.recalcular();
+            return;
+        }
+        for &i in &emergen {
+            self.mapa.es_oceano[i] = false;
+            // el agua profunda se retira hacia el mar vecino; si no hay, su sedimento queda como roca
+            let mar: Vec<usize> = self.mapa.vecinos[i].iter().filter(|&&v| v != SIN_VECINO && self.mapa.es_oceano[v as usize]).map(|&v| v as usize).collect();
+            if mar.is_empty() {
+                self.p_roca[i] += self.p_prof[i];
+            } else {
+                let (p, nn, m) = (self.p_prof[i], self.n_prof[i], mar.len() as i64);
+                for &v in &mar {
+                    self.p_prof[v] += p / m;
+                    self.n_prof[v] += nn / m;
+                }
+                self.p_prof[mar[0]] += p % m;
+                self.n_prof[mar[0]] += nn % m;
+                self.n_prof[i] = 0;
+            }
+            self.p_prof[i] = 0;
+        }
+        for &i in &se_inundan {
+            // el agua profunda de los mares vecinos entra y se reparte con la celda nueva
+            let mar: Vec<usize> = self.mapa.vecinos[i].iter().filter(|&&v| v != SIN_VECINO && self.mapa.es_oceano[v as usize]).map(|&v| v as usize).collect();
+            let m = mar.len() as i64 + 1;
+            for &v in &mar {
+                let (dp, dn) = (self.p_prof[v] / m, self.n_prof[v] / m);
+                self.p_prof[v] -= dp;
+                self.n_prof[v] -= dn;
+                self.p_prof[i] += dp;
+                self.n_prof[i] += dn;
+            }
+            self.mapa.es_oceano[i] = true;
+            self.oceano_agua += self.agua[i] + self.nieve[i];
+            self.agua[i] = 0;
+            self.nieve[i] = 0;
+        }
+        self.mapa.recalcular();
+        self.celdas_emergidas += emergen.len() as u64;
+        self.celdas_inundadas += se_inundan.len() as u64;
+        self.costa_pendiente.0 += emergen.len() as u64;
+        self.costa_pendiente.1 += se_inundan.len() as u64;
+        // se anota cuando el cambio acumulado ya es grande (unos 300 territorios)
+        if self.costa_pendiente.0 + self.costa_pendiente.1 >= 300 {
+            let (e, u) = self.costa_pendiente;
+            let celda = if e > u { emergen.first().or(se_inundan.first()) } else { se_inundan.first().or(emergen.first()) }.copied();
+            self.sucesos.push(Suceso { dia: self.dia, tipo: "geografia".into(), titulo: if e > u { "El mar retrocede".into() } else { "El mar avanza".into() },
+                texto: format!("Las costas cambiaron: {} territorios emergieron del mar y {} quedaron bajo el agua desde el último aviso. Nivel del mar: {:.0} m respecto del inicial.", e, u, self.nivel_mar),
+                celda });
+            self.costa_pendiente = (0, 0);
         }
     }
 
@@ -631,6 +802,8 @@ impl Mundo {
         g.crecimiento = d(g.crecimiento, 0.03, 0.02, 0.6);
         g.fija_n = d(g.fija_n, 0.05, 0.0, 1.0);
         g.mutacion = d(g.mutacion, 0.01, 0.001, 0.3);
+        g.lenoso = d(g.lenoso, 0.05, 0.0, 1.0);
+        g.saprofito = d(g.saprofito, 0.06, 0.0, 1.0);
     }
 
     fn paso_quimica(&mut self) {
@@ -640,7 +813,7 @@ impl Mundo {
             let q10 = 2f64.powf((tl - 20.0) / 10.0).min(4.0);
             let humedad = if self.mapa.es_oceano[i] { 1.0 } else { (self.agua[i] as f64 / CAP_SUELO as f64).min(1.0) };
             // descomposición de materia orgánica (L70, L101)
-            let d = redondear(self.org[i] as f64 * 0.05 * q10 * humedad, &mut self.rng).min(self.org[i]);
+            let d = redondear(self.org[i] as f64 * 0.04 * q10 * humedad, &mut self.rng).min(self.org[i]);
             self.org[i] -= d;
             self.p_disp[i] += d;
             self.n_disp[i] += d * N_POR_P;

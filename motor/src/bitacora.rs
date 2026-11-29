@@ -45,7 +45,7 @@ impl Bitacora {
         let celda_de = |a: &crate::animales::Animal| m.celda_de(a.x, a.y);
         if m.dia == d1 + 1 {
             self.anotar(m, "platelmintos", "animal", "Aparecen los platelmintos",
-                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen 26 neuronas: siguen el olor de la comida y evitan lo seco. Pueden oír señales, pero ninguno sabe emitirlas. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
+                &format!("{} gusanos planos de 1 unidad de largo en 10 zonas costeras. Tienen 27 neuronas: siguen el olor de la comida y evitan lo seco. Son hermafroditas, paren crías vivas y no las cuidan; pueden oír señales, pero ninguno sabe emitirlas. Desde ahora, todo lo que pase es obra de la evolución.", m.acta.platelmintos),
                 m.animales.first().map(celda_de));
         }
         let n = m.animales.len();
