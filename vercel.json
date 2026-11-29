@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo sin dependencias",
-  "buildCommand": "mkdir -p public; (pwd; ls -la; echo ---; ls -la visor) > public/diag.txt 2>&1; cp visor/* public/ 2>> public/diag.txt; ls -la public >> public/diag.txt; true",
+  "buildCommand": "V=visor; [ -d visor ] || V=../visor; rm -rf public; mkdir -p public; cp $V/*.html $V/*.png $V/*.webmanifest $V/sw.js public/",
   "outputDirectory": "public",
   "rewrites": [
     {
