@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>F-01 · El mundo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2747">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap">
 <style>
@@ -319,6 +324,8 @@ function bucle(ahora){const dt=Math.min(0.1,(ahora-antes)/1000);antes=ahora;
       $('cuenta').textContent=D.animales?D.animales.toLocaleString('es-CL')+' animales · '+n+' a la vista'+(D.uno_de>1?' (se muestra 1 de cada '+D.uno_de+')':''):'Sin animales todavía';refrescarMini()}}
   requestAnimationFrame(bucle)}
 addEventListener('resize',medir);
+// app instalable: solo donde hay conexión segura (https)
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async function inicio(){medir();try{await cargar(true);ultimaCarga=Date.now();$('carga').remove();requestAnimationFrame(bucle)}
   catch(err){console.error('carga:',err&&err.stack||err);$('carga').innerHTML='El mundo se está preparando.<br>Vuelve a intentar en unos minutos.<br><br><a href="planeta.html">Ver el planeta desde lejos</a>';setTimeout(()=>location.reload(),20000)}})();
 }
