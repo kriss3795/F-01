@@ -1,0 +1,12 @@
+[package]
+name = "f02"
+version = "0.1.0"
+edition = "2021"
+
+# Sin dependencias externas: el mundo debe dar exactamente lo mismo en cualquier máquina.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

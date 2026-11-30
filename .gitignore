@@ -4,3 +4,4 @@ motor/target/
 *.rec
 __pycache__/
 public/
+f02/target/
