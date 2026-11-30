@@ -12,6 +12,17 @@ use crate::quimica::*;
 use std::collections::HashMap;
 
 pub const DIAS_ANO: u64 = 100;
+/// instantes de conducta en cada día
+pub const INSTANTES: usize = 4;
+
+/// lo que la conducta de un ser deja para la cuenta del día
+#[derive(Clone, Default)]
+struct Conducta {
+    gasto: i64,
+    gana: i64,
+    suelta: bool,
+    entrega: i64,
+}
 
 pub struct Ficha {
     pub adn: Vec<u8>,
@@ -365,27 +376,27 @@ impl<'a> Mundo<'a> {
         for k in 0..N_FIRMA { self.restos_firma[c][k] += fi.cuerpo.firma_material[k] / 1000 * s.frac / 1000; }
     }
 
-    pub fn un_dia(&mut self) {
-        let (w, h) = (self.w, self.h);
+    /// Rehace la lista de quién está en cada lugar y cuánta materia viva hay ahí.
+    fn lugares(&mut self, n0: usize) -> Vec<i64> {
         for o in &mut self.ocup { o.clear(); }
-        // luz tomada en cada lugar, separada por la altura de quien la toma: el alto da sombra al bajo
-        let mut capta = vec![[0i64; LADO + 1]; w * h];
-        // cuánta materia viva hay en cada lugar: lo grande que se mueve cerca se siente como presión
-        let mut masa = vec![0i64; w * h];
-        for (i, s) in self.seres.iter().enumerate() {
-            let c = s.y as usize * w + s.x as usize;
+        let mut masa = vec![0i64; self.w * self.h];
+        for i in 0..n0 {
+            let s = &self.seres[i];
+            if !s.vivo { continue; }
+            let c = s.y as usize * self.w + s.x as usize;
             masa[c] += self.fichas[s.f as usize].fen.celulas as i64 * s.frac / 1000;
             self.ocup[c].push(i as u32);
-            let fe = &self.fichas[s.f as usize].fen;
-            capta[c][fe.alto.min(LADO)] += fe.capta_luz * s.frac / 1000;
         }
-        let n0 = self.seres.len();
-        let mut nacen: Vec<(u32, usize, usize, i64, [u64; N_ELEM])> = Vec::new();
+        masa
+    }
+
+    /// Un instante: cada ser siente, decide y se mueve.
+    fn instante_conducta(&mut self, n0: usize, masa: &[i64], ac: &mut [Conducta]) {
+        let w = self.w;
         for i in 0..n0 {
             if !self.seres[i].vivo { continue; }
             let (f, x, y, rumbo) = { let s = &self.seres[i]; (s.f as usize, s.x as usize, s.y as usize, s.rumbo) };
             let c = y * w + x;
-            let e0 = self.seres[i].e;
             let frac = self.seres[i].frac;
             // 1. sentir y actuar
             let mut sal = Salidas::default();
@@ -408,11 +419,13 @@ impl<'a> Mundo<'a> {
             let total = sal.empuje[0] + sal.empuje[1];
             let mut gasto_mov = 0;
             self.seres[i].rapidez = 0;
+            ac[i].suelta = sal.efecto[4] > 0;
+            ac[i].entrega = sal.efecto[5];
             if total > 0 && fen.anclaje <= fen.empuje {
                 let s = &mut self.seres[i];
                 if sal.giro().abs() * 3 > total { s.rumbo = (s.rumbo + if sal.giro() > 0 { 3 } else { 1 }) % 4; }
-                // un día tiene muchos instantes de empuje: con empuje moderado se cruza un lugar en pocos días
-                s.rapidez = total * 3000 / (fen.celulas as i64 * 40 + fen.ancho as i64 * 60 + 1);
+                // con empuje moderado se cruza un lugar en pocos días
+                s.rapidez = total * 750 / (fen.celulas as i64 * 40 + fen.ancho as i64 * 60 + 1);
                 s.avance += s.rapidez;
                 gasto_mov = total / 10;
                 if s.avance >= 1000 {
@@ -425,44 +438,28 @@ impl<'a> Mundo<'a> {
                     s.recorrido += 1;
                 }
             }
-            // quien no se agarra al fondo puede ser arrastrado por el agua
-            let aqui = self.seres[i].y as usize * w + self.seres[i].x as usize;
-            if self.altura(aqui) < 0 && self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
-                let d = self.r.hasta(4) as u8;
-                let (nx, ny) = self.vecina(self.seres[i].x as usize, self.seres[i].y as usize, d);
-                if self.altura(ny * w + nx) < 0 {
-                    let s = &mut self.seres[i];
-                    s.x = nx as u16; s.y = ny as u16;
-                }
-            }
-            let (x, y) = (self.seres[i].x as usize, self.seres[i].y as usize);
-            let c2 = y * w + x;
-            // 3. energía: luz (compartida con quienes están en el mismo lugar) y digestión de restos
-            let fen = &self.fichas[f].fen;
-            let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c][a] } else { capta[c][a] / 4 }).sum();
-            let mut gana = fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * 3000 / (3000 + sombra);
-            if fen.digiere > 0 && self.restos_e[c2] > 0 {
-                let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 2).min(1000);
-                let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
-                self.restos_e[c2] -= come;
-                gana += come;
-                // con la energía vienen los átomos que le faltan
-                let falta = self.falta(i);
-                for e in 0..N_ELEM {
-                    let t = falta[e].min(self.restos[c2][e] / 10);
-                    self.restos[c2][e] -= t; self.recibir(i, e, t);
-                }
-            }
+            ac[i].gasto += (sal.gasto + gasto_mov) / INSTANTES as i64;
+        }
+    }
+
+    /// Un instante: atacar y tragar entre los que están ahora en el mismo lugar.
+    fn instante_caza(&mut self, n0: usize, ac: &mut [Conducta]) {
+        let w = self.w;
+        for i in 0..n0 {
+            if !self.seres[i].vivo { continue; }
+            let f = self.seres[i].f as usize;
+            let frac = self.seres[i].frac;
+            let c2 = self.seres[i].y as usize * w + self.seres[i].x as usize;
             // 4. atacar: toxinas y pinchos dañan a otro del mismo lugar si su química lo alcanza y su coraza no lo frena
             let fen = &self.fichas[f].fen;
             let arma = (fen.toxina + fen.pinchos) / 4;
-            if arma > 0 && fen.digiere > 0 && self.ocup[c].len() > 1 {
-                let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
+            if arma > 0 && fen.digiere > 0 && self.ocup[c2].len() > 1 {
+                let v = self.ocup[c2][self.r.hasta(self.ocup[c2].len() as u32) as usize] as usize;
                 if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y {
                     let fv = self.seres[v].f as usize;
                     // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
                     let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
-                    let dano = arma * d / 1000 - self.fichas[fv].fen.coraza / 4;
+                    let dano = (arma * d / 1000 - self.fichas[fv].fen.coraza / 4) / 2;
                     if dano > 0 {
                         self.seres[v].e -= dano;
                         if self.seres[v].e < 0 { self.morir(v); self.cuenta.muertos_ataque += 1; }
@@ -472,7 +469,7 @@ impl<'a> Mundo<'a> {
             // 4b. tragarse entero a otro: solo si cabe (tres veces más chico) y su química y su coraza lo permiten
             //     quien se mueve se cruza con más seres; y una presa más rápida que su cazador suele escapar
             let mi_rapidez = self.seres[i].rapidez;
-            for _intento in 0..1 + (mi_rapidez / 300).min(3) {
+            {
             let fen = &self.fichas[f].fen;
             let mis_celulas = fen.celulas as i64 * frac;
             if fen.digiere > 0 && mis_celulas >= 3000 && self.ocup[c2].len() > 1 {
@@ -492,7 +489,7 @@ impl<'a> Mundo<'a> {
                         self.restos_e[cv] -= botin;
                         // tragarse a un ser venenoso hace daño: la defensa química existe, pero fabricar veneno cuesta
                         let veneno = self.fichas[fv].fen.toxina * self.seres[v].frac / 1000;
-                        gana += botin - veneno;
+                        ac[i].gana += botin - veneno;
                         let falta = self.falta(i);
                         for e in 0..N_ELEM {
                             let t = falta[e].min(self.restos[cv][e] / 2);
@@ -502,20 +499,77 @@ impl<'a> Mundo<'a> {
                 }
             }
             }
+        }
+    }
+
+    pub fn un_dia(&mut self) {
+        let (w, h) = (self.w, self.h);
+        // luz tomada en cada lugar, separada por la altura de quien la toma: el alto da sombra al bajo
+        let mut capta = vec![[0i64; LADO + 1]; w * h];
+        for s in self.seres.iter() {
+            let c = s.y as usize * w + s.x as usize;
+            let fe = &self.fichas[s.f as usize].fen;
+            capta[c][fe.alto.min(LADO)] += fe.capta_luz * s.frac / 1000;
+        }
+        let n0 = self.seres.len();
+        let mut nacen: Vec<(u32, usize, usize, i64, [u64; N_ELEM])> = Vec::new();
+        // el día tiene varios instantes de conducta: en cada uno todos sienten, deciden y se mueven, y
+        // después se caza entre los que quedaron en el mismo lugar. Reaccionar a tiempo es escapar.
+        let mut ac = vec![Conducta::default(); n0];
+        for _ in 0..INSTANTES {
+            let masa = self.lugares(n0);
+            self.instante_conducta(n0, &masa, &mut ac);
+            self.lugares(n0);
+            self.instante_caza(n0, &mut ac);
+        }
+        self.lugares(n0);
+        for i in 0..n0 {
+            if !self.seres[i].vivo { continue; }
+            let f = self.seres[i].f as usize;
+            let e0 = self.seres[i].e;
+            let frac = self.seres[i].frac;
+            // quien no se agarra al fondo puede ser arrastrado por el agua
+            let aqui = self.seres[i].y as usize * w + self.seres[i].x as usize;
+            if self.altura(aqui) < 0 && self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
+                let d = self.r.hasta(4) as u8;
+                let (nx, ny) = self.vecina(self.seres[i].x as usize, self.seres[i].y as usize, d);
+                if self.altura(ny * w + nx) < 0 {
+                    let s = &mut self.seres[i];
+                    s.x = nx as u16; s.y = ny as u16;
+                }
+            }
+            let (x, y) = (self.seres[i].x as usize, self.seres[i].y as usize);
+            let c2 = y * w + x;
+            // 3. energía: luz (compartida con quienes están en el mismo lugar) y digestión de restos
+            let fen = &self.fichas[f].fen;
+            let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c2][a] } else { capta[c2][a] / 4 }).sum();
+            let mut gana = ac[i].gana + fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * 3000 / (3000 + sombra);
+            if fen.digiere > 0 && self.restos_e[c2] > 0 {
+                let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 2).min(1000);
+                let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
+                self.restos_e[c2] -= come;
+                gana += come;
+                // con la energía vienen los átomos que le faltan
+                let falta = self.falta(i);
+                for e in 0..N_ELEM {
+                    let t = falta[e].min(self.restos[c2][e] / 10);
+                    self.restos[c2][e] -= t; self.recibir(i, e, t);
+                }
+            }
             // 5. gasto: vivir, pensar, moverse, y aguantar frío o calor para los que no está hecho
             let fi = &self.fichas[f];
             let t = self.temp_c(c2);
             // fuera del agua hay que aguantar la sequedad
             let seco = if self.altura(c2) >= 0 { (300 - fi.tol_seco / 4).max(0) } else { 0 };
             let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0) + seco;
-            let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 + (sal.gasto + gasto_mov) * frac / 1000;
+            let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 + ac[i].gasto * frac / 1000;
             let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
             {
                 let s = &mut self.seres[i];
                 s.e = (s.e + gana - gasto).min(tope);
                 s.premio = (s.e - e0).clamp(-1000, 1000) as i32;
                 s.edad += 1;
-                s.suelta = sal.efecto[4] > 0;
+                s.suelta = ac[i].suelta;
             }
             if self.seres[i].e < 0 { self.morir(i); self.cuenta.muertos_hambre += 1; continue; }
             if self.r.prob(150 + self.seres[i].edad / 2, 100_000) { self.morir(i); self.cuenta.muertos_edad += 1; continue; }
@@ -538,7 +592,7 @@ impl<'a> Mundo<'a> {
                 let mut mejor: Option<(i64, usize)> = None;
                 for k in 0..self.ocup[c2].len().min(8) {
                     let o = self.ocup[c2][k] as usize;
-                    if o == i || !self.seres[o].vivo || !self.seres[o].suelta || self.seres[o].frac < 1000 { continue; }
+                    if o == i || !self.seres[o].vivo || !self.seres[o].suelta || self.seres[o].frac < 1000 || self.seres[o].x as usize != x || self.seres[o].y as usize != y { continue; }
                     let fo = self.seres[o].f as usize;
                     if fo == f || reconocimiento(&self.fichas[f].cuerpo, &self.fichas[fo].cuerpo) < 500 { continue; }
                     let nota = if self.sin_preferencia { 0 } else { (0..4).map(|q| self.fichas[f].pref[q] * self.fichas[fo].senal[q]).sum() };
@@ -565,7 +619,7 @@ impl<'a> Mundo<'a> {
                 if s.e >= e_cria + gasto && (0..N_ELEM).all(|e| s.stock[e] >= at[e]) {
                     for e in 0..N_ELEM { s.stock[e] -= at[e]; }
                     // lo que entrega de más a la cría depende de sus células de reserva
-                    let extra = (sal.efecto[5]).min((s.e - e_cria) / 4).max(0);
+                    let extra = (ac[i].entrega).min((s.e - e_cria) / 4).max(0);
                     s.e -= e_cria + extra;
                     s.cria = None;
                     s.crias += 1;

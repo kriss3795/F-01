@@ -414,6 +414,32 @@ N1. Rediseño de conducta: varios instantes por día; reaccionar a tiempo y en l
     correcta decide si se escapa o se atrapa; medir con el lote con/sin conducción.
 N2. Aprendizaje útil. Después: selección sexual, A4, A5, A6.
 
+### V1 (velocidad) y N1 (rediseño del día) — hechos; los nervios AÚN no dan ventaja
+V1. El plegado de proteínas ahora suma los 256 detectores a la par (tabla reordenada por
+posición y aminoácido): mismo resultado (suma de control idéntica de `mundo 6`), leer genomas
+5,6 s -> 3,2 s; total 11 s -> 9 s. Compilando para el procesador exacto (RUSTFLAGS="-C
+target-cpu=native", mismo resultado comprobado) baja a 2,2 s y 8 s: HACERLO AL COMPILAR EN EL
+SERVIDOR. Probado y descartado: descartar tramos por cota (más lento) y otra función de
+dispersión (sin efecto).
+N1. El día tiene INSTANTES = 4: en cada uno todos sienten, deciden y se mueven (fase A) y
+después se ataca y se traga entre los que quedaron en el mismo lugar (fase B). Luego, una vez
+al día: deriva, luz, restos, gasto, materia y reproducción. Un intento de tragar por instante
+(antes dependía de la rapidez). Materia exacta; guardar/retomar idéntico.
+Costo: `mundo 6` pasa de 9 s a 16 s. Depredación más fuerte: llega a adulto 5-10% (antes 17%).
+Medido (20 años, semillas 36, 37, 38, con y sin conducción): 10/10, 5/5, 5/(ver lote). Sin
+diferencia otra vez.
+Por qué sigue sin servir (análisis): (a) cruzar un lugar toma ~8 instantes, así que reaccionar
+un instante antes no cambia nada; (b) los estímulos son casi constantes (siempre hay alguien
+cerca), y con estímulo constante la señal lenta llega igual; (c) el empuje es la SUMA de lo que
+hace cada célula por separado: no hace falta coordinar nada.
+SIGUIENTE (N1b), dos razones físicas reales que faltan:
+1. Coordinación: nadar exige que las células contráctiles actúen juntas; si cada una va por su
+   cuenta se estorban. El empuje útil debe depender de cuán parejas están (coherencia), no de
+   la suma. Una red que reparte la señal las empareja.
+2. Estímulos que cambian dentro del día: el cazador llega y se va; lo que cuenta es responder
+   en ese instante y no gastar energía cuando no hay nadie.
+Medir cada cambio con el lote con/sin conducción en 4+ mundos.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
