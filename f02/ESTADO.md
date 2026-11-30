@@ -306,6 +306,29 @@ NO resuelto: nadie se desplaza por empuje propio (0) y el tejido conductor sigue
 ventaja; todos siguen viviendo sobre todo de la luz (digerir = 14% de la capacidad de luz).
 Más lento: ~50 años por cada 4 minutos (muchos más nacimientos). Falta llegar a 300+ años.
 
+### A2 (parte 2): movimiento — resuelto y medido. Tejido conductor — sigue sin servir
+Por qué nadie se movía (medido en una muestra de 306 seres): 0 tenían células contráctiles que
+pasaran mi umbral y solo 9 sentían algo. Tres reglas mías lo impedían:
+1. Umbral de 60 para que una célula cuente como sensor o músculo: bajado a 10.
+2. Sentidos y músculos débiles rendían casi nada (dos multiplicaciones por milésimas): ahora
+   rinden con tope (un poco ya hace bastante; mucho no hace infinito).
+3. Moverse no servía para nada. Ahora quien se mueve se cruza con más seres (hasta 4 intentos
+   de tragar por día) y una presa más rápida que su cazador suele escapar; el avance por día
+   es 10 veces mayor (se cruza un lugar en pocos días) y cuesta 4 veces más energía.
+Estado guardado: se añadió la rapidez de cada ser (formato versión 3).
+Medido a 30 años, con controles (variables de entorno F02_SIN_CONDUCCION, F02_SIN_CONDUCTA):
+- normal: 1.002 de 1.482 seres se han desplazado; 16 lugares recorridos por ser en promedio;
+  346 de 371 de la muestra tienen células contráctiles; anclados 14 (antes 98).
+- sin ninguna conducta: 0 desplazados; de los de 4-9 células llega a adulto el 15% (normal 20%).
+- sin conducción de señales: 1.340 desplazados, misma rapidez (150). O SEA: el movimiento lo
+  hacen células que sienten y se contraen, y señales químicas entre vecinas. EL TEJIDO
+  CONDUCTOR NO APORTA NADA medible (116 de 1.482 lo tienen en la corrida normal).
+Guardar/retomar idéntico; determinismo OK; materia exacta.
+Pendiente: A2 parte 3, un intento más para que conducir señales a distancia sirva (cuerpos
+grandes que deben coordinar lados, girar hacia la presa o lejos del cazador, sentir a más de
+un lugar de distancia). La corrida de /tmp/largo3 quedó en formato viejo: repetir prueba de
+300+ años cuando se cierre A2.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

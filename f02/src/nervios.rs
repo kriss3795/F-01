@@ -7,12 +7,19 @@
 //! cada ser y jamás se copia a la cría: selección natural, no Lamarck.
 use crate::cuerpo::*;
 
-const UMBRAL: i32 = 60;
+const UMBRAL: i32 = 10;
+/// Solo para pruebas de control: construir los sistemas como si ningún tejido condujera señales.
+pub static SIN_CONDUCCION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// lo que una célula puede hacer hacia fuera: contraer, secretar, dar luz, dar electricidad,
 /// soltar células reproductoras, entregar reserva, agarrarse
 pub const N_EFECTO: usize = 7;
 const F_EFECTO: [usize; N_EFECTO] = [2, 8, 36, 37, 30, 19, 9];
 pub const NOMBRES_EFECTO: [&str; N_EFECTO] = ["contraer", "secretar", "dar luz", "dar electricidad", "soltar células reproductoras", "entregar reserva", "agarrarse"];
+
+/// Un poco de una proteína ya hace bastante y mucho no hace infinito: rendimiento con tope.
+fn rinde(p: i32, maximo: i64) -> i32 {
+    (maximo * p as i64 / (p as i64 + 300)) as i32
+}
 
 #[derive(Clone)]
 struct Nodo {
@@ -54,6 +61,7 @@ impl Salidas {
 
 /// `expuesta`: qué células dan al exterior, tal como lo calcula la fisiología (una sola definición).
 pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
+    let sin = SIN_CONDUCCION.load(std::sync::atomic::Ordering::Relaxed);
     let (mut x0, mut x1) = (LADO as i32, 0i32);
     for &(x, _) in &c.pos { x0 = x0.min(x as i32); x1 = x1.max(x as i32); }
     let mut indice = vec![u16::MAX; c.pos.len()];
@@ -64,10 +72,10 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
         let x = c.pos[k].0 as i32;
         let expuesta = expuesta.get(k).map_or(false, |&v| v > 0);
         let mut sens = [0i32; 4];
-        if expuesta { for s in 0..4 { if f[4 + s] > UMBRAL { sens[s] = f[4 + s].min(4000); } } }
+        if expuesta { for s in 0..4 { if f[4 + s] > UMBRAL { sens[s] = rinde(f[4 + s], 1000); } } }
         let mut efecto = [0i32; N_EFECTO];
-        for e in 0..N_EFECTO { if f[F_EFECTO[e]] > UMBRAL { efecto[e] = f[F_EFECTO[e]].min(4000); } }
-        let conduce = f[3] > UMBRAL;
+        for e in 0..N_EFECTO { if f[F_EFECTO[e]] > UMBRAL { efecto[e] = rinde(f[F_EFECTO[e]], 2000); } }
+        let conduce = f[3] > UMBRAL && !sin;
         let (es_s, es_e) = (sens.iter().any(|&v| v > 0), efecto.iter().any(|&v| v > 0));
         if !(es_s || es_e || conduce) { continue; }
         sensores += es_s as usize; conductoras += conduce as usize; efectoras += es_e as usize;
@@ -79,15 +87,15 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
     let mut aristas = Vec::new();
     for (a, &ka) in de_celula.iter().enumerate() {
         let fa = &c.celulas[ka];
-        let emite = (fa[39].max(0) + fa[3].max(0)).min(4000) as i64;
+        let emite = (fa[39].max(0) + if sin { 0 } else { fa[3].max(0) }).min(4000) as i64;
         if emite == 0 { continue; }
         let signo = if fa[34] > fa[39] { -1 } else { 1 };
-        let conduce_a = fa[3] > UMBRAL;
+        let conduce_a = fa[3] > UMBRAL && !sin;
         for (b, &kb) in de_celula.iter().enumerate() {
             if a == b { continue; }
             let fb = &c.celulas[kb];
             let dist = (c.pos[ka].0 as i32 - c.pos[kb].0 as i32).abs() + (c.pos[ka].1 as i32 - c.pos[kb].1 as i32).abs();
-            let conduce_b = fb[3] > UMBRAL;
+            let conduce_b = fb[3] > UMBRAL && !sin;
             // vecinas se tocan; dos células conductoras alcanzan un poco más lejos
             let alcance = if conduce_a && conduce_b { 3 } else { 1 };
             if dist > alcance { continue; }

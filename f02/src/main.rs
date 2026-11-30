@@ -479,6 +479,8 @@ fn prueba_mundo(q: &Quimica) {
     let mut m = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
+    m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
+    if std::env::var("F02_SIN_CONDUCCION").is_ok() { nervios::SIN_CONDUCCION.store(true, std::sync::atomic::Ordering::Relaxed); }
     let materia0 = m.materia();
     println!("  lugares de tierra: {} de {}", m.alt.iter().filter(|&&a| a >= 0).count(), m.alt.len());
     println!("  sembrados: {}", m.seres.len());
@@ -539,6 +541,24 @@ fn prueba_mundo(q: &Quimica) {
         println!("    un ser cualquiera: {} células, capta {}, digiere {}, gasta {}, caras {}, toxina {}, coraza {}", f0.fen.celulas, f0.fen.capta_luz, f0.fen.digiere, f0.fen.costo, f0.fen.caras, f0.fen.toxina, f0.fen.coraza);
         let mut fun: Vec<(i32, &str)> = (0..N_FUN).map(|i| (f0.cuerpo.celulas[0][i], NOMBRES_FUN[i])).collect(); fun.sort(); fun.reverse();
         println!("    su primera célula hace sobre todo: {:?}", &fun[..8]);
+    }
+    { let n = m.seres.len().max(1) as i64; println!("  RESUMEN: seres {}; células por ser {}; se han desplazado {}; recorrido medio {} por mil; rapidez media hoy {}; con tejido conductor {}; nervio medio {}; tragados {}; nacidos {}", m.seres.len(), m.seres.iter().map(|s| m.fichas[s.f as usize].fen.celulas as i64).sum::<i64>() / n, m.seres.iter().filter(|s| s.recorrido > 0).count(), m.seres.iter().map(|s| s.recorrido as i64).sum::<i64>() * 1000 / n, m.seres.iter().map(|s| s.rapidez).sum::<i64>() / n, m.seres.iter().filter(|s| m.fichas[s.f as usize].fen.nervio > 300).count(), m.seres.iter().map(|s| m.fichas[s.f as usize].fen.nervio).sum::<i64>() / n, m.cuenta.tragados, m.cuenta.nacidos); }
+    {
+        let (mut con_musculo, mut con_sentido, mut empuja, mut suma, mut anclados, mut n) = (0, 0, 0, 0i64, 0, 0);
+        for s in m.seres.iter().step_by((m.seres.len() / 300).max(1)) {
+            let fi = &m.fichas[s.f as usize];
+            let mut sis = nervios::construir(&fi.cuerpo, &fi.fen.expuesta);
+            n += 1;
+            con_musculo += fi.cuerpo.celulas.iter().any(|c| c[2] > 10) as i32;
+            con_sentido += (sis.sensores > 0) as i32;
+            anclados += (fi.fen.anclaje > fi.fen.empuje) as i32;
+            let e = [[600i32, 300]; 4];
+            let mut o = nervios::Salidas::default();
+            for _ in 0..6 { o = sis.paso(&e, 0); }
+            let t = o.empuje[0] + o.empuje[1];
+            if t > 0 { empuja += 1; suma += t; }
+        }
+        println!("  MOVIMIENTO (muestra de {n}): con células contráctiles {con_musculo}; con sentidos {con_sentido}; anclados más fuerte de lo que empujan {anclados}; generan empuje ante estímulos {empuja} (empuje medio {})", suma / (empuja.max(1) as i64));
     }
     println!("  ÉXITO POR TAMAÑO (seres muertos en toda la corrida):");
     for (k, n) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
