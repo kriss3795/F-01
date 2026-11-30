@@ -351,8 +351,11 @@ impl<'a> Mundo<'a> {
         for o in &mut self.ocup { o.clear(); }
         // luz tomada en cada lugar, separada por la altura de quien la toma: el alto da sombra al bajo
         let mut capta = vec![[0i64; LADO + 1]; w * h];
+        // cuánta materia viva hay en cada lugar: lo grande que se mueve cerca se siente como presión
+        let mut masa = vec![0i64; w * h];
         for (i, s) in self.seres.iter().enumerate() {
             let c = s.y as usize * w + s.x as usize;
+            masa[c] += self.fichas[s.f as usize].fen.celulas as i64 * s.frac / 1000;
             self.ocup[c].push(i as u32);
             let fe = &self.fichas[s.f as usize].fen;
             capta[c][fe.alto.min(LADO)] += fe.capta_luz * s.frac / 1000;
@@ -374,7 +377,8 @@ impl<'a> Mundo<'a> {
                 let est = [[self.luz_c(ci).min(1600) as i32 * 5 / 8, self.luz_c(cd).min(1600) as i32 * 5 / 8],
                     // olor: materia muerta y seres vivos del lugar vecino
                     [(self.restos_e[ci] / 4 + self.ocup[ci].len() as i64 * 60).clamp(0, 1000) as i32, (self.restos_e[cd] / 4 + self.ocup[cd].len() as i64 * 60).clamp(0, 1000) as i32],
-                    [(self.ocup[ci].len() as i32 * 100).min(1000), (self.ocup[cd].len() as i32 * 100).min(1000)],
+                    // presión: materia viva del lugar vecino (y la mitad de la del propio) comparada con el propio tamaño
+                    { let yo = self.fichas[f].fen.celulas as i64 * frac / 1000 + 1; let p = |k: usize| ((masa[k] + masa[c] / 2) * 40 / yo).clamp(0, 1000) as i32; [p(ci), p(cd)] },
                     [self.temp_c(ci).clamp(0, 1000) as i32, self.temp_c(cd).clamp(0, 1000) as i32]];
                 let premio = self.seres[i].premio;
                 sal = self.seres[i].sis.paso(&est, premio);
@@ -452,8 +456,8 @@ impl<'a> Mundo<'a> {
             for _intento in 0..1 + (mi_rapidez / 100).min(3) {
             let fen = &self.fichas[f].fen;
             let mis_celulas = fen.celulas as i64 * frac;
-            if fen.digiere > 0 && mis_celulas >= 3000 && self.ocup[c].len() > 1 {
-                let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
+            if fen.digiere > 0 && mis_celulas >= 3000 && self.ocup[c2].len() > 1 {
+                let v = self.ocup[c2][self.r.hasta(self.ocup[c2].len() as u32) as usize] as usize;
                 let fv = self.seres[v].f as usize;
                 if v != i && self.seres[v].vivo && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {

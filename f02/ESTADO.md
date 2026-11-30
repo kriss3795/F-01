@@ -329,6 +329,22 @@ grandes que deben coordinar lados, girar hacia la presa o lejos del cazador, sen
 un lugar de distancia). La corrida de /tmp/largo3 quedó en formato viejo: repetir prueba de
 300+ años cuando se cierre A2.
 
+### A2 (parte 3): nervios — un intento, resultado NO concluyente. Se deja y se pasa a A3
+Cambios (se conservan, son razonables): la señal de una célula conductora llega en el mismo
+instante y alcanza dos relevos, la química entre vecinas llega al instante siguiente; la
+"presión" que sienten es la materia viva del lugar vecino y del propio comparada con el tamaño
+de uno; se caza y ataca en el lugar donde uno está ahora, no donde amaneció.
+Medido a 30 años, con y sin conducción, en dos mundos:
+- semilla 36: llegan a adultos (4-9 células) 24% con conducción y 12% sin ella; tragados
+  190.769 contra 347.150. Parece una ventaja clara.
+- semilla 37: 16% contra 15%; tragados 293.385 contra 329.635. Sin diferencia. Y la proteína
+  conductora se extiende igual aunque no haga nada (948 de 1.288 con función, 1.264 de 1.400
+  sin función): eso es deriva, no selección.
+Conclusión franca: una corrida a favor y una neutra no prueban nada. No hay evidencia sólida de
+que el tejido conductor dé ventaja. No se intentó el aprendizaje útil (comida contra veneno).
+Para decidirlo de verdad harían falta muchas corridas por condición; pendiente si Kriss quiere.
+Guardar/retomar idéntico tras los cambios.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

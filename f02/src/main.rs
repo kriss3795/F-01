@@ -476,7 +476,8 @@ fn prueba_mundo(q: &Quimica) {
     let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(20);
     let f = buscar_fundador(q, 12000);
     println!("\nMUNDO\n  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
-    let mut m = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    let semilla_mundo: u64 = std::env::var("F02_SEMILLA_MUNDO").ok().and_then(|v| v.parse().ok()).unwrap_or(36);
+    let mut m = mundo::Mundo::nuevo(q, semilla_mundo, 48, 24, &f.adn, 300);
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
     m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();

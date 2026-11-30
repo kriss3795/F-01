@@ -36,6 +36,9 @@ pub struct Sistema {
     nodos: Vec<Nodo>,
     /// (de, a, peso heredado)
     aristas: Vec<(u16, u16, i32)>,
+    /// por conexión: sale de una célula conductora, así que llega en el mismo instante; las demás
+    /// son señales químicas entre vecinas y llegan al instante siguiente
+    rapidas: Vec<bool>,
     act: Vec<i32>,
     /// lo aprendido en vida, en milésimas de peso: empieza en cero y no se hereda
     pub plastico: Vec<i32>,
@@ -85,6 +88,7 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
         nodos.push(Nodo { sens, lado: d.signum() as i8, efecto, marcapasos: f[37].max(0) / 4, plasticidad: f[17].clamp(0, 2000) });
     }
     let mut aristas = Vec::new();
+    let mut rapidas = Vec::new();
     for (a, &ka) in de_celula.iter().enumerate() {
         let fa = &c.celulas[ka];
         let emite = (fa[39].max(0) + if sin { 0 } else { fa[3].max(0) }).min(4000) as i64;
@@ -102,11 +106,11 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
             let recibe = 300 + fb[35].clamp(0, 3000) as i64;
             let mut w = signo * emite * recibe / 2000;
             if !conduce_a { w /= 4; } // señal química de célula a célula: lenta y débil
-            if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); }
+            if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); rapidas.push(conduce_a); }
         }
     }
     let (n, m) = (nodos.len(), aristas.len());
-    Sistema { nodos, aristas, act: vec![0; n], plastico: vec![0; m], sensores, conductoras, efectoras }
+    Sistema { nodos, aristas, rapidas, act: vec![0; n], plastico: vec![0; m], sensores, conductoras, efectoras }
 }
 
 impl Sistema {
@@ -135,12 +139,25 @@ impl Sistema {
             }
             entra[k] = e;
         }
+        // señales químicas: lo que la vecina hacía en el instante anterior
         for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
-            entra[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000;
+            if !self.rapidas[i] { entra[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000; }
         }
         let previo = self.act.clone();
         for k in 0..n {
             self.act[k] = ((previo[k] as i64 + entra[k].clamp(-1000, 1000)) / 2) as i32;
+        }
+        // señales conducidas: lo que la célula conductora hace AHORA, y alcanzan a dar dos relevos
+        if self.rapidas.iter().any(|&r| r) {
+            for _ in 0..2 {
+                let mut total = entra.clone();
+                for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
+                    if self.rapidas[i] { total[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000; }
+                }
+                for k in 0..n {
+                    self.act[k] = ((previo[k] as i64 + total[k].clamp(-1000, 1000)) / 2) as i32;
+                }
+            }
         }
         // aprender: una conexión que estuvo activa justo antes de que le fuera bien se refuerza
         if recompensa != 0 {
