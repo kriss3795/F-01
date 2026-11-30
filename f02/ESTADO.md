@@ -86,9 +86,29 @@ Pendiente: aprender es raro (17 de 600); la conducta evolucionó casi sin tejido
 una célula que sienta y se contraiga del mismo lado); "expuesta" aquí es tener un hueco al lado,
 no usa el mismo cálculo de exterior que fisiologia.rs (unificar en el chequeo final).
 
+### Etapa 7a: mundo vivo (src/mundo.rs) — funciona, pero NO verificada: los cuerpos se achican
+Mundo de 48x24 lugares, todo agua, con luz y temperatura por latitud y estación (año de 100 días).
+Cada ser vive día a día: siente y actúa (nervios), se mueve, capta luz (el alto da sombra al
+bajo), digiere restos según su química, ataca, gasta, toma átomos del suelo, concibe una cría
+(sola o con otro si ambos sueltan células reproductoras y se reconocen) y la pare cuando juntó
+exactamente los átomos del cuerpo de la cría. Al morir, su materia pasa a restos y de ahí al
+suelo. Las crías y los seres sin anclaje derivan con el agua. Caché de cuerpos por genoma.
+Probar con: ./target/release/f02 36 mundo 10
+Medido: la materia cuadra exacta, elemento por elemento, todos los años. 10 años: de 299 a
+10.348 seres, 48.191 nacidos, 27.398 muertos de hambre, 10.713 de edad, 32 por ataque. Se
+expanden desde el ecuador (latitud media 16% -> 26%). 0,14 años del mundo por segundo con 10.000
+seres en esta máquina (casi todo el tiempo se va en desarrollar el cuerpo de cada recién nacido).
+FALLA PRINCIPAL: la selección achica los cuerpos de 4 células a 1. En este mundo ser una sola
+célula es igual de rentable por célula y más barato en materia; nada premia el tamaño. Nadie se
+mueve, nadie digiere, ninguna cría tuvo dos padres. No pasar a la etapa 8 hasta resolverlo.
+Error corregido en el camino: el tope de energía era menor que el costo de una cría (nadie nacía).
+
 ## Falta (en este orden)
 
-7. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
+7b. Dar razones físicas reales al tamaño y a la complejidad (sin premiarlos a mano): comer
+   enteros a seres más chicos (el tamaño como refugio), luz que depende de la altura sobre el
+   fondo, costo fijo por ser además del costo por célula, crecer desde una célula. Volver a medir.
+7c. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).

@@ -2,6 +2,7 @@ mod azar;
 mod cuerpo;
 mod fisiologia;
 mod herencia;
+mod mundo;
 mod nervios;
 mod quimica;
 use azar::Azar;
@@ -152,6 +153,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("mundo") { prueba_mundo(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("nervios") { prueba_nervios(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("evo") { prueba_evo(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vida") { prueba_vida(&q); return; }
@@ -450,4 +452,49 @@ fn prueba_nervios(q: &Quimica) {
             pob = nueva;
         }
     }
+}
+
+/// Busca el ser inicial entre genomas al azar: viable, de pocas células, con el mejor margen de energía.
+fn buscar_fundador(q: &Quimica, probar: usize) -> Ind {
+    let mut r = Azar::nuevo(2026);
+    let mut mejor: Option<(i64, Ind)> = None;
+    for _ in 0..probar {
+        let i = individuo(q, (0..9000).map(|_| r.hasta(4) as u8).collect());
+        if !i.viable || i.cel > 8 { continue; }
+        let margen = i.bal * 1000 / (i.bal + 1).max(1) + i.bal;
+        if mejor.as_ref().map_or(true, |m| margen > m.0) { mejor = Some((margen, i)); }
+    }
+    mejor.expect("ningún genoma al azar resultó viable").1
+}
+
+fn prueba_mundo(q: &Quimica) {
+    let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(20);
+    let f = buscar_fundador(q, 12000);
+    println!("\nMUNDO\n  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
+    let mut m = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    let materia0 = m.materia();
+    println!("  sembrados: {}", m.seres.len());
+    let t = std::time::Instant::now();
+    let cada = (anos / 10).max(1);
+    for a in 1..=anos {
+        for _ in 0..mundo::DIAS_ANO { m.un_dia(); }
+        if m.materia() != materia0 { println!("  ¡LA MATERIA NO CUADRA en el año {a}!"); return; }
+        if a % cada == 0 || m.seres.is_empty() {
+            let n = m.seres.len().max(1) as i64;
+            let fi = |s: &mundo::Ser| &m.fichas[s.f as usize];
+            let distintos: std::collections::HashSet<u32> = m.seres.iter().map(|s| s.f).collect();
+            let formas: std::collections::HashSet<String> = distintos.iter().map(|&k| m.fichas[k as usize].cuerpo.dibujo()).collect();
+            let lat: i64 = m.seres.iter().map(|s| (2 * s.y as i64 + 1 - m.h as i64).abs() * 100 / m.h as i64).sum::<i64>() / n;
+            println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
+                m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
+                m.seres.iter().map(|s| fi(s).cuerpo.tipos).max().unwrap_or(0), m.seres.iter().map(|s| fi(s).genes as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).adn.len() as i64).sum::<i64>() / n,
+                m.seres.iter().filter(|s| fi(s).fen.velocidad() > 0 && fi(s).fen.empuje > 0).count(), m.seres.iter().filter(|s| fi(s).fen.nervio > 300).count(),
+                m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count(), m.seres.iter().filter(|s| fi(s).fen.toxina + fi(s).fen.pinchos > 400).count(), lat);
+            if m.seres.is_empty() { println!("  extinción"); break; }
+        }
+    }
+    let s = t.elapsed().as_secs_f64();
+    println!("  materia: exacta en todos los años, elemento por elemento");
+    println!("  {:?}", m.cuenta);
+    println!("  velocidad: {:.2} años del mundo por segundo ({:.0} s en total)", m.dia as f64 / mundo::DIAS_ANO as f64 / s, s);
 }
