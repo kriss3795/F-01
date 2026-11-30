@@ -359,6 +359,28 @@ Consecuencias para el plan:
 - Como después no se cambia: antes de lanzar, congelar una lista de TODAS las constantes
   calibradas a ojo (costos, topes, umbrales, probabilidades) y revisarlas una por una.
 
+### A3: cuidado de crías y elección de pareja — conectados y medidos; selección sexual sin demostrar
+CRÍAS. Cada ser tiene una "crianza" continua (milésimas de célula): cuánto cría a su cría antes
+de soltarla. Sale de dónde puede llevarla (cavidades, bolsillos, o pegada a su superficie) y de
+su tejido de reserva. La cría sale con esa materia y esa energía; cuesta proporcionalmente más.
+Prueba funcional (variable F02_CRIANZA, 20 años): todos con crías de 1 célula -> 16% de los de
+4-9 células llega a adulto, 320.361 tragados, 6,72 crías por adulto. Todos con crías de 3
+células -> 80% llega a adulto, 19.305 tragados, 1,34 crías por adulto. Crías por nacido casi
+igual (1,11 y 1,08): es el canje real entre cantidad y calidad, y funciona.
+En el mundo libre a 30 años: 114 de 953 invierten algo más que 1 célula (media 1,011). No sube
+sola: con canje neutro no hay presión. No es un error, pero tampoco hay "cuidado" visible.
+PAREJAS. Al concebir, un adulto toma células reproductoras de otro adulto del mismo lugar que
+las esté soltando y con el que se reconozca; entre los candidatos elige al que mejor percibe
+(color, luz, electricidad, sustancias, según sus propios sentidos). Sigue existiendo la fusión
+de crías sueltas. Medido: ~54% de los nacimientos tienen pareja elegida (antes ~0,1% de dos
+padres). Control F02_SIN_PREFERENCIA en dos mundos a 15 años: las señales NO son mayores con
+preferencia (color 99 y 95) que sin ella (138 y 138). No hay selección sexual demostrada: casi
+nunca hay más de uno o dos candidatos en el lugar, así que casi no hay de dónde elegir.
+Formato de guardado versión 4 (contador de apareados). Guardar/retomar idéntico; materia exacta.
+ABIERTO (por la exigencia de Kriss): nervios (A2b, estadística con 6+ mundos), selección sexual
+(que haya de dónde elegir: encuentros, coste de la señal, preferencia heredable con signo),
+cuidado de crías visible, y revisar la velocidad: 0,2-0,24 años/s a 30 años (bajó a la mitad).
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

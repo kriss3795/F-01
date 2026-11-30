@@ -481,6 +481,8 @@ fn prueba_mundo(q: &Quimica) {
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
     m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
+    m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
+    m.crianza_forzada = std::env::var("F02_CRIANZA").ok().and_then(|v| v.parse().ok());
     if std::env::var("F02_SIN_CONDUCCION").is_ok() { nervios::SIN_CONDUCCION.store(true, std::sync::atomic::Ordering::Relaxed); }
     let materia0 = m.materia();
     println!("  lugares de tierra: {} de {}", m.alt.iter().filter(|&&a| a >= 0).count(), m.alt.len());
@@ -560,6 +562,14 @@ fn prueba_mundo(q: &Quimica) {
             if t > 0 { empuja += 1; suma += t; }
         }
         println!("  MOVIMIENTO (muestra de {n}): con células contráctiles {con_musculo}; con sentidos {con_sentido}; anclados más fuerte de lo que empujan {anclados}; generan empuje ante estímulos {empuja} (empuje medio {})", suma / (empuja.max(1) as i64));
+    }
+    {
+        let n = m.seres.len().max(1) as i64;
+        let fi = |s: &mundo::Ser| &m.fichas[s.f as usize];
+        let sen: Vec<i64> = (0..4).map(|q| m.seres.iter().map(|s| fi(s).senal[q]).sum::<i64>() / n).collect();
+        let pre: Vec<i64> = (0..4).map(|q| m.seres.iter().map(|s| fi(s).pref[q]).sum::<i64>() / n).collect();
+        println!("  CRÍAS Y PAREJAS: crían dentro (sueltan crías de más de 1 célula) {} de {}; tamaño medio de cría al soltarla {} milésimas de célula; crías con pareja elegida {}; por fusión de crías {}; señales medias [color, luz, electricidad, sustancias] {:?}; percepción media {:?}; reserva media {}; pegajosidad media {}; con cavidad {}; con bolsillo {}",
+            m.seres.iter().filter(|s| fi(s).crianza > 1000).count(), m.seres.len(), m.seres.iter().map(|s| fi(s).crianza as i64).sum::<i64>() / n, m.cuenta.apareados, m.cuenta.de_dos_padres, sen, pre, m.seres.iter().map(|s| fi(s).fen.reserva).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).pega).sum::<i64>() / n, m.seres.iter().filter(|s| fi(s).fen.cavidades > 0).count(), m.seres.iter().filter(|s| fi(s).fen.bolsillos > 0).count());
     }
     println!("  ÉXITO POR TAMAÑO (seres muertos en toda la corrida):");
     for (k, n) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
