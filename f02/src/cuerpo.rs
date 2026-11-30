@@ -83,6 +83,11 @@ pub struct Cuerpo {
     pub pos: Vec<(u8, u8)>,
     pub tipo: Vec<u8>,
     pub tipos: usize,
+    /// átomos de cada elemento que contiene el cuerpo entero (la materia se conserva)
+    pub atomos: [u64; N_ELEM],
+    /// superficie química de lo que el cuerpo usa para digerir, y de aquello de lo que está hecho
+    pub firma_digestiva: [i64; N_FIRMA],
+    pub firma_material: [i64; N_FIRMA],
 }
 
 const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -221,14 +226,25 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
     let (pos, expr) = (pos2, expr2);
     let mut celulas = Vec::with_capacity(pos.len());
     let mut tipo = Vec::with_capacity(pos.len());
+    let (mut atomos, mut f_dig, mut f_mat) = ([0u64; N_ELEM], [0i64; N_FIRMA], [0i64; N_FIRMA]);
     // dos células son del mismo tipo si lo que hacen se parece (menos de un 30% de diferencia)
     let mut vistos: Vec<[i32; N_FUN]> = Vec::new();
     for e in &expr {
         let mut f = [0i64; N_FUN];
         for k in 0..n {
             if e[k] > 0 {
+                let pr = &g.genes[k].prot;
                 for p in 0..N_FUN {
-                    f[p] += e[k] as i64 * g.genes[k].prot.funcion[p] as i64;
+                    f[p] += e[k] as i64 * pr.funcion[p] as i64;
+                }
+                for el in 0..N_ELEM {
+                    atomos[el] += e[k] as u64 * pr.atomos[el] as u64 / 100;
+                }
+                // lo que rompe moléculas define con qué puede alimentarse; lo abundante define de qué está hecho
+                let rompe = pr.funcion[16].max(0) as i64;
+                for q in 0..N_FIRMA {
+                    f_dig[q] += e[k] as i64 * rompe / 1000 * pr.firma[q] as i64;
+                    f_mat[q] += e[k] as i64 * pr.largo as i64 / 100 * pr.firma[q] as i64;
                 }
             }
         }
@@ -245,7 +261,21 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
         celulas.push(fc);
         tipo.push(t as u8);
     }
-    Cuerpo { grilla, celulas, pos, tipo, tipos: vistos.len() }
+    Cuerpo { grilla, celulas, pos, tipo, tipos: vistos.len(), atomos, firma_digestiva: f_dig, firma_material: f_mat }
+}
+
+/// Cuánto puede aprovechar un ser al comerse a otro, de 0 a 1000: depende de si lo que usa para
+/// digerir encaja con aquello de lo que el otro está hecho. Nadie define quién es presa de quién.
+pub fn digestibilidad(comedor: &Cuerpo, comida: &Cuerpo) -> i32 {
+    let (mut dif, mut tam) = (0i128, 1i128);
+    let (na, nb) = (comedor.firma_digestiva.iter().map(|v| v.abs() as i128).sum::<i128>() + 1, comida.firma_material.iter().map(|v| v.abs() as i128).sum::<i128>() + 1);
+    for q in 0..N_FIRMA {
+        let (a, b) = (comedor.firma_digestiva[q] as i128 * 1000 / na, comida.firma_material[q] as i128 * 1000 / nb);
+        dif += (a + b).abs();
+        tam += a.abs() + b.abs();
+    }
+    if na <= 1 { return 0; }
+    (1000 - dif * 1000 / tam).clamp(0, 1000) as i32
 }
 
 impl Cuerpo {

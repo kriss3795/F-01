@@ -35,11 +35,24 @@ cuerpos; una base cambiada deja el cuerpo igual el 93% de las veces; 680 cuerpos
 Errores corregidos: red casi vacía (0,1 enlaces por genoma), claves físicas sin fuerza, división
 todo o nada, todos los cuerpos iguales.
 
+### Etapa 4: fisiología (src/fisiologia.rs) — hecha en forma estática
+A partir del cuerpo real se calcula: qué células tocan el exterior, cuáles forman bolsillos, qué
+huecos son cavidades cerradas, hasta dónde llega el alimento por dentro (el tejido que transporta
+lo lleva más lejos; lo que queda a más distancia se asfixia), energía captada de la luz y
+digiriendo, costo, empuje, anclaje, coraza, toxina, pinchos, reserva, tejido nervioso, sentidos,
+simetría. También la materia del cuerpo por elemento y la digestibilidad entre dos seres según su
+química (lo que uno usa para digerir contra aquello de lo que está hecho el otro).
+Probar con: ./target/release/f02 36 vida
+Medido: de 6.000 genomas al azar, 1.468 forman cuerpo y 5 son viables (0,3% de los cuerpos); son
+seres de 4 a 6 células. Una base cambiada en un ser viable: sin efecto 84%, mejora 2,5%, empeora
+5%, lo vuelve inviable 9%. Digestibilidad entre seres: mediana 152 de 1.000, el 10% más alto
+desde 289, máximo 540; un ser casi no puede digerirse a sí mismo (91). 680 seres por segundo.
+Pendiente de esta etapa: es un análisis del cuerpo, no un metabolismo corriendo en el tiempo; eso
+llega con el planeta (etapa 7). Las constantes de energía (costo por célula, rendimiento de luz y
+digestión) están puestas a ojo y hay que calibrarlas cuando exista la ecología.
+
 ## Falta (en este orden)
 
-4. Física y metabolismo: elementos y materia exacta; qué come cada ser según sus proteínas; reparto
-   interno (las células lejos de la superficie necesitan tejido que transporte); respirar; moverse
-   según tejido contráctil y forma; daño y defensa según rigidez. Aquí se sabrá si un cuerpo es viable.
 5. Reproducción, crianza y cortejo por actos básicos. Herencia: mutación de una base, inserción,
    borrado, duplicación de genes, inversión, traslado, duplicación del genoma. Recombinación.
 6. Sistema nervioso desde el tejido conductor; aprendizaje que no se hereda.

@@ -1,5 +1,6 @@
 mod azar;
 mod cuerpo;
+mod fisiologia;
 mod quimica;
 use azar::Azar;
 use quimica::*;
@@ -81,9 +82,75 @@ fn prueba_cuerpos(q: &Quimica) {
     }
 }
 
+fn prueba_vida(q: &Quimica) {
+    use cuerpo::*;
+    use fisiologia::*;
+    let mut r = Azar::nuevo(2026);
+    let n = 6000;
+    let (mut cuerpos, mut viables, mut moviles) = (0, 0, 0);
+    let mut modos: std::collections::BTreeMap<&str, u32> = Default::default();
+    let mut vivos: Vec<(i64, Vec<u8>)> = Vec::new();
+    let (mut asf, mut bols, mut cav, mut sim) = (0usize, 0usize, 0usize, 0i64);
+    let t = std::time::Instant::now();
+    for _ in 0..n {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let c = desarrollar(&leer_genoma(q, &adn));
+        if c.pos.len() < 4 { continue; }
+        cuerpos += 1;
+        let f = analizar(&c);
+        if f.asfixiadas > 0 { asf += 1 }
+        if f.bolsillos > 0 { bols += 1 }
+        if f.cavidades > 0 { cav += 1 }
+        if f.viable() {
+            viables += 1; sim += f.simetria as i64;
+            *modos.entry(f.modo()).or_default() += 1;
+            if f.velocidad() > 20 { moviles += 1 }
+            if vivos.len() < 300 { vivos.push((f.balance(), adn)); }
+        }
+    }
+    println!("\nVIDA ({n} genomas al azar)");
+    println!("  forman cuerpo: {cuerpos}; de esos, viables (captan más energía de la que gastan): {viables} ({:.1}% de los cuerpos)", viables as f64 * 100.0 / cuerpos.max(1) as f64);
+    println!("  cuerpos con células asfixiadas: {asf}; con bolsillos donde retener comida: {bols}; con cavidades cerradas: {cav}");
+    println!("  entre los viables: se mueven {moviles}; simetría media {}‰", sim / viables.max(1) as i64);
+    for (m, k) in &modos { println!("    {m}: {k}"); }
+    println!("  velocidad: {:.0} seres analizados por segundo", n as f64 / t.elapsed().as_secs_f64());
+    // ¿una mutación cambia poco la capacidad de vivir?
+    let (mut igual, mut mejor, mut peor, mut muere, mut total) = (0, 0, 0, 0, 0);
+    for (bal, adn) in vivos.iter().take(150) {
+        for _ in 0..40 {
+            let mut m = adn.clone();
+            let k = r.hasta(m.len() as u32) as usize;
+            m[k] = (m[k] + 1 + r.hasta(3) as u8) % 4;
+            let f = analizar(&desarrollar(&leer_genoma(q, &m)));
+            total += 1;
+            if !f.viable() { muere += 1 } else if (f.balance() - bal).abs() * 50 <= bal.abs() { igual += 1 } else if f.balance() > *bal { mejor += 1 } else { peor += 1 }
+        }
+    }
+    let pc = |x: i32| x as f64 * 100.0 / total.max(1) as f64;
+    println!("  una base cambiada en un ser viable ({total} pruebas): sin efecto {:.0}%, mejora {:.1}%, empeora {:.1}%, deja de ser viable {:.1}%", pc(igual), pc(mejor), pc(peor), pc(muere));
+    // quién puede comerse a quién: sale de la química, no de una lista
+    let cuerpos_v: Vec<Cuerpo> = (0..400).map(|_| { let a: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect(); desarrollar(&leer_genoma(q, &a)) }).filter(|c| c.pos.len() >= 4).collect();
+    let mut dg: Vec<i32> = Vec::new();
+    let mut propio = 0i64;
+    for a in &cuerpos_v { propio += digestibilidad(a, a) as i64; for b in cuerpos_v.iter().take(40) { dg.push(digestibilidad(a, b)); } }
+    dg.sort();
+    if !dg.is_empty() {
+        println!("  digestibilidad entre {} seres: mediana {}, el 10% más alto desde {}, máximo {}; de sí mismo en promedio {}", cuerpos_v.len(), dg[dg.len() / 2], dg[dg.len() * 9 / 10], dg[dg.len() - 1], propio / cuerpos_v.len() as i64);
+        let at = &cuerpos_v[0].atomos;
+        println!("  materia de un cuerpo de ejemplo, por elemento: {:?}", &at[..8]);
+    }
+    vivos.sort_by_key(|v| std::cmp::Reverse(v.0));
+    for (k, (_, adn)) in vivos.iter().take(2).enumerate() {
+        let c = desarrollar(&leer_genoma(q, adn));
+        let f = analizar(&c);
+        println!("  ser {}: {} células, {} tipos, {}. Capta de la luz {}, digiere {}, gasta {}. Coraza {}, toxina {}, nervio {}, velocidad {}.\n{}", k + 1, f.celulas, c.tipos, f.modo(), f.capta_luz, f.digiere, f.costo, f.coraza, f.toxina, f.nervio, f.velocidad(), c.dibujo());
+    }
+}
+
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("vida") { prueba_vida(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("diag") { diag(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("cuerpos") { prueba_cuerpos(&q); return; }
     println!("QUÍMICA DEL PLANETA · semilla {semilla}");
