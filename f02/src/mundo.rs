@@ -92,6 +92,8 @@ pub struct Ser {
     vivo: bool,
     /// lugares que ha recorrido por su propio empuje
     pub recorrido: u32,
+    /// crías que ha soltado (solo para medir; no se guarda)
+    pub crias: u32,
 }
 
 #[derive(Default, Clone, Debug)]
@@ -132,6 +134,8 @@ pub struct Mundo<'a> {
     /// cuántas veces más frecuentes son los eventos (1 = normal; solo se sube para probar)
     pub ritmo_eventos: u32,
     pub perillas: Perillas,
+    /// medición, no se guarda: por tamaño (1, 2-3, 4-9, 10+ células): muertos adultos, crías que dejaron, edad sumada, muertos sin llegar a adultos
+    pub diag: [[u64; 4]; 4],
     /// número del último acto de Kriss ya cumplido (para no repetirlo al retomar)
     pub actos_hechos: u64,
     pub eventos: Vec<(u64, String)>,
@@ -161,7 +165,7 @@ fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
 impl<'a> Mundo<'a> {
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundador: &[u8], cuantos: usize) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), diag: [[0; 4]; 4], actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
             let (cx, cy, rad) = (m.r.hasta(w as u32) as i64, m.r.hasta(h as u32) as i64, m.r.entre(3, 9) as i64);
@@ -236,7 +240,7 @@ impl<'a> Mundo<'a> {
         let sis = self.fichas[f as usize].sis.clone();
         let rumbo = self.r.hasta(4) as u8;
         let k = self.seres.len();
-        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true, recorrido: 0 });
+        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true, recorrido: 0, crias: 0 });
         self.medir(k);
     }
 
@@ -311,6 +315,12 @@ impl<'a> Mundo<'a> {
         }
     }
 
+    /// cuánta de la materia del mundo sigue libre en el suelo, por elemento (por mil)
+    pub fn suelo_libre(&self) -> Vec<u64> {
+        let t = self.materia();
+        (0..N_ELEM).map(|e| { let s: u128 = (0..self.w * self.h).map(|c| self.suelo[c][e] as u128).sum(); (s * 1000 / t[e].max(1)) as u64 }).collect()
+    }
+
     /// suma exacta de átomos de cada elemento en todo el mundo
     pub fn materia(&self) -> [u128; N_ELEM] {
         let mut t = [0u128; N_ELEM];
@@ -323,6 +333,8 @@ impl<'a> Mundo<'a> {
         let s = &mut self.seres[i];
         if !s.vivo { return; }
         s.vivo = false;
+        let clase = match self.fichas[s.f as usize].fen.celulas { 0..=1 => 0, 2..=3 => 1, 4..=9 => 2, _ => 3 };
+        if s.frac >= 1000 { self.diag[clase][0] += 1; self.diag[clase][1] += s.crias as u64; self.diag[clase][2] += s.edad as u64; } else { self.diag[clase][3] += 1; }
         let c = s.y as usize * self.w + s.x as usize;
         let fi = &self.fichas[s.f as usize];
         for e in 0..N_ELEM { self.restos[c][e] += s.at[e] + s.stock[e]; s.stock[e] = 0; s.at[e] = 0; }
@@ -356,7 +368,8 @@ impl<'a> Mundo<'a> {
                 let (dx, dy) = self.vecina(x, y, rumbo + 1);
                 let (ci, cd) = (iy * w + ix, dy * w + dx);
                 let est = [[self.luz_c(ci).min(1600) as i32 * 5 / 8, self.luz_c(cd).min(1600) as i32 * 5 / 8],
-                    [(self.restos_e[ci] / 4).clamp(0, 1000) as i32, (self.restos_e[cd] / 4).clamp(0, 1000) as i32],
+                    // olor: materia muerta y seres vivos del lugar vecino
+                    [(self.restos_e[ci] / 4 + self.ocup[ci].len() as i64 * 60).clamp(0, 1000) as i32, (self.restos_e[cd] / 4 + self.ocup[cd].len() as i64 * 60).clamp(0, 1000) as i32],
                     [(self.ocup[ci].len() as i32 * 100).min(1000), (self.ocup[cd].len() as i32 * 100).min(1000)],
                     [self.temp_c(ci).clamp(0, 1000) as i32, self.temp_c(cd).clamp(0, 1000) as i32]];
                 let premio = self.seres[i].premio;
@@ -399,7 +412,7 @@ impl<'a> Mundo<'a> {
             let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c][a] } else { capta[c][a] / 4 }).sum();
             let mut gana = fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * 3000 / (3000 + sombra);
             if fen.digiere > 0 && self.restos_e[c2] > 0 {
-                let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 3).min(1000);
+                let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 2).min(1000);
                 let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
                 self.restos_e[c2] -= come;
                 gana += come;
@@ -417,7 +430,8 @@ impl<'a> Mundo<'a> {
                 let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
                 if v != i && self.seres[v].vivo {
                     let fv = self.seres[v].f as usize;
-                    let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 3).min(1000);
+                    // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
+                    let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
                     let dano = arma * d / 1000 - self.fichas[fv].fen.coraza / 4;
                     if dano > 0 {
                         self.seres[v].e -= dano;
@@ -432,7 +446,8 @@ impl<'a> Mundo<'a> {
                 let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
                 let fv = self.seres[v].f as usize;
                 if v != i && self.seres[v].vivo && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas {
-                    let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 3).min(1000);
+                    // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
+                    let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
                     if fen.digiere * frac / 1000 * d / 1000 > self.fichas[fv].fen.coraza / 4 + 20 {
                         let cv = self.seres[v].y as usize * w + self.seres[v].x as usize;
                         let botin = ((self.fichas[fv].fen.celulas as i64 * 100 * self.seres[v].frac / 1000 + self.seres[v].e.max(0)) * d / 1000).max(0);
@@ -440,7 +455,9 @@ impl<'a> Mundo<'a> {
                         self.cuenta.tragados += 1;
                         let botin = botin.min(self.restos_e[cv]);
                         self.restos_e[cv] -= botin;
-                        gana += botin;
+                        // tragarse a un ser venenoso hace daño: la defensa química existe, pero fabricar veneno cuesta
+                        let veneno = self.fichas[fv].fen.toxina * self.seres[v].frac / 1000;
+                        gana += botin - veneno;
                         let falta = self.falta(i);
                         for e in 0..N_ELEM {
                             let t = falta[e].min(self.restos[cv][e] / 2);
@@ -498,6 +515,7 @@ impl<'a> Mundo<'a> {
                     let extra = (sal.efecto[5]).min((s.e - e_cria) / 4).max(0);
                     s.e -= e_cria + extra;
                     s.cria = None;
+                    s.crias += 1;
                     nacen.push((k, x, y, e_cria + extra, at));
                 }
             }
@@ -611,7 +629,7 @@ impl<'a> Mundo<'a> {
         if l.u()? != 2 { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), diag: [[0; 4]; 4], actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
@@ -648,7 +666,7 @@ impl<'a> Mundo<'a> {
             let mut pl = Vec::new(); for _ in 0..l.u()? { pl.push(l.i()? as i32); }
             let mut sis = m.fichas.get(f as usize)?.sis.clone();
             if !sis.reponer(&act, &pl) { return None; }
-            m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido });
+            m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido, crias: 0 });
         }
         for _ in 0..l.u()? {
             let madre = match l.u()? { 0 => None, k => Some(k as u32 - 1) };

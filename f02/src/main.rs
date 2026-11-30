@@ -155,6 +155,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("guardar") { prueba_guardar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mundo") { prueba_mundo(&q); return; }
@@ -539,6 +540,14 @@ fn prueba_mundo(q: &Quimica) {
         let mut fun: Vec<(i32, &str)> = (0..N_FUN).map(|i| (f0.cuerpo.celulas[0][i], NOMBRES_FUN[i])).collect(); fun.sort(); fun.reverse();
         println!("    su primera célula hace sobre todo: {:?}", &fun[..8]);
     }
+    println!("  ÉXITO POR TAMAÑO (seres muertos en toda la corrida):");
+    for (k, n) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
+        let d = m.diag[k];
+        let nacidos = d[0] + d[3];
+        println!("    {n}: nacieron y murieron {nacidos}; llegaron a adultos {} ({}%); crías por adulto {:.2}; crías por nacido {:.3}; edad media del adulto {} días", d[0], d[0] * 100 / nacidos.max(1), d[1] as f64 / d[0].max(1) as f64, d[1] as f64 / nacidos.max(1) as f64, d[2] / d[0].max(1));
+    }
+    let sl = m.suelo_libre();
+    println!("  materia aún libre en el suelo, por elemento (por mil): mínimo {}, mediana {}; todos: {:?}", sl.iter().min().unwrap(), { let mut v = sl.clone(); v.sort(); v[v.len() / 2] }, sl);
     let s = t.elapsed().as_secs_f64();
     for (_, e) in &m.eventos { println!("  suceso: {e}"); }
     m.censo();
@@ -585,4 +594,33 @@ fn prueba_guardar(q: &Quimica) {
     println!("  huellas: {:016x} y {:016x}; materia igual: {}", mundo::huella(&fin_a), mundo::huella(&fin_c), a.materia() == c.materia());
     let mut roto = medio.clone(); let k = roto.len() / 2; roto[k] ^= 1;
     println!("  un archivo dañado en un solo bit se rechaza: {}; uno cortado a la mitad se rechaza: {}", mundo::Mundo::cargar(q, &roto).is_none(), mundo::Mundo::cargar(q, &medio[..medio.len() / 2]).is_none());
+}
+
+/// Abre un mundo guardado y mide quién puede comerse a quién y por qué.
+fn mirar(q: &Quimica) {
+    let ruta = std::env::args().nth(3).expect("falta la ruta del mundo guardado");
+    let m = mundo::Mundo::cargar(q, &std::fs::read(&ruta).expect("no se pudo leer")).expect("archivo dañado");
+    println!("mundo en el año {}, {} seres", m.dia / mundo::DIAS_ANO, m.seres.len());
+    let mut clases: Vec<Vec<&mundo::Ser>> = vec![Vec::new(); 4];
+    for s in &m.seres { if s.frac >= 1000 { let n = m.fichas[s.f as usize].fen.celulas; clases[match n { 0..=1 => 0, 2..=3 => 1, 4..=9 => 2, _ => 3 }].push(s); } }
+    for (k, nom) in ["1 célula", "2-3", "4-9", "10+"].iter().enumerate() {
+        let v = &clases[k]; let n = v.len().max(1) as i64;
+        let pr = |f: &dyn Fn(&fisiologia::Fenotipo) -> i64| v.iter().map(|s| f(&m.fichas[s.f as usize].fen)).sum::<i64>() / n;
+        println!("  adultos de {nom}: {}; por célula: luz {}, digestión {}, gasto {}; coraza {}, toxina {}, empuje {}, anclaje {}, nervio {}, caras {}", v.len(),
+            pr(&|f| f.capta_luz / f.celulas.max(1) as i64), pr(&|f| f.digiere / f.celulas.max(1) as i64), pr(&|f| f.costo / f.celulas.max(1) as i64), pr(&|f| f.coraza), pr(&|f| f.toxina), pr(&|f| f.empuje), pr(&|f| f.anclaje), pr(&|f| f.nervio), pr(&|f| f.caras as i64));
+    }
+    // ¿pueden los grandes tragarse a los de 1 célula?
+    let mut r = Azar::nuevo(1);
+    let grandes: Vec<&mundo::Ser> = clases[2].iter().chain(clases[3].iter()).copied().collect();
+    if grandes.is_empty() || clases[0].is_empty() { return; }
+    let (mut puede, mut falla_quimica, mut falla_coraza, mut total, mut dsum) = (0, 0, 0, 0, 0i64);
+    for _ in 0..3000 {
+        let (a, b) = (grandes[r.hasta(grandes.len() as u32) as usize], clases[0][r.hasta(clases[0].len() as u32) as usize]);
+        let (fa, fb) = (&m.fichas[a.f as usize], &m.fichas[b.f as usize]);
+        let d = (350 + cuerpo::digestibilidad(&fa.cuerpo, &fb.cuerpo) as i64 * 2).min(1000);
+        total += 1; dsum += d;
+        let fuerza = fa.fen.digiere * d / 1000;
+        if fuerza > fb.fen.coraza / 4 + 20 { puede += 1 } else if fa.fen.digiere > fb.fen.coraza / 4 + 20 { falla_quimica += 1 } else { falla_coraza += 1 }
+    }
+    println!("  de {total} encuentros entre un adulto de 4+ células y uno de 1 célula: puede tragarlo {puede}; no puede por química {falla_quimica}; no puede ni con química perfecta (coraza o poca digestión) {falla_coraza}; encaje medio {}", dsum / total);
 }

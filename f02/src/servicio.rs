@@ -89,6 +89,16 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     let _ = writeln!(b, "DESDE EL ORIGEN: {} nacidos ({} de dos padres); muertos: {} de hambre, {} de edad, {} tragados por otro, {} atacados, {} por eventos", c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_ataque, c.muertos_evento);
     let _ = writeln!(b, "VELOCIDAD: {:.1} años del mundo por día real\n\nSUCESOS DEL PLANETA", anos_por_dia_real);
     for (_, e) in &m.eventos { let _ = writeln!(b, "  {e}"); }
+    let _ = writeln!(b, "\nÉXITO POR TAMAÑO (medido desde la última vez que se retomó el mundo)");
+    for (k, nom) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
+        let d = m.diag[k];
+        let nac = d[0] + d[3];
+        let vivos = m.seres.iter().filter(|s| { let n = m.fichas[s.f as usize].fen.celulas; (match n { 0..=1 => 0, 2..=3 => 1, 4..=9 => 2, _ => 3 }) == k }).count();
+        let _ = writeln!(b, "  {nom}: vivos {vivos}; muertos {nac}; llegaron a adultos {}%; crías por nacido {:.3}; edad media del adulto {} días", d[0] * 100 / nac.max(1), d[1] as f64 / nac.max(1) as f64, d[2] / d[0].max(1));
+    }
+    let (mut luz, mut dig, mut gas) = (0i64, 0i64, 0i64);
+    for s in &m.seres { let f = &m.fichas[s.f as usize].fen; luz += f.capta_luz; dig += f.digiere; gas += f.costo; }
+    let _ = writeln!(b, "  capacidad sumada de todos: captar luz {luz}, digerir {dig}, gasto {gas}; suelo libre mínimo {} por mil", m.suelo_libre().iter().min().unwrap_or(&0));
     let _ = writeln!(b, "\nHITOS DE LA VIDA");
     for (_, h) in &m.hitos { let _ = writeln!(b, "  {h}"); }
     escribir(carpeta, "bitacora.txt", b.as_bytes())?;

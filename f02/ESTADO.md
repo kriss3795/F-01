@@ -285,6 +285,27 @@ Probado: luz 850, mar +60, mutación 1500, meteorito (670 muertos) y glaciación
 sigue idéntico byte a byte.
 Pendiente: que Kriss pueda verlas y moverlas desde el visor (A5); hoy las cambia Claude a pedido.
 
+### A2 (parte 1): por qué ganaba lo pequeño — diagnosticado y corregido; nervios aún sin resolver
+Mediciones nuevas: éxito reproductivo por tamaño (en la bitácora y en `mundo`), materia libre
+en el suelo, y `f02 36 mirar <mundo.f02>` que abre un mundo guardado y mide quién puede tragarse
+a quién y por qué.
+Diagnóstico (mundo de 325 años): la materia no limita (70-85% sigue libre). En los primeros 80
+años los de 4 a 9 células dejan 1,09 crías por nacido y los de 1 célula 0,26 (viven 21 días).
+Hacia el año 325 los de 1 célula viven 199 días y son 4.831 de 6.463: escaparon de los
+depredadores cambiando su química. De 3.000 encuentros grande contra chico, 2.818 fallaban por
+química (encaje medio 79 de 1.000). Mi regla exigía un encaje casi exacto para digerir a otro,
+y eso no es real: las enzimas que rompen moléculas sirven para casi cualquier materia viva.
+Corregido: digerir rinde un tercio de su fuerza sobre cualquier materia y el buen encaje lo
+multiplica; tragarse a un ser venenoso daña al que traga (defensa química con costo); el olor
+que sienten incluye a los seres vivos del lugar vecino, no solo los restos.
+Medido tras el cambio (195 años en 4 trozos): células por ser 7 -> 10 -> 9 -> 12 (antes caía
+a 2); de 1 célula quedan 30 vivos y viven 4 días; 2,77 millones de tragados; 4 especies en 4
+grupos; primeros 7 seres en tierra; solo 2-8% de los nacidos llega a adulto. Población más
+baja (1.500-2.900). Guardar/retomar sigue idéntico.
+NO resuelto: nadie se desplaza por empuje propio (0) y el tejido conductor sigue sin dar
+ventaja; todos siguen viviendo sobre todo de la luz (digerir = 14% de la capacidad de luz).
+Más lento: ~50 años por cada 4 minutos (muchos más nacimientos). Falta llegar a 300+ años.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
