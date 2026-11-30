@@ -405,6 +405,15 @@ PREGUNTA ABIERTA A KRISS: aceptar vida sin nervios como punto de partida, o redi
 decisiones por día, cuerpos mayores) a cambio de velocidad y más trabajo.
 Guardar/retomar idéntico tras los cambios.
 
+### DECISIÓN DE KRISS (30 nov 2026, 20:36): "Toma la opción 2, pero optimiza algo más para
+### mejorar la velocidad."
+Rediseñar para que los nervios importen (varias decisiones por día, condiciones que empujen a
+cuerpos más grandes y a combinar información), y compensar optimizando. Orden:
+V1. Velocidad primero, sin cambiar resultados (suma de control idéntica).
+N1. Rediseño de conducta: varios instantes por día; reaccionar a tiempo y en la dirección
+    correcta decide si se escapa o se atrapa; medir con el lote con/sin conducción.
+N2. Aprendizaje útil. Después: selección sexual, A4, A5, A6.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

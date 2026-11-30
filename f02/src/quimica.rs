@@ -35,7 +35,9 @@ pub struct Quimica {
     det: Vec<Detector>,
     firma: [[i32; N_FUN]; N_FIRMA],
     /// proteínas ya plegadas: plegar es caro y casi todos los genes de una cría son los del padre
-    memoria: std::cell::RefCell<std::collections::HashMap<Vec<u8>, Proteina>>,
+    /// la misma tabla de los detectores, ordenada por posición y aminoácido: una fila de 256 números
+    por_aa: Vec<[i32; N_DET]>,
+    memoria: std::cell::RefCell<std::collections::HashMap<Vec<u8>, Proteina, std::hash::BuildHasherDefault<Rapido>>>,
 }
 
 struct Detector {
@@ -46,6 +48,9 @@ struct Detector {
     efecto: [(u8, i32); 3],
     /// lo mismo que prop y peso, ya multiplicado: cuánto aporta cada aminoácido en cada posición
     tabla: [[i32; N_AA]; VENTANA],
+    /// lo máximo que pueden sumar las posiciones que siguen a cada una: permite descartar un tramo
+    /// sin terminar de mirarlo cuando ya no puede superar el umbral
+    resto: [i64; VENTANA],
 }
 
 #[derive(Clone, Debug)]
@@ -94,10 +99,10 @@ impl Quimica {
                 }
             }
         }
-        let mut q = Quimica { semilla, aa, atomos, det: Vec::new(), firma: [[0; N_FUN]; N_FIRMA], memoria: Default::default() };
+        let mut q = Quimica { semilla, aa, atomos, det: Vec::new(), firma: [[0; N_FUN]; N_FIRMA], por_aa: Vec::new(), memoria: Default::default() };
         // Detectores de dominios: cada uno mira tramos de 6 aminoácidos y responde a un patrón de propiedades.
         for _ in 0..N_DET {
-            let mut d = Detector { prop: [[0; 4]; VENTANA], peso: [[0; 4]; VENTANA], umbral: 0, techo: 1, efecto: [(0, 0); 3], tabla: [[0; N_AA]; VENTANA] };
+            let mut d = Detector { prop: [[0; 4]; VENTANA], peso: [[0; 4]; VENTANA], umbral: 0, techo: 1, efecto: [(0, 0); 3], tabla: [[0; N_AA]; VENTANA], resto: [0; VENTANA] };
             for pos in 0..VENTANA {
                 for j in 0..4 {
                     d.prop[pos][j] = r.hasta(N_PROP as u32) as u8;
@@ -123,12 +128,19 @@ impl Quimica {
             for e in d.efecto.iter_mut() {
                 *e = (r.hasta(N_FUN as u32) as u8, r.entre(250, 900) * if r.prob(1, 4) { -1 } else { 1 });
             }
+            for pos in (0..VENTANA - 1).rev() {
+                d.resto[pos] = d.resto[pos + 1] + *d.tabla[pos + 1].iter().max().unwrap() as i64;
+            }
             q.det.push(d);
         }
         for f in q.firma.iter_mut() {
             for v in f.iter_mut() {
                 *v = if r.prob(1, 4) { r.entre(-6, 6) } else { 0 };
             }
+        }
+        q.por_aa = vec![[0; N_DET]; VENTANA * N_AA];
+        for (nd, d) in q.det.iter().enumerate() {
+            for pos in 0..VENTANA { for a in 0..N_AA { q.por_aa[pos * N_AA + a][nd] = d.tabla[pos][a]; } }
         }
         q
     }
@@ -188,11 +200,19 @@ impl Quimica {
         }
         // 2. dominios: cada detector busca su mejor tramo; el orden de los aminoácidos importa
         if n >= VENTANA {
-            for d in &self.det {
-                let mut mejor = i64::MIN;
-                for w in sec.windows(VENTANA) {
-                    mejor = mejor.max(self.puntaje(d, w));
+            // se recorren los tramos una sola vez sumando los 256 detectores a la par: las mismas
+            // cuentas que antes, ordenadas para que el procesador las haga de a varias
+            let mut mejores = [i32::MIN; N_DET];
+            for w in sec.windows(VENTANA) {
+                let mut acc = self.por_aa[w[0] as usize];
+                for pos in 1..VENTANA {
+                    let t = &self.por_aa[pos * N_AA + w[pos] as usize];
+                    for k in 0..N_DET { acc[k] += t[k]; }
                 }
+                for k in 0..N_DET { if acc[k] > mejores[k] { mejores[k] = acc[k]; } }
+            }
+            for (nd, d) in self.det.iter().enumerate() {
+                let mejor = mejores[nd] as i64;
                 let act = (mejor - d.umbral).clamp(0, d.techo);
                 if act > 0 {
                     pr.dominios += 1;
@@ -235,4 +255,20 @@ pub fn cambio(a: &Proteina, b: &Proteina) -> i64 {
         tam += (a.funcion[p] as i64).abs();
     }
     dif * 1000 / tam
+}
+
+/// Función de dispersión sencilla y veloz para la memoria de proteínas (no decide ningún resultado).
+#[derive(Default)]
+pub struct Rapido(u64);
+impl std::hash::Hasher for Rapido {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, bytes: &[u8]) {
+        let mut h = self.0 ^ 0xcbf29ce484222325;
+        for trozo in bytes.chunks(8) {
+            let mut v = 0u64;
+            for (k, &b) in trozo.iter().enumerate() { v |= (b as u64) << (8 * k); }
+            h = (h ^ v).wrapping_mul(0x9E3779B97F4A7C15).rotate_left(23);
+        }
+        self.0 = h;
+    }
 }
