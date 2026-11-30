@@ -345,6 +345,20 @@ que el tejido conductor dé ventaja. No se intentó el aprendizaje útil (comida
 Para decidirlo de verdad harían falta muchas corridas por condición; pendiente si Kriss quiere.
 Guardar/retomar idéntico tras los cambios.
 
+### EXIGENCIA DE KRISS (30 nov 2026, 19:31): "Tienes que lograr arreglar todo. Debe funcionar
+### impecable porque después no se va a poder cambiar."
+Consecuencias para el plan:
+- Ya no vale "un intento y se deja". Cada punto pendiente se trabaja hasta quedar resuelto o
+  hasta poder explicarle a Kriss, con mediciones, por qué no es alcanzable y qué alternativa hay.
+- NERVIOS SE REABRE (A2b): evaluar con muchas corridas por condición (al menos 6 semillas de
+  mundo x con/sin conducción, usando F02_SEMILLA_MUNDO y F02_SIN_CONDUCCION), no con dos; y
+  trabajar el aprendizaje útil (comida contra veneno) y la coordinación en cuerpos grandes.
+- Nada se lanza hasta que la lista de chequeo completa pase otra vez (A6) y Kriss dé su sí.
+- Orden: A3 (crías y cortejo) -> A2b (nervios, con estadística) -> A4 (parásitos, simbiosis,
+  objetos) -> A5 (visor y perillas visibles) -> A6 (chequeo completo y prueba de 500+ años).
+- Como después no se cambia: antes de lanzar, congelar una lista de TODAS las constantes
+  calibradas a ojo (costos, topes, umbrales, probabilidades) y revisarlas una por una.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
