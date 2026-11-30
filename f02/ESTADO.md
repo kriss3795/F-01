@@ -201,10 +201,19 @@ El visor de F-01 lee estado.json, escenas.json y ALERTA.txt; bitacora.html lee l
 Pendiente: el respaldo se copia completo cada vez (8-40 MB cada 5 min): revisar el desgaste y
 el espacio en el servidor antes de lanzar.
 
+### Etapa 8c: visor de F-02 (visor-f02/index.html) — probado en navegador de prueba
+Carpeta nueva; no toca visor/ ni vercel.json (Vercel solo copia visor/, así que no se publica).
+Cuatro pestañas: Mundo (cifras y mapa con relieve y vida), Seres (60 cuerpos reales, célula por
+célula, un color por tejido; los que crecen se ven tenues), Árbol de la vida (grupos y especies
+con nombres y tejidos), Bitácora (bitácora + crónica con botón Copiar todo). Letra del sistema,
+números tabulares, refresco cada 30 s reutilizando lo ya dibujado (no parpadea ni reordena), y
+si un archivo no llega conserva lo anterior. Probado con Chromium sin cabeza a tamaño de celular
+contra datos reales de `vivir`: sin errores de script (solo el 404 esperado de ALERTA.txt).
+Pendiente: no es un "juego" con animales moviéndose como el visor de F-01; decidir con Kriss.
+No es PWA todavía. Cómo se publicará (ruta o dominio) es parte del plan de lanzamiento.
+
 ## Falta (en este orden)
 
-8c. Visor de F-02 en carpeta nueva (visor-f02/), sin tocar el visor en producción: mapa,
-    cuerpos reales dibujados célula por célula, árbol de la vida, bitácora; continuo, sin bucle.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).
 10. Pruebas largas (500 años del mundo, materia exacta, velocidad, mismo resultado en servidor) y
