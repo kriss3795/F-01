@@ -23,6 +23,8 @@ pub struct Fenotipo {
     /// células a las que no les llega alimento ni oxígeno: peso muerto
     pub asfixiadas: usize,
     pub superficie: usize,
+    /// caras de célula que dan al agua: por ahí se pierde (cuanto más chico el cuerpo, más cara por célula)
+    pub caras: usize,
     pub bolsillos: usize,
     pub cavidades: usize,
     /// energía que puede captar de la luz y digiriendo, por día, en condiciones de referencia
@@ -130,7 +132,10 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
                 let j = ny as usize * LADO + nx as usize;
                 if c.grilla[j] == 0 && fuera[j] {
                     expuesta[k] = expuesta[k].max(if vecinos_cuerpo(j) >= 3 { 2 } else { 1 });
+                    f.caras += 1;
                 }
+            } else if ny < LADO as i32 {
+                f.caras += 1; // borde de la grilla que no es el fondo
             }
         }
         if expuesta[k] > 0 {
@@ -164,7 +169,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     let centro2 = (x0 + x1) as i32;
     for (k, cel) in c.celulas.iter().enumerate() {
         let p = |i: usize| cel[i].max(0) as i64;
-        f.costo += 30 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
+        f.costo += 15 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
         if dist[k] > 8 {
             f.asfixiadas += 1;
             continue;
@@ -187,6 +192,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         let peso = cel.iter().map(|v| v.abs() as i64).sum::<i64>();
         if lado < 0 { izq += peso } else if lado > 0 { der += peso }
     }
+    f.costo += f.caras as i64 * 12;
     f.coraza = coraza / f.superficie.max(1) as i64;
     f.simetria = (1000 - (izq - der).abs() * 1000 / (izq + der + 1)) as i32;
     f

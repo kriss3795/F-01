@@ -103,11 +103,24 @@ célula es igual de rentable por célula y más barato en materia; nada premia e
 mueve, nadie digiere, ninguna cría tuvo dos padres. No pasar a la etapa 8 hasta resolverlo.
 Error corregido en el camino: el tope de energía era menor que el costo de una cría (nadie nacía).
 
+### Etapa 7b: por qué se achicaban, y arreglo — verificada a 45 años
+Causa: una regla artificial mía. La cría nacía con el cuerpo adulto completo, así que un ser de
+4 células usaba 4 veces más luz y materia para hacer la misma cantidad de crías que uno de 1.
+Arreglo (como en la vida real): la cría nace como una sola célula (los átomos de una célula de
+su cuerpo) y crece tomando materia hasta completar su cuerpo; solo el adulto se reproduce, y un
+adulto grande junta materia más rápido y hace más crías. Además: se pierde energía por cada cara
+de célula que da al agua (los chicos tienen más cara por célula), se quitó una ventaja fija de
+reserva que favorecía a los chicos, y un ser puede tragarse entero a otro tres veces más chico
+si su química lo digiere y la coraza del otro no lo frena (los juveniles son vulnerables).
+Medido, 45 años: seres de 1 célula 512 -> 152; de 4 a 9 células 919 -> 3.383; de 10 a 39, 2 -> 66;
+formas distintas 9 -> 49; aparecieron solos seres que se mueven (0 -> 525) y los primeros
+tragados (31 en 20 años). Materia exacta siempre. Población estable cerca de 4.000.
+Sigue sin lograrse: tipos de célula máximo 2; ninguna cría de dos padres (casi nadie suelta
+células reproductoras); nadie vive principalmente de digerir. 0,2 años por segundo con 4.000
+seres: el desarrollo del cuerpo de cada recién nacido domina el tiempo (optimizar en 7c/10).
+
 ## Falta (en este orden)
 
-7b. Dar razones físicas reales al tamaño y a la complejidad (sin premiarlos a mano): comer
-   enteros a seres más chicos (el tamaño como refugio), luz que depende de la altura sobre el
-   fondo, costo fijo por ser además del costo por célula, crecer desde una célula. Volver a medir.
 7c. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

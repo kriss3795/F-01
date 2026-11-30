@@ -485,6 +485,8 @@ fn prueba_mundo(q: &Quimica) {
             let distintos: std::collections::HashSet<u32> = m.seres.iter().map(|s| s.f).collect();
             let formas: std::collections::HashSet<String> = distintos.iter().map(|&k| m.fichas[k as usize].cuerpo.dibujo()).collect();
             let lat: i64 = m.seres.iter().map(|s| (2 * s.y as i64 + 1 - m.h as i64).abs() * 100 / m.h as i64).sum::<i64>() / n;
+            let mut tam = [0usize; 5]; for s in &m.seres { let k = fi(s).fen.celulas; tam[match k { 1 => 0, 2..=3 => 1, 4..=9 => 2, 10..=39 => 3, _ => 4 }] += 1; }
+            println!("            por tamaño: 1 célula {}, 2-3 {}, 4-9 {}, 10-39 {}, 40 o más {}; adultos {}; sueltan células reproductoras: {}", tam[0], tam[1], tam[2], tam[3], tam[4], m.seres.iter().filter(|s| s.frac >= 1000).count(), m.seres.iter().filter(|s| fi(s).rep.fidelidad >= 0 && fi(s).cuerpo.celulas.iter().any(|c| c[30] > 300)).count());
             println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
                 m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
                 m.seres.iter().map(|s| fi(s).cuerpo.tipos).max().unwrap_or(0), m.seres.iter().map(|s| fi(s).genes as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).adn.len() as i64).sum::<i64>() / n,

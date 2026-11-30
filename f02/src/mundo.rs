@@ -23,8 +23,9 @@ pub struct Ficha {
     tol_frio: i64,
     tol_calor: i64,
     tope_e: i64,
-    e_cria: i64,
-    vel: i64,
+    /// la cría nace como una sola célula: estos son sus átomos y su energía al nacer
+    prop: [u64; N_ELEM],
+    e_prop: i64,
 }
 
 pub struct Ser {
@@ -34,6 +35,10 @@ pub struct Ser {
     rumbo: u8,
     pub e: i64,
     stock: [u64; N_ELEM],
+    /// átomos que ya forman su cuerpo; crece hasta completar los de su genoma
+    at: [u64; N_ELEM],
+    /// cuánto ha crecido, de 0 a 1000 (1000 = adulto)
+    pub frac: i64,
     pub edad: u32,
     sis: Sistema,
     cria: Option<u32>,
@@ -50,6 +55,7 @@ pub struct Cuenta {
     pub muertos_hambre: u64,
     pub muertos_edad: u64,
     pub muertos_ataque: u64,
+    pub tragados: u64,
     pub concepciones_fallidas: u64,
     pub pasos: u64,
 }
@@ -93,7 +99,7 @@ impl<'a> Mundo<'a> {
         let base = m.fichas[f as usize].cuerpo.atomos;
         for c in 0..w * h {
             for e in 0..N_ELEM {
-                m.suelo[c][e] = base[e].max(2000) * 20 * m.r.entre(50, 150) as u64 / 100;
+                m.suelo[c][e] = base[e].max(2000) * 10 * m.r.entre(50, 150) as u64 / 100;
             }
         }
         for _ in 0..cuantos {
@@ -101,7 +107,7 @@ impl<'a> Mundo<'a> {
             let c = y * w + x;
             if (0..N_ELEM).any(|e| m.suelo[c][e] < base[e]) { continue; }
             for e in 0..N_ELEM { m.suelo[c][e] -= base[e]; }
-            m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2);
+            m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2, base);
         }
         m
     }
@@ -116,7 +122,9 @@ impl<'a> Mundo<'a> {
         let sis = construir(&cuerpo);
         let n = cuerpo.celulas.len() as i64;
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tope_e: 400 + fen.reserva / 2 + n * 60 + (fen.costo * 4 + 100) * 3 / 2, e_cria: fen.costo * 4 + 100, vel: fen.velocidad(), genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
+        let mut prop = cuerpo.atomos;
+        for e in 0..N_ELEM { prop[e] /= n as u64; }
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
         self.mapa.insert(adn, i);
         Some(i)
@@ -132,11 +140,40 @@ impl<'a> Mundo<'a> {
         }
     }
 
-    fn nacer(&mut self, f: u32, x: usize, y: usize, e: i64) {
+    fn nacer(&mut self, f: u32, x: usize, y: usize, e: i64, at: [u64; N_ELEM]) {
         self.fichas[f as usize].refs += 1;
         let sis = self.fichas[f as usize].sis.clone();
         let rumbo = self.r.hasta(4) as u8;
-        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true });
+        let k = self.seres.len();
+        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true });
+        self.medir(k);
+    }
+
+    fn medir(&mut self, i: usize) {
+        let obj = &self.fichas[self.seres[i].f as usize].cuerpo.atomos;
+        let s = &mut self.seres[i];
+        if (0..N_ELEM).all(|e| s.at[e] >= obj[e]) { s.frac = 1000; return; }
+        let (a, t): (u128, u128) = (s.at.iter().map(|&v| v as u128).sum(), obj.iter().map(|&v| v as u128).sum());
+        s.frac = ((a * 1000 / t.max(1)) as i64).clamp(1, 999);
+    }
+
+    /// qué átomos le faltan: para terminar de crecer, o (ya adulto) para la célula que será su cría
+    fn falta(&self, i: usize) -> [u64; N_ELEM] {
+        let s = &self.seres[i];
+        let mut f = [0u64; N_ELEM];
+        if s.frac < 1000 {
+            let obj = &self.fichas[s.f as usize].cuerpo.atomos;
+            for e in 0..N_ELEM { f[e] = obj[e].saturating_sub(s.at[e]); }
+        } else {
+            let obj = match s.cria { Some(k) => &self.fichas[k as usize].prop, None => &self.fichas[s.f as usize].prop };
+            for e in 0..N_ELEM { f[e] = obj[e].saturating_sub(s.stock[e]); }
+        }
+        f
+    }
+
+    fn recibir(&mut self, i: usize, e: usize, t: u64) {
+        let s = &mut self.seres[i];
+        if s.frac < 1000 { s.at[e] += t } else { s.stock[e] += t }
     }
 
     pub fn luz(&self, y: usize) -> i64 {
@@ -168,7 +205,7 @@ impl<'a> Mundo<'a> {
     pub fn materia(&self) -> [u128; N_ELEM] {
         let mut t = [0u128; N_ELEM];
         for c in 0..self.w * self.h { for e in 0..N_ELEM { t[e] += self.suelo[c][e] as u128 + self.restos[c][e] as u128; } }
-        for s in &self.seres { let b = &self.fichas[s.f as usize].cuerpo.atomos; for e in 0..N_ELEM { t[e] += b[e] as u128 + s.stock[e] as u128; } }
+        for s in &self.seres { for e in 0..N_ELEM { t[e] += s.at[e] as u128 + s.stock[e] as u128; } }
         t
     }
 
@@ -178,9 +215,9 @@ impl<'a> Mundo<'a> {
         s.vivo = false;
         let c = s.y as usize * self.w + s.x as usize;
         let fi = &self.fichas[s.f as usize];
-        for e in 0..N_ELEM { self.restos[c][e] += fi.cuerpo.atomos[e] + s.stock[e]; s.stock[e] = 0; }
-        self.restos_e[c] += fi.cuerpo.celulas.len() as i64 * 100 + s.e.max(0);
-        for k in 0..N_FIRMA { self.restos_firma[c][k] += fi.cuerpo.firma_material[k] / 1000; }
+        for e in 0..N_ELEM { self.restos[c][e] += s.at[e] + s.stock[e]; s.stock[e] = 0; s.at[e] = 0; }
+        self.restos_e[c] += fi.cuerpo.celulas.len() as i64 * 100 * s.frac / 1000 + s.e.max(0);
+        for k in 0..N_FIRMA { self.restos_firma[c][k] += fi.cuerpo.firma_material[k] / 1000 * s.frac / 1000; }
     }
 
     pub fn un_dia(&mut self) {
@@ -192,15 +229,16 @@ impl<'a> Mundo<'a> {
             let c = s.y as usize * w + s.x as usize;
             self.ocup[c].push(i as u32);
             let fe = &self.fichas[s.f as usize].fen;
-            capta[c][fe.alto.min(LADO)] += fe.capta_luz;
+            capta[c][fe.alto.min(LADO)] += fe.capta_luz * s.frac / 1000;
         }
         let n0 = self.seres.len();
-        let mut nacen: Vec<(u32, usize, usize, i64)> = Vec::new();
+        let mut nacen: Vec<(u32, usize, usize, i64, [u64; N_ELEM])> = Vec::new();
         for i in 0..n0 {
             if !self.seres[i].vivo { continue; }
             let (f, x, y, rumbo) = { let s = &self.seres[i]; (s.f as usize, s.x as usize, s.y as usize, s.rumbo) };
             let c = y * w + x;
             let e0 = self.seres[i].e;
+            let frac = self.seres[i].frac;
             // 1. sentir y actuar
             let mut sal = Salidas::default();
             if self.fichas[f].sis.conexiones() > 0 || self.fichas[f].sis.sensores > 0 || self.fichas[f].sis.efectoras > 0 {
@@ -245,18 +283,17 @@ impl<'a> Mundo<'a> {
             // 3. energía: luz (compartida con quienes están en el mismo lugar) y digestión de restos
             let fen = &self.fichas[f].fen;
             let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c][a] } else { capta[c][a] / 4 }).sum();
-            let mut gana = fen.capta_luz * self.luz(y) / 1000 * 3000 / (3000 + sombra);
+            let mut gana = fen.capta_luz * frac / 1000 * self.luz(y) / 1000 * 3000 / (3000 + sombra);
             if fen.digiere > 0 && self.restos_e[c2] > 0 {
                 let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]);
-                let come = (fen.digiere * d / 1000).min(self.restos_e[c2]);
+                let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
                 self.restos_e[c2] -= come;
                 gana += come;
                 // con la energía vienen los átomos que le faltan
-                let obj = match self.seres[i].cria { Some(k) => self.fichas[k as usize].cuerpo.atomos, None => self.fichas[f].cuerpo.atomos };
+                let falta = self.falta(i);
                 for e in 0..N_ELEM {
-                    let falta = obj[e].saturating_sub(self.seres[i].stock[e]);
-                    let t = falta.min(self.restos[c2][e] / 10);
-                    self.restos[c2][e] -= t; self.seres[i].stock[e] += t;
+                    let t = falta[e].min(self.restos[c2][e] / 10);
+                    self.restos[c2][e] -= t; self.recibir(i, e, t);
                 }
             }
             // 4. atacar: toxinas y pinchos dañan a otro del mismo lugar si su química lo alcanza y su coraza no lo frena
@@ -274,12 +311,36 @@ impl<'a> Mundo<'a> {
                     }
                 }
             }
+            // 4b. tragarse entero a otro: solo si cabe (tres veces más chico) y su química y su coraza lo permiten
+            let fen = &self.fichas[f].fen;
+            let mis_celulas = fen.celulas as i64 * frac;
+            if fen.digiere > 0 && mis_celulas >= 3000 && self.ocup[c].len() > 1 {
+                let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
+                let fv = self.seres[v].f as usize;
+                if v != i && self.seres[v].vivo && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas {
+                    let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material);
+                    if fen.digiere * frac / 1000 * d / 1000 > self.fichas[fv].fen.coraza / 4 + 20 {
+                        let cv = self.seres[v].y as usize * w + self.seres[v].x as usize;
+                        let botin = ((self.fichas[fv].fen.celulas as i64 * 100 * self.seres[v].frac / 1000 + self.seres[v].e.max(0)) * d / 1000).max(0);
+                        self.morir(v);
+                        self.cuenta.tragados += 1;
+                        let botin = botin.min(self.restos_e[cv]);
+                        self.restos_e[cv] -= botin;
+                        gana += botin;
+                        let falta = self.falta(i);
+                        for e in 0..N_ELEM {
+                            let t = falta[e].min(self.restos[cv][e] / 2);
+                            self.restos[cv][e] -= t; self.recibir(i, e, t);
+                        }
+                    }
+                }
+            }
             // 5. gasto: vivir, pensar, moverse, y aguantar frío o calor para los que no está hecho
             let fi = &self.fichas[f];
             let t = self.temp(y);
             let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0);
-            let gasto = fi.fen.costo * (1000 + 2 * mal) / 1000 + sal.gasto + gasto_mov;
-            let tope = fi.tope_e;
+            let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 + (sal.gasto + gasto_mov) * frac / 1000;
+            let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
             {
                 let s = &mut self.seres[i];
                 s.e = (s.e + gana - gasto).min(tope);
@@ -290,14 +351,18 @@ impl<'a> Mundo<'a> {
             if self.seres[i].e < 0 { self.morir(i); self.cuenta.muertos_hambre += 1; continue; }
             if self.r.prob(150 + self.seres[i].edad / 2, 100_000) { self.morir(i); self.cuenta.muertos_edad += 1; continue; }
             // 6. tomar del suelo los átomos que le faltan
-            let obj = match self.seres[i].cria { Some(k) => self.fichas[k as usize].cuerpo.atomos, None => self.fichas[f].cuerpo.atomos };
-            for e in 0..N_ELEM {
-                let falta = obj[e].saturating_sub(self.seres[i].stock[e]);
-                let t = falta.min(obj[e] / 15 + 1).min(self.suelo[c2][e] / 8);
-                self.suelo[c2][e] -= t; self.seres[i].stock[e] += t;
+            // cuanto más cuerpo tiene, más rápido toma (y crecer cuesta energía: solo crece si le sobra)
+            let falta = self.falta(i);
+            if frac >= 1000 || self.seres[i].e > tope / 4 {
+                for e in 0..N_ELEM {
+                    let ritmo = self.seres[i].at[e] / 15 + self.fichas[f].prop[e] / 4 + 1;
+                    let t = falta[e].min(ritmo).min(self.suelo[c2][e] / 8);
+                    self.suelo[c2][e] -= t; self.recibir(i, e, t);
+                }
+                if frac < 1000 { self.medir(i); }
             }
             // 7. reproducirse
-            if self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
+            if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
                 let mut adn = self.fichas[f].adn.clone();
                 let mut dos = false;
                 if self.seres[i].suelta {
@@ -317,7 +382,7 @@ impl<'a> Mundo<'a> {
                 }
             }
             if let Some(k) = self.seres[i].cria {
-                let (at, e_cria) = (self.fichas[k as usize].cuerpo.atomos, self.fichas[k as usize].e_cria);
+                let (at, e_cria) = (self.fichas[k as usize].prop, self.fichas[k as usize].e_prop);
                 let s = &mut self.seres[i];
                 if s.e >= e_cria + gasto && (0..N_ELEM).all(|e| s.stock[e] >= at[e]) {
                     for e in 0..N_ELEM { s.stock[e] -= at[e]; }
@@ -325,15 +390,15 @@ impl<'a> Mundo<'a> {
                     let extra = (sal.efecto[5]).min((s.e - e_cria) / 4).max(0);
                     s.e -= e_cria + extra;
                     s.cria = None;
-                    nacen.push((k, x, y, e_cria + extra));
+                    nacen.push((k, x, y, e_cria + extra, at));
                 }
             }
         }
         // nacimientos y limpieza
-        for (k, x, y, e) in nacen {
+        for (k, x, y, e, at) in nacen {
             // la cría sale a la deriva: la mitad de las veces el agua la lleva a un lugar vecino
             let (x, y) = if self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; self.vecina(x, y, d) } else { (x, y) };
-            self.nacer(k, x, y, e);
+            self.nacer(k, x, y, e, at);
             self.soltar(k); // la referencia que guardaba el padre
             self.cuenta.nacidos += 1;
         }
