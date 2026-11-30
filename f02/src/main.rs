@@ -498,6 +498,42 @@ fn prueba_mundo(q: &Quimica) {
             if m.seres.is_empty() { println!("  extinción"); break; }
         }
     }
+    if std::env::args().nth(5).as_deref() == Some("diag") && !m.seres.is_empty() {
+        let medir = |c: &cuerpo::Cuerpo, f: &fisiologia::Fenotipo| -> [i64; 6] {
+            let n = c.celulas.len().max(1) as i64;
+            let mx = |i: usize| c.celulas.iter().map(|x| x[i] as i64).max().unwrap_or(0);
+            let md = |i: usize| c.celulas.iter().map(|x| x[i].max(0) as i64).sum::<i64>() / n;
+            [mx(30), f.digiere * 1000 / (f.capta_luz + 1), c.tipos as i64, md(24) + md(21), mx(2), mx(3)]
+        };
+        let nombres = ["copia ADN (máx en una célula)", "digestión por mil de la luz", "tipos de célula", "aguante a la sequedad", "contracción (máx)", "conducción (máx)"];
+        let umbral = [300i64, 1000, 3, 1200, 300, 300];
+        let mut r = Azar::nuevo(9);
+        let (mut base, mut gana1, mut gana2, mut total) = ([0i64; 6], [0u32; 6], [0u32; 6], 0u32);
+        let muestra: Vec<Vec<u8>> = (0..60).map(|_| m.fichas[m.seres[r.hasta(m.seres.len() as u32) as usize].f as usize].adn.clone()).collect();
+        for adn in &muestra {
+            let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn));
+            let v = medir(&c, &fisiologia::analizar(&c, adn.len()));
+            for k in 0..6 { base[k] += v[k]; }
+            for _ in 0..40 {
+                let mut a = adn.clone();
+                herencia::mutar(&mut a, &mut r, 0);
+                let c1 = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &a));
+                if c1.pos.is_empty() { continue; }
+                let v1 = medir(&c1, &fisiologia::analizar(&c1, a.len()));
+                herencia::mutar(&mut a, &mut r, 0);
+                let c2 = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &a));
+                let v2 = if c2.pos.is_empty() { [0; 6] } else { medir(&c2, &fisiologia::analizar(&c2, a.len())) };
+                total += 1;
+                for k in 0..6 { if v1[k] >= umbral[k] && v[k] < umbral[k] { gana1[k] += 1; } if v2[k] >= umbral[k] && v[k] < umbral[k] { gana2[k] += 1; } }
+            }
+        }
+        println!("  DIAGNÓSTICO sobre 60 seres vivos y {total} crías mutantes (una y dos generaciones):");
+        for k in 0..6 { println!("    {}: promedio actual {}, hace falta {}; lo alcanzan {} crías y {} nietos de {total}", nombres[k], base[k] / 60, umbral[k], gana1[k], gana2[k]); }
+        let s0 = &m.seres[0]; let f0 = &m.fichas[s0.f as usize];
+        println!("    un ser cualquiera: {} células, capta {}, digiere {}, gasta {}, caras {}, toxina {}, coraza {}", f0.fen.celulas, f0.fen.capta_luz, f0.fen.digiere, f0.fen.costo, f0.fen.caras, f0.fen.toxina, f0.fen.coraza);
+        let mut fun: Vec<(i32, &str)> = (0..N_FUN).map(|i| (f0.cuerpo.celulas[0][i], NOMBRES_FUN[i])).collect(); fun.sort(); fun.reverse();
+        println!("    su primera célula hace sobre todo: {:?}", &fun[..8]);
+    }
     let s = t.elapsed().as_secs_f64();
     for (_, e) in &m.eventos { println!("  suceso: {e}"); }
     println!("  materia: exacta en todos los años, elemento por elemento");

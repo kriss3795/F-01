@@ -8,7 +8,7 @@
 use crate::cuerpo::*;
 use crate::quimica::*;
 
-const UMBRAL: i32 = 300;
+const UMBRAL: i32 = 60;
 /// lo que una célula puede hacer hacia fuera: contraer, secretar, dar luz, dar electricidad,
 /// soltar células reproductoras, entregar reserva, agarrarse
 pub const N_EFECTO: usize = 7;

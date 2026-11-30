@@ -256,6 +256,12 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
         for p in 0..N_FUN {
             fc[p] = (f[p] / 1000).clamp(-30000, 30000) as i32;
         }
+        // una célula tiene un tamaño finito y sus químicas se estorban: la que hace muchas cosas
+        // hace cada una peor que la que se dedica a una sola. De aquí sale la ventaja de repartir tareas.
+        let total: i64 = fc.iter().map(|&v| v.max(0) as i64).sum();
+        for p in 0..N_FUN {
+            if fc[p] > 0 { fc[p] = (fc[p] as i64 * (fc[p] as i64 + 2000) / (total + 2000)) as i32; }
+        }
         let igual = |a: &[i32; N_FUN], b: &[i32; N_FUN]| {
             let (mut d, mut t) = (0i64, 1i64);
             for p in 0..N_FUN { d += (a[p] - b[p]).abs() as i64; t += a[p].abs() as i64 + b[p].abs() as i64; }

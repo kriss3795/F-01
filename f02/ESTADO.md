@@ -138,12 +138,31 @@ NO aparece en 150 años: más de 2 tipos de célula; crías de dos padres (ning�
 que copien ADN lo bastante como para soltarlas); seres que vivan de digerir; vida en tierra.
 Los que se mueven aparecen y desaparecen (0 a 50).
 
+### Etapa 7d: por qué no aparecía la complejidad, y arreglo — verificada a 40 años
+Diagnóstico (`f02 36 mundo 40 1 diag`: 60 seres vivos, 2.400 crías y nietos mutantes): ninguna
+cría alcanzaba células reproductoras, digestión comparable a la luz, un tercer tipo de célula,
+aguante a la sequedad ni contracción. Causas, todas reglas mías:
+1. Umbrales de todo o nada (una célula no sentía ni actuaba bajo 300): sin gradiente no hay
+   selección. Ahora el efecto es gradual desde 60.
+2. Una célula podía hacer de todo a la vez sin pérdida, así que repartir tareas no servía. Ahora
+   las funciones de una misma célula se estorban (tamaño finito): la especialista rinde más.
+3. La digestión exigía un encaje químico casi perfecto y rendía 4 contra 1.340 de la luz. Ahora
+   un encaje moderado ya rinde.
+4. Para una cría de dos padres hacían falta células especiales activas en dos seres a la vez.
+   Ahora dos crías recién soltadas (una célula cada una) que caen en el mismo lugar pueden
+   fundirse si se reconocen, son pegajosas y sus genomas aún se cruzan; la cría lleva la materia
+   y la energía de ambas. El sexo deja de ser un requisito y pasa a ser un accidente posible.
+Recalibrado el rendimiento por célula (luz, digestión, contracción) tras el punto 2.
+Medido, 40 años: 95 formas (antes 22-48); aparece el tercer tipo de célula en el mundo; 190 crías
+de dos padres; 38.372 seres tragados por otros (antes 5 en 150 años); digestión = 30% de la luz
+en un ser típico (antes 4%); llegan a latitud 31%; materia exacta; 260.739 nacidos.
+Pendiente: 0,23 años/s con 5.000 seres (mucho recambio por depredación de juveniles): optimizar
+desarrollar(). El contador "se mueven" ahora cuenta cualquier empuje mayor que cero y exagera;
+medir desplazamiento real. Nadie en tierra aún. Repetir las pruebas `evo` y `nervios` en el
+chequeo final, porque cambió lo que hace cada célula.
+
 ## Falta (en este orden)
 
-7d. Investigar si lo que no aparece es alcanzable: cuántas mutaciones separan a la población
-   actual de tener células reproductoras, digerir o un tercer tipo de célula; si un linaje que ya
-   lo tiene (hallado al azar) gana o pierde al sembrarlo en una prueba de laboratorio; corregir las
-   reglas que lo impidan sin premiar nada a mano. Optimizar el desarrollo del cuerpo.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).

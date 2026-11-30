@@ -23,6 +23,8 @@ pub struct Ficha {
     tol_frio: i64,
     tol_calor: i64,
     tol_seco: i64,
+    /// cuán pegajosas son sus células: dos crías recién soltadas que se tocan pueden fundirse
+    pega: i64,
     tope_e: i64,
     /// la cría nace como una sola célula: estos son sus átomos y su energía al nacer
     prop: [u64; N_ELEM],
@@ -151,7 +153,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
         self.mapa.insert(adn, i);
         Some(i)
@@ -331,7 +333,7 @@ impl<'a> Mundo<'a> {
             let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c][a] } else { capta[c][a] / 4 }).sum();
             let mut gana = fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * 3000 / (3000 + sombra);
             if fen.digiere > 0 && self.restos_e[c2] > 0 {
-                let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]);
+                let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 3).min(1000);
                 let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
                 self.restos_e[c2] -= come;
                 gana += come;
@@ -349,7 +351,7 @@ impl<'a> Mundo<'a> {
                 let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
                 if v != i && self.seres[v].vivo {
                     let fv = self.seres[v].f as usize;
-                    let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material);
+                    let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 3).min(1000);
                     let dano = arma * d / 1000 - self.fichas[fv].fen.coraza / 4;
                     if dano > 0 {
                         self.seres[v].e -= dano;
@@ -364,7 +366,7 @@ impl<'a> Mundo<'a> {
                 let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
                 let fv = self.seres[v].f as usize;
                 if v != i && self.seres[v].vivo && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas {
-                    let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material);
+                    let d = (encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 3).min(1000);
                     if fen.digiere * frac / 1000 * d / 1000 > self.fichas[fv].fen.coraza / 4 + 20 {
                         let cv = self.seres[v].y as usize * w + self.seres[v].x as usize;
                         let botin = ((self.fichas[fv].fen.celulas as i64 * 100 * self.seres[v].frac / 1000 + self.seres[v].e.max(0)) * d / 1000).max(0);
@@ -412,20 +414,10 @@ impl<'a> Mundo<'a> {
             // 7. reproducirse
             if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
                 let mut adn = self.fichas[f].adn.clone();
-                let mut dos = false;
-                if self.seres[i].suelta {
-                    for k in 0..self.ocup[c].len().min(6) {
-                        let o = self.ocup[c][k] as usize;
-                        if o == i || !self.seres[o].vivo || !self.seres[o].suelta { continue; }
-                        let fo = self.seres[o].f as usize;
-                        if reconocimiento(&self.fichas[f].cuerpo, &self.fichas[fo].cuerpo) < 500 { continue; }
-                        if let Some(hijo) = recombinar(&self.fichas[f].adn, &self.fichas[fo].adn, &mut self.r) { adn = hijo; dos = true; break; }
-                    }
-                }
                 let fid = self.fichas[f].rep.fidelidad;
                 mutar(&mut adn, &mut self.r, fid);
                 match self.ficha(adn) {
-                    Some(k) => { self.fichas[k as usize].refs += 1; self.seres[i].cria = Some(k); if dos { self.cuenta.de_dos_padres += 1; } }
+                    Some(k) => { self.fichas[k as usize].refs += 1; self.seres[i].cria = Some(k); }
                     None => { self.seres[i].e -= self.fichas[f].fen.costo; self.cuenta.concepciones_fallidas += 1; }
                 }
             }
@@ -443,6 +435,36 @@ impl<'a> Mundo<'a> {
             }
         }
         // nacimientos y limpieza
+        // dos crías recién soltadas que caen en el mismo lugar pueden fundirse en una sola, si se
+        // reconocen, son pegajosas y sus genomas aún pueden cruzarse: así nace una cría de dos padres,
+        // con la materia y la energía de las dos
+        let mut nacen = nacen;
+        let mut j = 0;
+        while j < nacen.len() {
+            let mut m = j + 1;
+            while m < nacen.len() {
+                let (a, b) = (nacen[j].0 as usize, nacen[m].0 as usize);
+                if nacen[j].1 == nacen[m].1 && nacen[j].2 == nacen[m].2 && a != b
+                    && self.r.prob(((self.fichas[a].pega + self.fichas[b].pega) / 4).clamp(0, 1000) as u32, 1000)
+                    && reconocimiento(&self.fichas[a].cuerpo, &self.fichas[b].cuerpo) >= 500 {
+                    if let Some(h) = recombinar(&self.fichas[a].adn, &self.fichas[b].adn, &mut self.r) {
+                        if let Some(z) = self.ficha(h) {
+                            self.fichas[z as usize].refs += 1;
+                            let otro = nacen.remove(m);
+                            let uno = &mut nacen[j];
+                            let viejo = uno.0;
+                            uno.0 = z; uno.3 += otro.3;
+                            for e in 0..N_ELEM { uno.4[e] += otro.4[e]; }
+                            self.soltar(viejo); self.soltar(otro.0);
+                            self.cuenta.de_dos_padres += 1;
+                            break;
+                        }
+                    }
+                }
+                m += 1;
+            }
+            j += 1;
+        }
         for (k, x, y, e, at) in nacen {
             // la cría sale a la deriva: la mitad de las veces el agua la lleva a un lugar vecino
             let (x, y) = if self.alt[y * self.w + x] < 0 && self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; let (nx, ny) = self.vecina(x, y, d); if self.alt[ny * self.w + nx] < 0 { (nx, ny) } else { (x, y) } } else { (x, y) };

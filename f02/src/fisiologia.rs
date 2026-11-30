@@ -155,7 +155,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
                 let o = c.grilla[ny as usize * LADO + nx as usize];
                 if o == 0 { continue; }
                 let o = o as usize - 1;
-                let paso = if c.celulas[o][F_TRANSPORTA] > 300 || c.celulas[k][F_TRANSPORTA] > 300 { 1 } else { 4 };
+                let paso = if c.celulas[o][F_TRANSPORTA] > 100 || c.celulas[k][F_TRANSPORTA] > 100 { 1 } else { 4 };
                 if dist[k] + paso < dist[o] {
                     dist[o] = dist[k] + paso;
                     sig.push(o);
@@ -176,15 +176,15 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         }
         let (x, y) = c.pos[k];
         if expuesta[k] > 0 {
-            f.capta_luz += tope(p(F_LUZ), 600, 3000);
-            f.digiere += tope(p(F_ROMPE), 1600, 1600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
+            f.capta_luz += tope(p(F_LUZ), 600, 1000);
+            f.digiere += tope(p(F_ROMPE), 1600, 600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
             coraza += p(F_RIGIDEZ);
             f.toxina += p(F_TOXINA);
             for s in 0..4 { f.sentidos[s] += p(4 + s); }
             let propios = VEC.iter().filter(|(dx, dy)| en(x as i32 + dx, y as i32 + dy) && c.grilla[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize] != 0).count();
             if propios <= 1 { f.pinchos += p(F_RIGIDEZ); }
         }
-        f.empuje += tope(p(F_CONTRAE), 3000, 3000);
+        f.empuje += tope(p(F_CONTRAE), 3000, 1000);
         f.reserva += p(F_ALMACENA);
         f.nervio += p(F_NERVIO);
         if y as usize == LADO - 1 { f.anclaje += p(F_ADHIERE) * 2; }
