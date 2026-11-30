@@ -71,6 +71,8 @@ def censo(e):
     genes = {k: [] for k in ["largo", "tamano", "neuronas", "conexiones", "sexual", "carne", "coraza", "arma", "terrestre", "musculo", "olfato", "aprendizaje", "generacion", "edad", "energia"]}
     dieta = {"cazadores": 0, "omnívoros": 0, "herbívoros": 0}
     apend, con_apend, rasgos, enfermos = [0] * 5, 0, [0] * 12, 0
+    apend_tam, apend_n, apend_pos, rasgos10, rasgos_max = [0.0] * 5, [0] * 5, [0.0] * 5, [0] * 12, [0] * 12
+    combos = {}
     linajes = {}
     for i in vivos:
         fi = tab[i]
@@ -90,9 +92,20 @@ def censo(e):
         for k in tipos:
             if k < 5:
                 apend[k] += 1
+        for p in fi[19]:
+            if p[0] < 5:
+                apend_tam[p[0]] += p[1] / 100
+                apend_pos[p[0]] += p[2] / 100
+                apend_n[p[0]] += 1
+        if tipos:
+            clave_c = " + ".join(APEND[k] for k in sorted(tipos) if k < 5)
+            combos[clave_c] = combos.get(clave_c, 0) + 1
         for k, v in enumerate(fi[20][:12]):
             if v >= 30:
                 rasgos[k] += 1
+            if v >= 10:
+                rasgos10[k] += 1
+            rasgos_max[k] = max(rasgos_max[k], v)
         enfermos += 1 if fi[21] else 0
         clave = (fi[1] >> 5, fi[2] >> 5, fi[3] >> 5)
         g = linajes.setdefault(clave, [0, 0.0, [0, 0, 0]])
@@ -108,6 +121,10 @@ def censo(e):
     c["con_apendices"] = con_apend
     c["apendices"] = dict(zip(APEND, apend))
     c["rasgos"] = dict(zip(RASGOS, rasgos))
+    c["rasgos_incipientes"] = dict(zip(RASGOS, rasgos10))
+    c["rasgos_maximo"] = dict(zip(RASGOS, [v / 100 for v in rasgos_max]))
+    c["apendices_detalle"] = {APEND[k]: {"cantidad_total": apend_n[k], "tamano_medio": round(apend_tam[k] / apend_n[k], 3), "posicion_media": round(apend_pos[k] / apend_n[k], 2)} for k in range(5) if apend_n[k]}
+    c["combinaciones_de_apendices"] = dict(sorted(combos.items(), key=lambda kv: -kv[1])[:8])
     c["enfermos"] = enfermos
     grandes = sorted(linajes.items(), key=lambda kv: -kv[1][0])
     c["grupos_de_color"] = sum(1 for _, g in grandes if g[0] >= max(1, n // 100))
@@ -188,7 +205,15 @@ def relato(m, prev, hitos):
         L.append("Genes (promedio y máximo): reproducción sexual %.2f/%.2f, digestión de carne %.2f/%.2f, coraza %.2f/%.2f, arma %.2f/%.2f, vida en tierra %.2f/%.2f, músculo %.2f/%.2f, olfato %.2f/%.2f, aprendizaje %.3f/%.3f." % tuple(x for k in ["sexual", "carne", "coraza", "arma", "terrestre", "musculo", "olfato", "aprendizaje"] for x in (g[k][0], g[k][2])))
         L.append("Dieta: " + ", ".join("%s %s%%" % (k, pct(v, t)) for k, v in c["dieta"].items()) + ".")
         ap = [(k, v) for k, v in c["apendices"].items() if v]
-        L.append("Apéndices: " + (", ".join("%s en %d" % kv for kv in ap) + " (%s%% tiene alguno)." % pct(c["con_apendices"], t) if ap else "ninguno."))
+        L.append("Apéndices (animales de la muestra censada): " + (", ".join("%s en %d" % kv for kv in ap) + " (%s%% tiene alguno)." % pct(c["con_apendices"], t) if ap else "ninguno."))
+        u = c["uno_de"]
+        det = c.get("apendices_detalle", {})
+        if det:
+            L.append("Detalle de apéndices: " + "; ".join("%s: tamaño medio %.2f del cuerpo, ubicadas hacia %s" % (k, d["tamano_medio"], "la cabeza" if d["posicion_media"] > 0.66 else "la cola" if d["posicion_media"] < 0.34 else "el medio") for k, d in det.items()) + ".")
+            L.append("Combinaciones más comunes: " + ", ".join("%s (%d)" % (k, v * u) for k, v in c.get("combinaciones_de_apendices", {}).items()) + "." + (" Cifras estimadas para toda la población." if u > 1 else ""))
+        inc = [(k, v, c["rasgos_maximo"][k]) for k, v in c.get("rasgos_incipientes", {}).items() if v]
+        if inc:
+            L.append("Rasgos incipientes (nivel 10 o más): " + ", ".join("%s en %d (máximo %.2f)" % (k, v * u, mx) for k, v, mx in inc) + ".")
         rs = [(k, v) for k, v in c["rasgos"].items() if v]
         L.append("Rasgos desarrollados (nivel 30 o más): " + (", ".join("%s en %d" % kv for kv in rs) + "." if rs else "ninguno."))
         L.append("Grupos de color distintos (1%% o más de la población): %d. Principales: %s." % (c["grupos_de_color"], "; ".join("rgb(%d,%d,%d) %s%% hacia latitud %s" % (q["color"][0], q["color"][1], q["color"][2], q["parte_pct"], q["latitud_media"]) for q in c["grupos_principales"])))
@@ -211,6 +236,8 @@ def relato(m, prev, hitos):
             hito("apend_" + k, "Primera vez que el cronista ve %s: %d con ellos." % (k, v))
             if v >= t * 0.1:
                 hito("apend10_" + k, "Los animales con %s ya son el 10%% o más de la población." % k)
+        for k, v, mx in inc:
+            hito("rasgo10_" + k, "Asoma el rasgo «%s»: %d animales ya lo tienen en nivel 10 o más." % (k, v * u))
         for k, v in rs:
             hito("rasgo_" + k, "Primera vez que el cronista ve el rasgo «%s» desarrollado: en %d animales." % (k, v))
             if v >= t * 0.5:

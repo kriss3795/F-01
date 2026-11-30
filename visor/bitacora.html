@@ -14,22 +14,29 @@ button,a.boton{background:#2b3670;color:#fff;border:0;border-radius:8px;padding:
 </style></head><body>
 <header><h1>Bitácora de F-01</h1>
 <div class="fila"><button id="copiar">Copiar todo</button><button id="bajarTxt">Descargar texto</button><button id="bajarDatos">Descargar datos</button><a class="boton" href="./">Volver al mundo</a></div>
-<div class="fila" style="margin-top:8px"><button id="verB" class="on">Sucesos</button><button id="verC">Crónica detallada</button><button id="bajarCron">Descargar crónica en datos</button></div>
+<div class="fila" style="margin-top:8px"><button id="verI" class="on">Informe completo</button><button id="verB">Solo sucesos</button><button id="verC">Crónica detallada</button><button id="bajarCron">Descargar crónica en datos</button></div>
 <p id="msg">Cargando…</p><p id="arch" style="margin:4px 0 0;font-size:14px"></p></header>
 <pre id="texto"></pre>
 <script>
-const $=id=>document.getElementById(id);let TXT='',DATOS='',BIT='',CRON='',modo='b';
+const $=id=>document.getElementById(id);let TXT='',DATOS='',BIT='',CRON='',modo='i';
 const decir=t=>{$('msg').textContent=t};
 async function trae(n){const r=await fetch(n+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return await r.text()}
-function mostrar(){TXT=modo==='b'?BIT:CRON;$('texto').textContent=TXT;$('verB').classList.toggle('on',modo==='b');$('verC').classList.toggle('on',modo==='c');
-  decir(TXT?TXT.split('\n').length+' líneas. '+(modo==='b'?'Sucesos anotados por el mundo.':'Crónica detallada: estado completo, censo y cambios, muestra por muestra.'):(modo==='b'?'La bitácora aún no está lista. Prueba en unos minutos.':'La crónica detallada aún no tiene muestras. Prueba en unos minutos.'))}
+// Informe completo: la bitácora del mundo, más el último censo (adaptaciones, cuerpos, dónde viven)
+// y todos los cambios notables que el cronista ha anotado en la historia.
+function informe(){
+  if(!CRON)return BIT;
+  const bloques=CRON.split(/\n(?==== )/),ultimo=bloques[bloques.length-1].trim(),cambios=[];
+  for(const b of bloques){const f=(b.match(/^=== (.*) ===/)||[])[1];if(!f)continue;for(const l of b.split('\n'))if(l.startsWith('  * '))cambios.push(f+': '+l.slice(4))}
+  return BIT.trim()+'\n\nCENSO Y ADAPTACIONES (última muestra del cronista)\n'+ultimo+'\n\nCAMBIOS NOTABLES DE TODA LA HISTORIA ('+cambios.length+')\n'+cambios.join('\n')+'\n'}
+function mostrar(){TXT=modo==='b'?BIT:modo==='c'?CRON:informe();$('texto').textContent=TXT;$('verB').classList.toggle('on',modo==='b');$('verC').classList.toggle('on',modo==='c');$('verI').classList.toggle('on',modo==='i');
+  decir(TXT?TXT.split('\n').length+' líneas. '+(modo==='b'?'Sucesos anotados por el mundo.':modo==='c'?'Crónica detallada: estado completo, censo y cambios, muestra por muestra.':'Sucesos, censo con adaptaciones y cambios notables. «Copiar todo» copia este informe.'):'Aún no está lista. Prueba en unos minutos.')}
 async function cargar(){
   try{BIT=await trae('bitacora.txt')}catch(e){}
   try{CRON=await trae('cronica.txt')}catch(e){}
   try{DATOS=await trae('bitacora.json')}catch(e){}
   try{const ix=JSON.parse(await trae('cronica_indice.json'));if(ix.archivos&&ix.archivos.length)$('arch').innerHTML='Crónica anterior, comprimida: '+ix.archivos.map(a=>'<a href="'+encodeURI(a)+'" download>'+a.replace(/[<>&"]/g,'')+'</a>').join('')}catch(e){}
   mostrar()}
-$('verB').onclick=()=>{modo='b';mostrar()};$('verC').onclick=()=>{modo='c';mostrar()};
+$('verI').onclick=()=>{modo='i';mostrar()};$('verB').onclick=()=>{modo='b';mostrar()};$('verC').onclick=()=>{modo='c';mostrar()};
 $('bajarCron').onclick=async()=>{try{bajar('cronica-f01.jsonl',await trae('cronica.jsonl'),'application/json');decir('Descargando cronica-f01.jsonl')}catch(e){decir('La crónica en datos aún no está lista.')}};
 function copiarViejo(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.focus();a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
 $('copiar').onclick=()=>{if(!TXT){decir('Todavía no hay nada que copiar.');return}
@@ -37,7 +44,7 @@ $('copiar').onclick=()=>{if(!TXT){decir('Todavía no hay nada que copiar.');retu
   if(copiarViejo(TXT)){listo();return}
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(TXT).then(listo,fallo);else fallo()};
 function bajar(nombre,contenido,tipo){const u=URL.createObjectURL(new Blob([contenido],{type:tipo})),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
-$('bajarTxt').onclick=()=>{if(!TXT){decir('Todavía no hay texto.');return}bajar('bitacora-f01.txt','﻿'+TXT,'text/plain;charset=utf-8');decir('Descargando bitacora-f01.txt')};
+$('bajarTxt').onclick=()=>{if(!TXT){decir('Todavía no hay texto.');return}bajar(modo==='b'?'bitacora-f01.txt':modo==='c'?'cronica-f01.txt':'informe-f01.txt','﻿'+TXT,'text/plain;charset=utf-8');decir('Descargando el texto')};
 $('bajarDatos').onclick=()=>{if(!DATOS){decir('Los datos aún no están listos.');return}bajar('bitacora-f01.json',DATOS,'application/json');decir('Descargando bitacora-f01.json')};
 cargar();
 </script></body></html>
