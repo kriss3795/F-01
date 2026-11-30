@@ -28,6 +28,8 @@ pub fn plan(c: &Cuerpo, f: &Fenotipo) -> Plan {
     Plan { come, movil: f.empuje > f.anclaje && f.velocidad() >= 5, tipos: c.tipos.min(9) as u8, cavidad: f.cavidades > 0, forma }
 }
 
+pub const FORMAS: [&str; 7] = ["grano", "vejiga", "copa", "torre", "tapiz", "rama", "bloque"];
+
 impl Plan {
     /// ¿es otro modo de vida, y no solo otra forma?
     pub fn otro_modo(&self, o: &Plan) -> bool {

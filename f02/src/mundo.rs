@@ -170,6 +170,16 @@ impl<'a> Mundo<'a> {
 
     fn ficha(&mut self, adn: Vec<u8>, esp: u32) -> Option<u32> {
         if let Some(&i) = self.mapa.get(&adn) { return Some(i); }
+        let fi = self.armar(&adn, esp)?;
+        let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
+        self.mapa.insert(adn, i);
+        Some(i)
+    }
+
+    /// Todo lo que se deduce de un genoma: cuerpo, fisiología, nervios. Nada de esto se guarda en
+    /// disco, porque siempre sale igual del mismo ADN.
+    fn armar(&mut self, adn: &[u8], esp: u32) -> Option<Ficha> {
+        let adn = adn.to_vec();
         let t0 = std::time::Instant::now();
         let g = leer_genoma(self.q, &adn);
         let t1 = std::time::Instant::now();
@@ -185,10 +195,8 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
-        let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
-        self.mapa.insert(adn, i);
-        Some(i)
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
+        Some(fi)
     }
 
     fn soltar(&mut self, f: u32) {
@@ -525,6 +533,122 @@ impl<'a> Mundo<'a> {
         if self.dia % (5 * DIAS_ANO) == 0 { self.censo(); }
     }
 
+    /// El mundo entero en bytes. Lo que se deduce del ADN no se guarda.
+    pub fn guardar(&self) -> Vec<u8> {
+        let mut o = Escritor(Vec::new());
+        o.0.extend_from_slice(b"F02MUNDO");
+        o.u(1); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
+        o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
+        let c = &self.cuenta;
+        for v in [c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.muertos_ataque, c.muertos_evento, c.tragados, c.concepciones_fallidas, c.pasos] { o.u(v); }
+        for k in 0..self.w * self.h {
+            o.i(self.alt[k] as i64); o.i(self.restos_e[k]);
+            for e in 0..N_ELEM { o.u(self.suelo[k][e]); o.u(self.restos[k][e]); }
+            for e in 0..N_FIRMA { o.i(self.restos_firma[k][e]); }
+        }
+        o.u(self.fichas.len() as u64);
+        for f in &self.fichas { o.u(f.refs as u64); o.u(f.esp as u64); o.adn(if f.refs > 0 { &f.adn } else { &[] }); }
+        o.u(self.libres.len() as u64);
+        for &l in &self.libres { o.u(l as u64); }
+        o.u(self.seres.len() as u64);
+        for s in &self.seres {
+            o.u(s.f as u64); o.u(s.x as u64); o.u(s.y as u64); o.u(s.rumbo as u64); o.i(s.e); o.i(s.frac); o.u(s.edad as u64);
+            o.u(s.cria.map_or(0, |k| k as u64 + 1)); o.i(s.avance); o.i(s.premio as i64); o.u(s.suelta as u64); o.u(s.recorrido as u64);
+            for e in 0..N_ELEM { o.u(s.stock[e]); o.u(s.at[e]); }
+            o.u(s.sis.actividad().len() as u64); for &v in s.sis.actividad() { o.i(v as i64); }
+            o.u(s.sis.plastico.len() as u64); for &v in &s.sis.plastico { o.i(v as i64); }
+        }
+        o.u(self.especies.len() as u64);
+        for e in &self.especies {
+            o.u(e.madre.map_or(0, |k| k as u64 + 1)); o.u(e.nace); o.u(e.muere.map_or(0, |k| k + 1)); o.adn(&e.rep_adn); o.b(e.nombre.as_bytes()); o.u(e.grupo as u64); o.u(e.vivos as u64); o.plan(&e.plan);
+        }
+        o.u(self.grupos.len() as u64);
+        for g in &self.grupos { o.b(g.nombre.as_bytes()); o.u(g.nace); o.u(g.de.map_or(0, |k| k as u64 + 1)); o.plan(&g.plan); }
+        for lista in [&self.eventos, &self.hitos] { o.u(lista.len() as u64); for (d, t) in lista { o.u(*d); o.b(t.as_bytes()); } }
+        let mut v: Vec<&String> = self.vistos.iter().collect();
+        v.sort();
+        o.u(v.len() as u64); for t in v { o.b(t.as_bytes()); }
+        let suma = huella(&o.0);
+        o.u(suma);
+        o.0
+    }
+
+    /// Reconstruye el mundo desde lo guardado. Devuelve None si el archivo está incompleto o dañado.
+    pub fn cargar(q: &'a Quimica, datos: &[u8]) -> Option<Self> {
+        if datos.len() < 24 || &datos[..8] != b"F02MUNDO" { return None; }
+        let (cuerpo, cola) = datos.split_at(datos.len() - 8);
+        if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
+        let mut l = Lector { d: cuerpo, p: 8 };
+        if l.u()? != 1 { return None; }
+        let (w, h) = (l.u()? as usize, l.u()? as usize);
+        let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+        m.dia = l.u()?; m.r = Azar(l.u()?);
+        m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
+        m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
+        let c = &mut m.cuenta;
+        for v in [&mut c.nacidos, &mut c.de_dos_padres, &mut c.muertos_hambre, &mut c.muertos_edad, &mut c.muertos_ataque, &mut c.muertos_evento, &mut c.tragados, &mut c.concepciones_fallidas, &mut c.pasos] { *v = l.u()?; }
+        for k in 0..w * h {
+            m.alt[k] = l.i()? as i16; m.restos_e[k] = l.i()?;
+            for e in 0..N_ELEM { m.suelo[k][e] = l.u()?; m.restos[k][e] = l.u()?; }
+            for e in 0..N_FIRMA { m.restos_firma[k][e] = l.i()?; }
+        }
+        let nf = l.u()? as usize;
+        let mut crudas: Vec<(u32, u32, Vec<u8>)> = Vec::with_capacity(nf);
+        for _ in 0..nf { crudas.push((l.u()? as u32, l.u()? as u32, l.adn()?)); }
+        // los huecos libres necesitan un relleno cualquiera: se usa la primera ficha viva
+        let primera = crudas.iter().find(|c| c.0 > 0)?.2.clone();
+        for (k, (refs, esp, adn)) in crudas.into_iter().enumerate() {
+            let vivo = refs > 0;
+            let mut fi = m.armar(if vivo { &adn } else { &primera }, esp)?;
+            fi.refs = refs;
+            if vivo { m.mapa.insert(adn, k as u32); } else { fi.adn = Vec::new(); }
+            m.fichas.push(fi);
+        }
+        for _ in 0..l.u()? { m.libres.push(l.u()? as u32); }
+        for _ in 0..l.u()? {
+            let f = l.u()? as u32;
+            let (x, y, rumbo, e, frac, edad) = (l.u()? as u16, l.u()? as u16, l.u()? as u8, l.i()?, l.i()?, l.u()? as u32);
+            let cria = match l.u()? { 0 => None, k => Some(k as u32 - 1) };
+            let (avance, premio, suelta, recorrido) = (l.i()?, l.i()? as i32, l.u()? != 0, l.u()? as u32);
+            let (mut stock, mut at) = ([0u64; N_ELEM], [0u64; N_ELEM]);
+            for k in 0..N_ELEM { stock[k] = l.u()?; at[k] = l.u()?; }
+            let mut act = Vec::new(); for _ in 0..l.u()? { act.push(l.i()? as i32); }
+            let mut pl = Vec::new(); for _ in 0..l.u()? { pl.push(l.i()? as i32); }
+            let mut sis = m.fichas.get(f as usize)?.sis.clone();
+            if !sis.reponer(&act, &pl) { return None; }
+            m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido });
+        }
+        for _ in 0..l.u()? {
+            let madre = match l.u()? { 0 => None, k => Some(k as u32 - 1) };
+            let nace = l.u()?;
+            let muere = match l.u()? { 0 => None, k => Some(k - 1) };
+            let rep_adn = l.adn()?;
+            let nombre = String::from_utf8(l.b()?.to_vec()).ok()?;
+            let (grupo, vivos, plan) = (l.u()? as u32, l.u()? as u32, l.plan()?);
+            let rep_cuerpo = desarrollar(&leer_genoma(q, &rep_adn));
+            let tej = tejidos(&rep_cuerpo);
+            m.especies.push(Especie { madre, nace, muere, rep_adn, rep_cuerpo, plan, nombre, grupo, vivos, tejidos: tej });
+        }
+        for _ in 0..l.u()? {
+            let nombre = String::from_utf8(l.b()?.to_vec()).ok()?;
+            let nace = l.u()?;
+            let de = match l.u()? { 0 => None, k => Some(k as u32 - 1) };
+            m.grupos.push(Grupo { nombre, nace, de, plan: l.plan()? });
+        }
+        for cual in 0..2 {
+            for _ in 0..l.u()? {
+                let par = (l.u()?, String::from_utf8(l.b()?.to_vec()).ok()?);
+                if cual == 0 { m.eventos.push(par) } else { m.hitos.push(par) }
+            }
+        }
+        for _ in 0..l.u()? { m.vistos.insert(String::from_utf8(l.b()?.to_vec()).ok()?); }
+        if l.p != l.d.len() { return None; }
+        m.reloj = Default::default();
+        Some(m)
+    }
+
     fn nueva_especie(&mut self, f: u32, madre: Option<u32>) -> u32 {
         let fi = &self.fichas[f as usize];
         let p = plan(&fi.cuerpo, &fi.fen);
@@ -676,5 +800,43 @@ impl<'a> Mundo<'a> {
             self.hielo_hasta = self.dia + dura * DIAS_ANO;
             self.eventos.push((self.dia, format!("año {ano}: empieza una glaciación de {dura} años")));
         }
+    }
+}
+
+pub fn huella(d: &[u8]) -> u64 {
+    let mut h: u64 = 1469598103934665603;
+    for &b in d { h = (h ^ b as u64).wrapping_mul(1099511628211); }
+    h
+}
+
+struct Escritor(Vec<u8>);
+impl Escritor {
+    fn u(&mut self, v: u64) { self.0.extend_from_slice(&v.to_le_bytes()); }
+    fn i(&mut self, v: i64) { self.0.extend_from_slice(&v.to_le_bytes()); }
+    fn b(&mut self, v: &[u8]) { self.u(v.len() as u64); self.0.extend_from_slice(v); }
+    /// cuatro bases por byte
+    fn adn(&mut self, v: &[u8]) {
+        self.u(v.len() as u64);
+        for t in v.chunks(4) { let mut b = 0u8; for (k, &x) in t.iter().enumerate() { b |= (x & 3) << (2 * k); } self.0.push(b); }
+    }
+    fn plan(&mut self, p: &Plan) {
+        self.u(p.come as u64); self.u(p.movil as u64); self.u(p.tipos as u64); self.u(p.cavidad as u64);
+        self.u(FORMAS.iter().position(|f| *f == p.forma).unwrap_or(6) as u64);
+    }
+}
+
+struct Lector<'b> { d: &'b [u8], p: usize }
+impl<'b> Lector<'b> {
+    fn u(&mut self) -> Option<u64> { let v = self.d.get(self.p..self.p + 8)?; self.p += 8; Some(u64::from_le_bytes(v.try_into().ok()?)) }
+    fn i(&mut self) -> Option<i64> { self.u().map(|v| v as i64) }
+    fn b(&mut self) -> Option<&'b [u8]> { let n = self.u()? as usize; let v = self.d.get(self.p..self.p.checked_add(n)?)?; self.p += n; Some(v) }
+    fn adn(&mut self) -> Option<Vec<u8>> {
+        let n = self.u()? as usize;
+        let v = self.d.get(self.p..self.p.checked_add((n + 3) / 4)?)?;
+        self.p += (n + 3) / 4;
+        Some((0..n).map(|k| (v[k / 4] >> (2 * (k % 4))) & 3).collect())
+    }
+    fn plan(&mut self) -> Option<Plan> {
+        Some(Plan { come: self.u()? as u8, movil: self.u()? != 0, tipos: self.u()? as u8, cavidad: self.u()? != 0, forma: FORMAS.get(self.u()? as usize)? })
     }
 }

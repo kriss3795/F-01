@@ -181,10 +181,30 @@ separación real tarda más que eso. El mecanismo se probó subiendo la exigenci
 En la corrida normal de 60 años nadie se desplazó de verdad por empuje propio (0).
 Pendiente: verificar especiación con la exigencia normal en la prueba larga de la etapa 10.
 
+### Etapa 8b: guardar, retomar y exportar (guardar/cargar en mundo.rs, src/servicio.rs)
+Guardar: todo el estado en un formato binario propio (azar, suelo, restos, relieve, genomas con
+4 bases por byte, cada ser con su energía, materia, crecimiento y lo aprendido, especies,
+grupos, sucesos, hitos) con suma de control. Lo que se deduce del ADN no se guarda.
+Probar con: ./target/release/f02 36 guardar 12
+Medido: 12 años de corrido = 6 + guardar + cargar + 6, IDÉNTICO byte a byte (con eventos 10
+veces más frecuentes y dos censos de por medio); un bit dañado o un archivo cortado se rechazan;
+8,4 MB con 3.366 seres; cargar tarda 0,5 s.
+Servicio: `f02 <semilla> vivir <carpeta> [segundos]`. Crea el mundo solo si la carpeta no tiene
+ninguno; si lo hay, lo retoma; si el principal está dañado usa el respaldo (mundo.ant); si
+ninguno se puede leer, escribe ALERTA.txt y se detiene SIN crear otro. Si la vida se extingue,
+avisa y se detiene. Escrituras atómicas (temporal + sync + renombrar). Guarda cada 5 minutos y
+exporta cada 30 s: estado.json, bitacora.txt, cronica.txt, arbol.json, mapa.json, cuerpos.json
+(60 seres con su cuerpo real célula por célula).
+Probado: crear, cortar, retomar (día 1999 -> 2963), JSON válidos, rechazo con ambos archivos
+dañados, recuperación desde el respaldo.
+El visor de F-01 lee estado.json, escenas.json y ALERTA.txt; bitacora.html lee los .txt.
+Pendiente: el respaldo se copia completo cada vez (8-40 MB cada 5 min): revisar el desgaste y
+el espacio en el servidor antes de lanzar.
+
 ## Falta (en este orden)
 
-8b. Guardar y retomar el mundo en disco sin reiniciar (mismo resultado que sin cortar);
-    exportes para el cronista y para el visor, que debe dibujar el cuerpo real, continuo.
+8c. Visor de F-02 en carpeta nueva (visor-f02/), sin tocar el visor en producción: mapa,
+    cuerpos reales dibujados célula por célula, árbol de la vida, bitácora; continuo, sin bucle.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).
 10. Pruebas largas (500 años del mundo, materia exacta, velocidad, mismo resultado en servidor) y

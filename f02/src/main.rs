@@ -6,6 +6,7 @@ mod herencia;
 mod mundo;
 mod nervios;
 mod quimica;
+mod servicio;
 use azar::Azar;
 use quimica::*;
 
@@ -154,6 +155,8 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
+    if std::env::args().nth(2).as_deref() == Some("guardar") { prueba_guardar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mundo") { prueba_mundo(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("nervios") { prueba_nervios(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("evo") { prueba_evo(&q); return; }
@@ -249,8 +252,8 @@ pub fn diag(q: &Quimica) {
     println!("copia p10 {} p50 {} p90 {} p99 {} | fisico p50 {} p90 {} | firma p50 {} p90 {} | red {:.1} senales {:.1} por genoma", copia[30], copia[150], copia[270], copia[297], fis[fis.len()/2], fis[fis.len()*9/10], firma[firma.len()/2], firma[firma.len()*9/10], red as f64 / 300.0, sen as f64 / 300.0);
 }
 
-struct Ind {
-    adn: Vec<u8>,
+pub struct Ind {
+    pub adn: Vec<u8>,
     bal: i64,
     viable: bool,
     cel: usize,
@@ -456,7 +459,7 @@ fn prueba_nervios(q: &Quimica) {
 }
 
 /// Busca el ser inicial entre genomas al azar: viable, de pocas células, con el mejor margen de energía.
-fn buscar_fundador(q: &Quimica, probar: usize) -> Ind {
+pub fn buscar_fundador(q: &Quimica, probar: usize) -> Ind {
     let mut r = Azar::nuevo(2026);
     let mut mejor: Option<(i64, Ind)> = None;
     for _ in 0..probar {
@@ -553,4 +556,33 @@ fn prueba_mundo(q: &Quimica) {
     println!("  {:?}", m.cuenta);
     println!("  tiempo en leer genomas {:.1} s, desarrollar cuerpos {:.1} s, analizarlos {:.1} s", m.reloj[0].as_secs_f64(), m.reloj[1].as_secs_f64(), m.reloj[2].as_secs_f64());
     println!("  velocidad: {:.2} años del mundo por segundo ({:.0} s en total)", m.dia as f64 / mundo::DIAS_ANO as f64 / s, s);
+}
+
+/// Cortar el mundo por la mitad, guardarlo, cargarlo y seguir debe dar exactamente lo mismo que no cortarlo.
+fn prueba_guardar(q: &Quimica) {
+    let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(12);
+    let f = buscar_fundador(q, 12000);
+    let correr = |m: &mut mundo::Mundo, a: u64| { for _ in 0..a * mundo::DIAS_ANO { m.un_dia(); } };
+    let mut a = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    a.ritmo_eventos = 10;
+    correr(&mut a, anos);
+    let fin_a = a.guardar();
+    let mut b = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    b.ritmo_eventos = 10;
+    correr(&mut b, anos / 2);
+    let medio = b.guardar();
+    drop(b);
+    let t = std::time::Instant::now();
+    let mut c = mundo::Mundo::cargar(q, &medio).expect("no se pudo cargar lo guardado");
+    let carga = t.elapsed().as_secs_f64();
+    let igual_al_cargar = c.guardar() == medio;
+    correr(&mut c, anos - anos / 2);
+    let fin_c = c.guardar();
+    println!("\nGUARDAR Y RETOMAR ({anos} años, con eventos 10 veces más frecuentes)");
+    println!("  tamaño del mundo guardado: {} KB con {} seres; cargarlo tarda {:.1} s", medio.len() / 1024, c.seres.len(), carga);
+    println!("  guardar, cargar y volver a guardar da los mismos bytes: {}", if igual_al_cargar { "sí" } else { "NO" });
+    println!("  {anos} años de corrido = {} años + guardar + cargar + {} años: {}", anos / 2, anos - anos / 2, if fin_a == fin_c { "IDÉNTICO, byte a byte" } else { "DISTINTO" });
+    println!("  huellas: {:016x} y {:016x}; materia igual: {}", mundo::huella(&fin_a), mundo::huella(&fin_c), a.materia() == c.materia());
+    let mut roto = medio.clone(); let k = roto.len() / 2; roto[k] ^= 1;
+    println!("  un archivo dañado en un solo bit se rechaza: {}; uno cortado a la mitad se rechaza: {}", mundo::Mundo::cargar(q, &roto).is_none(), mundo::Mundo::cargar(q, &medio[..medio.len() / 2]).is_none());
 }

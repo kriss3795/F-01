@@ -104,6 +104,13 @@ pub fn construir(c: &Cuerpo) -> Sistema {
 
 impl Sistema {
     pub fn conexiones(&self) -> usize { self.aristas.len() }
+    /// actividad de cada nodo en este instante (para guardar el mundo)
+    pub fn actividad(&self) -> &[i32] { &self.act }
+    /// repone actividad y aprendizaje al cargar un mundo guardado
+    pub fn reponer(&mut self, act: &[i32], plastico: &[i32]) -> bool {
+        if act.len() != self.act.len() || plastico.len() != self.plastico.len() { return false; }
+        self.act.copy_from_slice(act); self.plastico.copy_from_slice(plastico); true
+    }
     pub fn calmar(&mut self) { for a in &mut self.act { *a = 0; } }
 
     /// Un instante. `estimulo[sentido][lado]`: luz, sustancias, presión y calor, a izquierda y derecha.

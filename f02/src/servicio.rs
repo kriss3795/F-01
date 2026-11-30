@@ -1,0 +1,152 @@
+//! Etapa 8b de F-02: el mundo como servicio que no se detiene ni se reinicia solo.
+//!
+//! `f02 <semilla> vivir <carpeta> [segundos]`: retoma el mundo guardado en la carpeta, o lo crea
+//! una única vez si la carpeta está vacía. Si hay un mundo guardado y no se puede leer, se detiene
+//! y avisa: jamás crea uno nuevo encima.
+use crate::mundo::*;
+use crate::quimica::Quimica;
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::path::Path;
+
+/// Escribe un archivo entero o nada: primero a un temporal, lo asegura en disco y lo renombra.
+fn escribir(carpeta: &Path, nombre: &str, datos: &[u8]) -> std::io::Result<()> {
+    let tmp = carpeta.join(format!("{nombre}.tmp"));
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(datos)?;
+    f.sync_all()?;
+    std::fs::rename(tmp, carpeta.join(nombre))
+}
+
+fn js(t: &str) -> String {
+    let mut o = String::from("\"");
+    for c in t.chars() { match c { '"' => o += "\\\"", '\\' => o += "\\\\", '\n' => o += "\\n", c => o.push(c) } }
+    o + "\""
+}
+
+pub fn guardar_mundo(m: &Mundo, carpeta: &Path) -> std::io::Result<()> {
+    // el guardado anterior se conserva como respaldo
+    if carpeta.join("mundo.f02").exists() { let _ = std::fs::copy(carpeta.join("mundo.f02"), carpeta.join("mundo.ant")); }
+    escribir(carpeta, "mundo.f02", &m.guardar())
+}
+
+pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::Result<()> {
+    let (ano, dia) = (m.dia / DIAS_ANO, m.dia % DIAS_ANO);
+    let vivas: Vec<usize> = (0..m.especies.len()).filter(|&k| m.especies[k].muere.is_none()).collect();
+    let mut por_esp = vec![0u32; m.especies.len()];
+    let (mut celulas, mut moviles, mut tierra, mut adultos) = (0u64, 0u32, 0u32, 0u32);
+    let mut pob = vec![0u32; m.w * m.h];
+    for s in &m.seres {
+        let fi = &m.fichas[s.f as usize];
+        por_esp[fi.esp as usize] += 1;
+        celulas += fi.fen.celulas as u64;
+        moviles += (s.recorrido > 0) as u32;
+        adultos += (s.frac >= 1000) as u32;
+        let c = s.y as usize * m.w + s.x as usize;
+        pob[c] += 1;
+        tierra += (m.alt[c] >= 0) as u32;
+    }
+    let n = m.seres.len().max(1) as u64;
+    // estado.json
+    let c = &m.cuenta;
+    let estado = format!("{{\"mundo\":\"F-02\",\"dia_total\":{},\"ano\":{ano},\"dia\":{dia},\"seres\":{},\"adultos\":{adultos},\"genomas\":{},\"especies_vivas\":{},\"especies_total\":{},\"grupos\":{},\"celulas_promedio\":{},\"se_desplazan\":{moviles},\"en_tierra\":{tierra},\"nacidos\":{},\"de_dos_padres\":{},\"muertos_hambre\":{},\"muertos_edad\":{},\"tragados\":{},\"muertos_evento\":{},\"anos_por_dia_real\":{:.1}}}",
+        m.dia, m.seres.len(), m.fichas.iter().filter(|f| !f.adn.is_empty()).count(), vivas.len(), m.especies.len(), m.grupos.len(), celulas / n, c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_evento, anos_por_dia_real);
+    escribir(carpeta, "estado.json", estado.as_bytes())?;
+    // arbol.json
+    let mut a = String::from("{\"grupos\":[");
+    for (k, g) in m.grupos.iter().enumerate() {
+        let _ = write!(a, "{}{{\"id\":{k},\"nombre\":{},\"nace\":{},\"de\":{}}}", if k > 0 { "," } else { "" }, js(&g.nombre), g.nace / DIAS_ANO, g.de.map_or("null".to_string(), |d| d.to_string()));
+    }
+    a += "],\"especies\":[";
+    for (k, e) in m.especies.iter().enumerate() {
+        let tej: Vec<String> = e.tejidos.iter().map(|t| js(t)).collect();
+        let _ = write!(a, "{}{{\"id\":{k},\"nombre\":{},\"madre\":{},\"nace\":{},\"muere\":{},\"grupo\":{},\"vivos\":{},\"es\":{},\"tejidos\":[{}]}}", if k > 0 { "," } else { "" }, js(&e.nombre), e.madre.map_or("null".to_string(), |d| d.to_string()), e.nace / DIAS_ANO, e.muere.map_or("null".to_string(), |d| (d / DIAS_ANO).to_string()), e.grupo, por_esp[k], js(&e.plan.describir()), tej.join(","));
+    }
+    a += "]}";
+    escribir(carpeta, "arbol.json", a.as_bytes())?;
+    // mapa.json
+    let alt: Vec<String> = m.alt.iter().map(|v| v.to_string()).collect();
+    let pb: Vec<String> = pob.iter().map(|v| v.to_string()).collect();
+    let luz: Vec<String> = (0..m.w * m.h).map(|c| m.luz_c(c).to_string()).collect();
+    escribir(carpeta, "mapa.json", format!("{{\"w\":{},\"h\":{},\"dia\":{},\"altura\":[{}],\"seres\":[{}],\"luz\":[{}]}}", m.w, m.h, m.dia, alt.join(","), pb.join(","), luz.join(",")).as_bytes())?;
+    // cuerpos.json: una muestra de seres con su cuerpo real, célula por célula
+    let mut cu = String::from("[");
+    let salto = (m.seres.len() / 60).max(1);
+    let mut primero = true;
+    for s in m.seres.iter().step_by(salto) {
+        let fi = &m.fichas[s.f as usize];
+        let cel: Vec<String> = fi.cuerpo.pos.iter().enumerate().map(|(k, &(x, y))| format!("[{x},{y},{}]", fi.cuerpo.tipo[k])).collect();
+        let _ = write!(cu, "{}{{\"x\":{},\"y\":{},\"crecido\":{},\"edad\":{},\"especie\":{},\"nombre\":{},\"luz\":{},\"digiere\":{},\"gasta\":{},\"recorrido\":{},\"celulas\":[{}]}}", if primero { "" } else { "," }, s.x, s.y, s.frac, s.edad, fi.esp, js(&m.especies[fi.esp as usize].nombre), fi.fen.capta_luz, fi.fen.digiere, fi.fen.costo, s.recorrido, cel.join(","));
+        primero = false;
+    }
+    cu += "]";
+    escribir(carpeta, "cuerpos.json", cu.as_bytes())?;
+    // bitacora.txt: lo que pasó, para leer o copiar
+    let mut b = String::new();
+    let _ = writeln!(b, "BITÁCORA DE F-02\nAño {ano}, día {dia} (día {} desde el origen)\n", m.dia);
+    let _ = writeln!(b, "SERES VIVOS: {} ({adultos} adultos), {} células en promedio\nESPECIES VIVAS: {} de {} que han existido; GRUPOS: {}", m.seres.len(), celulas / n, vivas.len(), m.especies.len(), m.grupos.len());
+    let _ = writeln!(b, "SE DESPLAZAN POR SU PROPIO EMPUJE: {moviles}; EN TIERRA: {tierra}");
+    let _ = writeln!(b, "DESDE EL ORIGEN: {} nacidos ({} de dos padres); muertos: {} de hambre, {} de edad, {} tragados por otro, {} atacados, {} por eventos", c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_ataque, c.muertos_evento);
+    let _ = writeln!(b, "VELOCIDAD: {:.1} años del mundo por día real\n\nSUCESOS DEL PLANETA", anos_por_dia_real);
+    for (_, e) in &m.eventos { let _ = writeln!(b, "  {e}"); }
+    let _ = writeln!(b, "\nHITOS DE LA VIDA");
+    for (_, h) in &m.hitos { let _ = writeln!(b, "  {h}"); }
+    escribir(carpeta, "bitacora.txt", b.as_bytes())?;
+    // cronica.txt: el detalle de cada especie viva
+    let mut cr = String::new();
+    let _ = writeln!(cr, "CRÓNICA DE F-02 — año {ano}, día {dia}\n");
+    for (k, g) in m.grupos.iter().enumerate() {
+        let suyas: Vec<usize> = vivas.iter().copied().filter(|&e| m.especies[e].grupo as usize == k).collect();
+        if suyas.is_empty() { continue; }
+        let _ = writeln!(cr, "GRUPO: {} (desde el año {}{})", g.nombre, g.nace / DIAS_ANO, g.de.map_or(String::new(), |d| format!(", sale de {}", m.grupos[d as usize].nombre)));
+        for e in suyas {
+            let es = &m.especies[e];
+            let _ = writeln!(cr, "  {}: {} vivos; desde el año {}{}\n    es un {}\n    tejidos: {}", es.nombre, por_esp[e], es.nace / DIAS_ANO, es.madre.map_or(String::new(), |d| format!(", hija de {}", m.especies[d as usize].nombre)), es.plan.describir(), es.tejidos.join("; "));
+        }
+    }
+    escribir(carpeta, "cronica.txt", cr.as_bytes())
+}
+
+pub fn vivir(q: &Quimica) {
+    let carpeta = std::env::args().nth(3).unwrap_or_else(|| "mundo".to_string());
+    let limite: Option<u64> = std::env::args().nth(4).and_then(|s| s.parse().ok());
+    let carpeta = Path::new(&carpeta);
+    std::fs::create_dir_all(carpeta).expect("no se pudo crear la carpeta");
+    let (principal, respaldo) = (carpeta.join("mundo.f02"), carpeta.join("mundo.ant"));
+    let mut m = if principal.exists() || respaldo.exists() {
+        let leer = |p: &Path| std::fs::read(p).ok().and_then(|d| Mundo::cargar(q, &d));
+        match leer(&principal).or_else(|| { eprintln!("mundo.f02 no se pudo leer; se intenta el respaldo"); leer(&respaldo) }) {
+            Some(m) => { eprintln!("mundo retomado en el día {}", m.dia); m }
+            None => {
+                let _ = escribir(carpeta, "ALERTA.txt", "El mundo guardado no se puede leer. No se creó uno nuevo. Hace falta que Kriss decida.".as_bytes());
+                eprintln!("EL MUNDO GUARDADO NO SE PUEDE LEER. No se crea uno nuevo.");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        let f = crate::buscar_fundador(q, 12000);
+        let m = Mundo::nuevo(q, q.semilla, 48, 24, &f.adn, 300);
+        guardar_mundo(&m, carpeta).expect("no se pudo guardar el mundo recién creado");
+        let _ = escribir(carpeta, "nacimiento.txt", format!("F-02 nació con {} seres de {} células. Semilla {}.\n", m.seres.len(), f.cel, q.semilla).as_bytes());
+        eprintln!("mundo creado");
+        m
+    };
+    let inicio = std::time::Instant::now();
+    let (dia0, mut ultimo_exp, mut ultimo_guard) = (m.dia, std::time::Instant::now(), std::time::Instant::now());
+    loop {
+        if m.seres.is_empty() {
+            let _ = escribir(carpeta, "ALERTA.txt", format!("La vida se extinguió en el día {}. El mundo queda detenido; no se reinicia solo.", m.dia).as_bytes());
+            let _ = guardar_mundo(&m, carpeta);
+            let _ = exportar(&m, carpeta, 0.0);
+            eprintln!("extinción en el día {}", m.dia);
+            return;
+        }
+        m.un_dia();
+        let seg = inicio.elapsed().as_secs_f64().max(0.001);
+        let ritmo = (m.dia - dia0) as f64 / DIAS_ANO as f64 / seg * 86400.0;
+        let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l);
+        if fin || ultimo_exp.elapsed().as_secs() >= 30 { if let Err(e) = exportar(&m, carpeta, ritmo) { eprintln!("no se pudo exportar: {e}"); } ultimo_exp = std::time::Instant::now(); }
+        if fin || ultimo_guard.elapsed().as_secs() >= 300 { if let Err(e) = guardar_mundo(&m, carpeta) { eprintln!("no se pudo guardar: {e}"); } ultimo_guard = std::time::Instant::now(); }
+        if fin { eprintln!("detenido en el día {} por límite de tiempo", m.dia); return; }
+    }
+}
