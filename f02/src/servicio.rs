@@ -131,6 +131,8 @@ pub fn vivir(q: &Quimica) {
         eprintln!("mundo creado");
         m
     };
+    // la materia del mundo no puede cambiar nunca: se vigila en cada guardado
+    let materia = m.materia();
     let inicio = std::time::Instant::now();
     let (dia0, mut ultimo_exp, mut ultimo_guard) = (m.dia, std::time::Instant::now(), std::time::Instant::now());
     loop {
@@ -146,6 +148,11 @@ pub fn vivir(q: &Quimica) {
         let ritmo = (m.dia - dia0) as f64 / DIAS_ANO as f64 / seg * 86400.0;
         let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l);
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { if let Err(e) = exportar(&m, carpeta, ritmo) { eprintln!("no se pudo exportar: {e}"); } ultimo_exp = std::time::Instant::now(); }
+        if (fin || ultimo_guard.elapsed().as_secs() >= 300) && m.materia() != materia {
+            let _ = escribir(carpeta, "ALERTA.txt", format!("La materia del mundo cambió antes del día {}. El mundo queda detenido sin guardar este tramo; hace falta revisar.", m.dia).as_bytes());
+            eprintln!("LA MATERIA NO CUADRA en el día {}", m.dia);
+            std::process::exit(3);
+        }
         if fin || ultimo_guard.elapsed().as_secs() >= 300 { if let Err(e) = guardar_mundo(&m, carpeta) { eprintln!("no se pudo guardar: {e}"); } ultimo_guard = std::time::Instant::now(); }
         if fin { eprintln!("detenido en el día {} por límite de tiempo", m.dia); return; }
     }

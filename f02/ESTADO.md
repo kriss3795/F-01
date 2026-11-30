@@ -246,6 +246,18 @@ HALLAZGOS QUE NO SON ERRORES PERO HAY QUE DECIR:
 - La sombra por altura usa el lugar donde el ser empezó el día, no donde terminó (efecto mínimo).
 - La tierra es inalcanzable en la práctica: el agua no arrastra hacia tierra y nadie camina.
 
+### CHEQUEO COMPLETO, parte 2 (prueba larga) — 30 nov 2026
+`f02 36 vivir /tmp/largo` en 6 trozos con corte y retoma: 592 años, 2,4 millones de nacidos.
+Población 3.400-6.100, sin extinción ni explosión. Materia vigilada en cada guardado (ahora el
+servicio se detiene con ALERTA si cambia). 19 especies (8 vivas), 5 grupos; primera especie
+nueva con reglas normales en el año 190. Bolsillo (año 20), cavidad (40), desplazamiento
+propio común (305), vida en tierra (523 seres en el año 410). 2.569 crías de dos padres,
+492.163 tragados. Memoria 160-216 MB; archivo 11-17 MB; 27.000-69.000 años/día real aquí.
+EN CONTRA: el tamaño no crece (20 de 35 adultos con 1 célula en el año 544; máximo 25); la
+especie de 2 tejidos más exitosa se extinguió; todos viven de la luz.
+Informe para Kriss en el proyecto: "claude/F-02 informe de chequeo.md", con lo pedido punto por
+punto, las 18 lecciones y las opciones A-D. ESPERANDO SU DECISIÓN. No lanzar sin su sí.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
