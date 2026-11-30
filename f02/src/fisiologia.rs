@@ -68,7 +68,13 @@ impl Fenotipo {
 
 const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-pub fn analizar(c: &Cuerpo) -> Fenotipo {
+/// Rendimiento con tope: una célula tiene un tamaño finito, y doblar una proteína no dobla lo que rinde.
+fn tope(p: i64, maximo: i64, mitad: i64) -> i64 {
+    maximo * p / (p + mitad)
+}
+
+/// `largo_adn`: cada célula carga y copia el genoma entero, y eso cuesta.
+pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     let mut f = Fenotipo { celulas: c.pos.len(), ..Default::default() };
     if c.pos.is_empty() {
         return f;
@@ -158,22 +164,22 @@ pub fn analizar(c: &Cuerpo) -> Fenotipo {
     let centro2 = (x0 + x1) as i32;
     for (k, cel) in c.celulas.iter().enumerate() {
         let p = |i: usize| cel[i].max(0) as i64;
-        f.costo += 60 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 400;
+        f.costo += 30 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
         if dist[k] > 8 {
             f.asfixiadas += 1;
             continue;
         }
         let (x, y) = c.pos[k];
         if expuesta[k] > 0 {
-            f.capta_luz += p(F_LUZ) / 6;
-            f.digiere += p(F_ROMPE) * (1000 + p(F_SECRETA)) / 1000 * expuesta[k] as i64 / 8;
+            f.capta_luz += tope(p(F_LUZ), 600, 3000);
+            f.digiere += tope(p(F_ROMPE), 1600, 1600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
             coraza += p(F_RIGIDEZ);
             f.toxina += p(F_TOXINA);
             for s in 0..4 { f.sentidos[s] += p(4 + s); }
             let propios = VEC.iter().filter(|(dx, dy)| en(x as i32 + dx, y as i32 + dy) && c.grilla[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize] != 0).count();
             if propios <= 1 { f.pinchos += p(F_RIGIDEZ); }
         }
-        f.empuje += p(F_CONTRAE);
+        f.empuje += tope(p(F_CONTRAE), 3000, 3000);
         f.reserva += p(F_ALMACENA);
         f.nervio += p(F_NERVIO);
         if y as usize == LADO - 1 { f.anclaje += p(F_ADHIERE) * 2; }

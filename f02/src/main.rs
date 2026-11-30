@@ -1,6 +1,7 @@
 mod azar;
 mod cuerpo;
 mod fisiologia;
+mod herencia;
 mod quimica;
 use azar::Azar;
 use quimica::*;
@@ -97,7 +98,7 @@ fn prueba_vida(q: &Quimica) {
         let c = desarrollar(&leer_genoma(q, &adn));
         if c.pos.len() < 4 { continue; }
         cuerpos += 1;
-        let f = analizar(&c);
+        let f = analizar(&c, adn.len());
         if f.asfixiadas > 0 { asf += 1 }
         if f.bolsillos > 0 { bols += 1 }
         if f.cavidades > 0 { cav += 1 }
@@ -121,7 +122,7 @@ fn prueba_vida(q: &Quimica) {
             let mut m = adn.clone();
             let k = r.hasta(m.len() as u32) as usize;
             m[k] = (m[k] + 1 + r.hasta(3) as u8) % 4;
-            let f = analizar(&desarrollar(&leer_genoma(q, &m)));
+            let f = analizar(&desarrollar(&leer_genoma(q, &m)), m.len());
             total += 1;
             if !f.viable() { muere += 1 } else if (f.balance() - bal).abs() * 50 <= bal.abs() { igual += 1 } else if f.balance() > *bal { mejor += 1 } else { peor += 1 }
         }
@@ -142,7 +143,7 @@ fn prueba_vida(q: &Quimica) {
     vivos.sort_by_key(|v| std::cmp::Reverse(v.0));
     for (k, (_, adn)) in vivos.iter().take(2).enumerate() {
         let c = desarrollar(&leer_genoma(q, adn));
-        let f = analizar(&c);
+        let f = analizar(&c, adn.len());
         println!("  ser {}: {} células, {} tipos, {}. Capta de la luz {}, digiere {}, gasta {}. Coraza {}, toxina {}, nervio {}, velocidad {}.\n{}", k + 1, f.celulas, c.tipos, f.modo(), f.capta_luz, f.digiere, f.costo, f.coraza, f.toxina, f.nervio, f.velocidad(), c.dibujo());
     }
 }
@@ -150,6 +151,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("evo") { prueba_evo(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vida") { prueba_vida(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("diag") { diag(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("cuerpos") { prueba_cuerpos(&q); return; }
@@ -240,4 +242,124 @@ pub fn diag(q: &Quimica) {
     }
     copia.sort(); fis.sort(); firma.sort();
     println!("copia p10 {} p50 {} p90 {} p99 {} | fisico p50 {} p90 {} | firma p50 {} p90 {} | red {:.1} senales {:.1} por genoma", copia[30], copia[150], copia[270], copia[297], fis[fis.len()/2], fis[fis.len()*9/10], firma[firma.len()/2], firma[firma.len()*9/10], red as f64 / 300.0, sen as f64 / 300.0);
+}
+
+struct Ind {
+    adn: Vec<u8>,
+    bal: i64,
+    viable: bool,
+    cel: usize,
+    tipos: usize,
+    genes: usize,
+    fid: i64,
+    forma: String,
+    vel: i64,
+}
+
+fn individuo(q: &Quimica, adn: Vec<u8>) -> Ind {
+    let g = cuerpo::leer_genoma(q, &adn);
+    let c = cuerpo::desarrollar(&g);
+    let f = fisiologia::analizar(&c, adn.len());
+    let rp = herencia::reproduccion(&c, f.cavidades);
+    Ind { bal: f.balance(), viable: f.viable(), cel: f.celulas, tipos: c.tipos, genes: g.genes.len(), fid: rp.fidelidad, forma: c.dibujo(), vel: f.velocidad(), adn }
+}
+
+/// Evolución de laboratorio: población fija, cada cría sale de un padre (o de dos) con errores de copia.
+fn laboratorio(q: &Quimica, fundador: &[u8], semilla: u64, seleccion: bool, gens: usize, n: usize, hablar: bool) -> Vec<Ind> {
+    let mut r = Azar::nuevo(semilla);
+    let mut pob: Vec<Ind> = (0..n).map(|_| individuo(q, fundador.to_vec())).collect();
+    let mut cambios = [0u32; 8];
+    let (mut cruces, mut cruces_fallidos) = (0u32, 0u32);
+    for g in 0..=gens {
+        if hablar && (g % (gens / 8).max(1) == 0) {
+            let v: Vec<&Ind> = pob.iter().filter(|i| i.viable).collect();
+            let m = v.len().max(1) as i64;
+            let formas: std::collections::HashSet<&str> = v.iter().map(|i| i.forma.as_str()).collect();
+            println!("    gen {g:>4}: viables {:>3}/{n}; balance medio {:>6}, mejor {:>6}; células {:>3} (máx {}); tipos de célula máx {}; genes {:>3}; ADN {:>5}; formas {}; se mueven {}",
+                v.len(), v.iter().map(|i| i.bal).sum::<i64>() / m, v.iter().map(|i| i.bal).max().unwrap_or(0),
+                v.iter().map(|i| i.cel as i64).sum::<i64>() / m, v.iter().map(|i| i.cel).max().unwrap_or(0), v.iter().map(|i| i.tipos).max().unwrap_or(0),
+                v.iter().map(|i| i.genes as i64).sum::<i64>() / m, v.iter().map(|i| i.adn.len() as i64).sum::<i64>() / m, formas.len(), v.iter().filter(|i| i.vel > 20).count());
+        }
+        if g == gens { break; }
+        let vivos: Vec<usize> = (0..n).filter(|&i| pob[i].viable).collect();
+        if vivos.is_empty() { if hablar { println!("    extinción en la generación {g}"); } break; }
+        let elegir = |r: &mut Azar| -> usize {
+            let mut m = vivos[r.hasta(vivos.len() as u32) as usize];
+            if seleccion {
+                for _ in 0..2 {
+                    let o = vivos[r.hasta(vivos.len() as u32) as usize];
+                    if pob[o].bal > pob[m].bal { m = o; }
+                }
+            }
+            m
+        };
+        let mut nueva = Vec::with_capacity(n);
+        for _ in 0..n {
+            let p = elegir(&mut r);
+            let mut adn = pob[p].adn.clone();
+            if r.prob(1, 4) {
+                let o = elegir(&mut r);
+                cruces += 1;
+                match herencia::recombinar(&pob[p].adn, &pob[o].adn, &mut r) { Some(h) => adn = h, None => cruces_fallidos += 1 }
+            }
+            let c = herencia::mutar(&mut adn, &mut r, pob[p].fid);
+            for k in 0..8 { cambios[k] += c[k]; }
+            nueva.push(individuo(q, adn));
+        }
+        pob = nueva;
+    }
+    if hablar {
+        let lista: Vec<String> = (0..8).map(|k| format!("{} {}", herencia::NOMBRES_CAMBIO[k], cambios[k])).collect();
+        println!("    cambios ocurridos: {}", lista.join(", "));
+        println!("    cruces entre dos padres: {cruces}, sin punto de cruce: {cruces_fallidos}");
+    }
+    pob
+}
+
+fn prueba_evo(q: &Quimica) {
+    let gens: usize = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(200);
+    let n = 150;
+    let mut r = Azar::nuevo(2026);
+    // el ser inicial no se diseña: se busca entre genomas al azar
+    let mut candidatos: Vec<Ind> = Vec::new();
+    let mut probados = 0;
+    while candidatos.len() < 4 && probados < 20000 {
+        probados += 1;
+        let i = individuo(q, (0..9000).map(|_| r.hasta(4) as u8).collect());
+        if i.viable { candidatos.push(i); }
+    }
+    candidatos.sort_by_key(|i| i.cel);
+    println!("\nEVOLUCIÓN DE LABORATORIO\n  genomas al azar probados hasta hallar {} viables: {probados}", candidatos.len());
+    let f = &candidatos[0];
+    println!("  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
+    let t = std::time::Instant::now();
+    println!("  con selección (se reproduce más quien mejor balance tiene), {gens} generaciones, {n} individuos:");
+    let a = laboratorio(q, &f.adn, 1, true, gens, n, true);
+    println!("  sin selección (se reproduce cualquiera que viva): control");
+    let _ = laboratorio(q, &f.adn, 1, false, gens, n, true);
+    println!("  otro linaje con selección, separado del primero:");
+    let b = laboratorio(q, &f.adn, 2, true, gens, n, true);
+    println!("  tiempo total: {:.0} s", t.elapsed().as_secs_f64());
+    let mejor = a.iter().filter(|i| i.viable).max_by_key(|i| i.bal);
+    if let Some(m) = mejor { println!("  el mejor del primer linaje: {} células, {} tipos, {} genes, balance {}\n{}", m.cel, m.tipos, m.genes, m.bal, m.forma); }
+    // ¿aparece sola la barrera entre linajes?
+    let cruzar = |x: &[Ind], y: &[Ind], r: &mut Azar| -> (u32, u32, u32) {
+        let (vx, vy): (Vec<&Ind>, Vec<&Ind>) = (x.iter().filter(|i| i.viable).collect(), y.iter().filter(|i| i.viable).collect());
+        let (mut sin, mut muere, mut vive) = (0, 0, 0);
+        if vx.is_empty() || vy.is_empty() { return (0, 0, 0); }
+        for _ in 0..300 {
+            let (p, o) = (vx[r.hasta(vx.len() as u32) as usize], vy[r.hasta(vy.len() as u32) as usize]);
+            match herencia::recombinar(&p.adn, &o.adn, r) {
+                None => sin += 1,
+                Some(h) => if individuo(q, h).viable { vive += 1 } else { muere += 1 },
+            }
+        }
+        (sin, muere, vive)
+    };
+    let (s1, m1, v1) = cruzar(&a, &a, &mut r);
+    let (s2, m2, v2) = cruzar(&a, &b, &mut r);
+    let (s3, m3, v3) = cruzar(&candidatos[..1], &candidatos[1..], &mut r);
+    println!("  300 cruces dentro de un linaje: cría viable {v1}, cría inviable {m1}, no hay cruce posible {s1}");
+    println!("  300 cruces entre los dos linajes separados: cría viable {v2}, inviable {m2}, sin cruce {s2}");
+    println!("  300 cruces entre seres sin parentesco: cría viable {v3}, inviable {m3}, sin cruce {s3}");
 }

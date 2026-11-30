@@ -51,10 +51,27 @@ Pendiente de esta etapa: es un análisis del cuerpo, no un metabolismo corriendo
 llega con el planeta (etapa 7). Las constantes de energía (costo por célula, rendimiento de luz y
 digestión) están puestas a ojo y hay que calibrarlas cuando exista la ecología.
 
+### Etapa 5: herencia (src/herencia.rs) — hecha y medida
+Copia con errores: base cambiada, inserción y borrado cortos, tramo duplicado, perdido, invertido,
+trasladado, y genoma duplicado. La tasa depende del propio ser (cuánto copia y repara su ADN).
+Mezcla de dos genomas cruzando donde las secuencias coinciden (14 bases iguales): si divergieron
+demasiado no hay cruce. Reproducción sin modos: cantidades continuas (fidelidad, reserva por cría,
+cohesión, si puede retener a la cría, señales que emite) y reconocimiento químico entre gametos.
+Corrección a la etapa 4: el rendimiento de cada célula ahora tiene tope y cada célula paga por el
+largo del genoma (sin eso la energía crecía sin límite duplicando genes: 4 -> 430.000).
+Probar con: ./target/release/f02 36 evo 120
+Medido (120 generaciones, 150 individuos, ser inicial de 4 células hallado entre 5.203 genomas al azar):
+- con selección: balance medio 24 -> 2.010 (linaje 1) y 24 -> 4.142 (linaje 2); cuerpos de 4 a
+  15 y 39 células; genes 30 -> 42 y 50; hasta 22 formas distintas a la vez.
+- sin selección (control): balance 24 -> 59, cuerpos siguen de 4 células.
+- cruces: dentro de un linaje 299 de 300 crías viables; entre los dos linajes separados 240
+  viables, 22 inviables, 38 sin cruce posible; entre seres sin parentesco 0 de 300.
+No logrado: los tipos de célula siguen en 2 o 3 y casi nadie se mueve; con esta prueba solo se
+premia la energía, así que no hay presión para otra cosa. Verificar de nuevo con la ecología.
+Los actos de reproducción en el tiempo (cuándo, con quién, cuidar) dependen de las etapas 6 y 7.
+
 ## Falta (en este orden)
 
-5. Reproducción, crianza y cortejo por actos básicos. Herencia: mutación de una base, inserción,
-   borrado, duplicación de genes, inversión, traslado, duplicación del genoma. Recombinación.
 6. Sistema nervioso desde el tejido conductor; aprendizaje que no se hereda.
 7. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
@@ -62,6 +79,13 @@ digestión) están puestas a ojo y hay que calibrarlas cuando exista la ecologí
    viables (pocas células, tres o cuatro tipos).
 10. Pruebas largas (500 años del mundo, materia exacta, velocidad, mismo resultado en servidor) y
     lanzamiento único.
+
+## Exigencia de Kriss antes del lanzamiento (30 nov 2026)
+"Antes de hacer la última publicación y publicar el mundo entero, haz un chequeo completo,
+extenso, a morir, de todo y cada una de las partes." La etapa 10 no se da por hecha sin revisar
+una por una: química, cuerpos, fisiología, herencia, nervios, planeta, especies, cronista, visor,
+materia exacta, selección natural y no Lamarck, mismo resultado en el servidor, las 18 lecciones
+de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes de lanzar.
 
 ## Pendientes conocidos
 - Los tipos de célula hoy llegan a 3 en genomas al azar; más tipos dependen de que las señales

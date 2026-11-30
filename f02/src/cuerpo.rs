@@ -88,6 +88,8 @@ pub struct Cuerpo {
     /// superficie química de lo que el cuerpo usa para digerir, y de aquello de lo que está hecho
     pub firma_digestiva: [i64; N_FIRMA],
     pub firma_material: [i64; N_FIRMA],
+    /// superficie química con la que reconoce lo propio y lo ajeno
+    pub firma_reconoce: [i64; N_FIRMA],
 }
 
 const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -226,7 +228,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
     let (pos, expr) = (pos2, expr2);
     let mut celulas = Vec::with_capacity(pos.len());
     let mut tipo = Vec::with_capacity(pos.len());
-    let (mut atomos, mut f_dig, mut f_mat) = ([0u64; N_ELEM], [0i64; N_FIRMA], [0i64; N_FIRMA]);
+    let (mut atomos, mut f_dig, mut f_mat, mut f_rec) = ([0u64; N_ELEM], [0i64; N_FIRMA], [0i64; N_FIRMA], [0i64; N_FIRMA]);
     // dos células son del mismo tipo si lo que hacen se parece (menos de un 30% de diferencia)
     let mut vistos: Vec<[i32; N_FUN]> = Vec::new();
     for e in &expr {
@@ -242,8 +244,10 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
                 }
                 // lo que rompe moléculas define con qué puede alimentarse; lo abundante define de qué está hecho
                 let rompe = pr.funcion[16].max(0) as i64;
+                let reconoce = pr.funcion[32].max(0) as i64;
                 for q in 0..N_FIRMA {
                     f_dig[q] += e[k] as i64 * rompe / 1000 * pr.firma[q] as i64;
+                    f_rec[q] += e[k] as i64 * reconoce / 1000 * pr.firma[q] as i64;
                     f_mat[q] += e[k] as i64 * pr.largo as i64 / 100 * pr.firma[q] as i64;
                 }
             }
@@ -261,7 +265,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
         celulas.push(fc);
         tipo.push(t as u8);
     }
-    Cuerpo { grilla, celulas, pos, tipo, tipos: vistos.len(), atomos, firma_digestiva: f_dig, firma_material: f_mat }
+    Cuerpo { grilla, celulas, pos, tipo, tipos: vistos.len(), atomos, firma_digestiva: f_dig, firma_material: f_mat, firma_reconoce: f_rec }
 }
 
 /// Cuánto puede aprovechar un ser al comerse a otro, de 0 a 1000: depende de si lo que usa para
