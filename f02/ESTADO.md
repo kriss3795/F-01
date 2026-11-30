@@ -119,9 +119,31 @@ Sigue sin lograrse: tipos de célula máximo 2; ninguna cría de dos padres (cas
 células reproductoras); nadie vive principalmente de digerir. 0,2 años por segundo con 4.000
 seres: el desarrollo del cuerpo de cada recién nacido domina el tiempo (optimizar en 7c/10).
 
+### Etapa 7c: velocidad, relieve y eventos — verificada; la complejidad sigue corta
+Velocidad: el 75% del tiempo se iba en plegar proteínas al leer cada genoma. Ahora hay memoria
+de proteínas ya plegadas (tope 40.000, se vacía al llenarse). Mismo resultado byte a byte
+(misma suma de control de la salida de `mundo 10`) y 3,3 veces más rápido (33 s -> 10 s).
+Relieve: cada lugar tiene altura (mar somero de base, fosas y tierras al azar; 315 de 1.152
+lugares son tierra). La luz baja con la profundidad; en tierra hay que aguantar la sequedad y
+el agua no arrastra; la altura enfría. Eventos al azar del mundo: erupción (mata en un radio y
+levanta el fondo), meteorito (mata en radio mayor y deja un año de penumbra REGIONAL),
+glaciación (20 a 40 años más fríos). Ninguno crea ni destruye materia.
+Error corregido: la penumbra global del meteorito extinguía el mundo entero; ahora es regional.
+Probar con: ./target/release/f02 36 mundo 150      (4º argumento = multiplicar eventos)
+Medido: con eventos 20 veces más frecuentes (32 en 30 años) el mundo sobrevive y la materia
+cuadra. Corrida normal de 150 años: 239.853 nacidos, población estable ~1.400, 7 eventos;
+cuerpos de 10 a 39 células: de 2 a 699; promedio 7 células; hasta 48 formas a la vez; 0,74
+años por segundo (ahora domina desarrollar cuerpos, que son más grandes: 109 de 203 s).
+NO aparece en 150 años: más de 2 tipos de célula; crías de dos padres (ningún ser tiene células
+que copien ADN lo bastante como para soltarlas); seres que vivan de digerir; vida en tierra.
+Los que se mueven aparecen y desaparecen (0 a 50).
+
 ## Falta (en este orden)
 
-7c. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
+7d. Investigar si lo que no aparece es alcanzable: cuántas mutaciones separan a la población
+   actual de tener células reproductoras, digerir o un tercer tipo de célula; si un linaje que ya
+   lo tiene (hallado al azar) gana o pierde al sembrarlo en una prueba de laboratorio; corregir las
+   reglas que lo impidan sin premiar nada a mano. Optimizar el desarrollo del cuerpo.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).

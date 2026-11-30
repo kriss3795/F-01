@@ -34,6 +34,8 @@ pub struct Quimica {
     pub atomos: [[u8; N_ELEM]; N_AA],
     det: Vec<Detector>,
     firma: [[i32; N_FUN]; N_FIRMA],
+    /// proteínas ya plegadas: plegar es caro y casi todos los genes de una cría son los del padre
+    memoria: std::cell::RefCell<std::collections::HashMap<Vec<u8>, Proteina>>,
 }
 
 struct Detector {
@@ -92,7 +94,7 @@ impl Quimica {
                 }
             }
         }
-        let mut q = Quimica { semilla, aa, atomos, det: Vec::new(), firma: [[0; N_FUN]; N_FIRMA] };
+        let mut q = Quimica { semilla, aa, atomos, det: Vec::new(), firma: [[0; N_FUN]; N_FIRMA], memoria: Default::default() };
         // Detectores de dominios: cada uno mira tramos de 6 aminoácidos y responde a un patrón de propiedades.
         for _ in 0..N_DET {
             let mut d = Detector { prop: [[0; 4]; VENTANA], peso: [[0; 4]; VENTANA], umbral: 0, techo: 1, efecto: [(0, 0); 3], tabla: [[0; N_AA]; VENTANA] };
@@ -157,6 +159,15 @@ impl Quimica {
 
     /// Pliega una cadena de aminoácidos: calcula qué sabe hacer.
     pub fn plegar(&self, sec: &[u8]) -> Proteina {
+        if let Some(p) = self.memoria.borrow().get(sec) { return p.clone(); }
+        let p = self.plegar_de_cero(sec);
+        let mut m = self.memoria.borrow_mut();
+        if m.len() >= 40_000 { m.clear(); } // tope de memoria; no cambia ningún resultado
+        m.insert(sec.to_vec(), p.clone());
+        p
+    }
+
+    fn plegar_de_cero(&self, sec: &[u8]) -> Proteina {
         let n = sec.len();
         let mut pr = Proteina { largo: n, funcion: [0; N_FUN], firma: [0; N_FIRMA], atomos: [0; N_ELEM], dominios: 0 };
         if n == 0 {

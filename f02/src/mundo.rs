@@ -22,6 +22,7 @@ pub struct Ficha {
     pub genes: usize,
     tol_frio: i64,
     tol_calor: i64,
+    tol_seco: i64,
     tope_e: i64,
     /// la cría nace como una sola célula: estos son sus átomos y su energía al nacer
     prop: [u64; N_ELEM],
@@ -55,6 +56,7 @@ pub struct Cuenta {
     pub muertos_hambre: u64,
     pub muertos_edad: u64,
     pub muertos_ataque: u64,
+    pub muertos_evento: u64,
     pub tragados: u64,
     pub concepciones_fallidas: u64,
     pub pasos: u64,
@@ -75,6 +77,16 @@ pub struct Mundo<'a> {
     r: Azar,
     pub dia: u64,
     pub cuenta: Cuenta,
+    /// tiempo gastado en leer genomas, desarrollar cuerpos y analizarlos (solo para medir)
+    pub reloj: [std::time::Duration; 3],
+    /// altura de cada lugar: negativa es profundidad bajo el agua, positiva es tierra
+    pub alt: Vec<i16>,
+    hielo_hasta: u64,
+    polvo_hasta: u64,
+    polvo_en: (i64, i64),
+    /// cuántas veces más frecuentes son los eventos (1 = normal; solo se sube para probar)
+    pub ritmo_eventos: u32,
+    pub eventos: Vec<(u64, String)>,
     ocup: Vec<Vec<u32>>,
 }
 
@@ -94,7 +106,17 @@ fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
 impl<'a> Mundo<'a> {
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundador: &[u8], cuantos: usize) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), ocup: vec![Vec::new(); w * h] };
+        // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
+        for _ in 0..14 {
+            let (cx, cy, rad) = (m.r.hasta(w as u32) as i64, m.r.hasta(h as u32) as i64, m.r.entre(3, 9) as i64);
+            let alto = m.r.entre(150, 520) as i64 * if m.r.prob(3, 5) { 1 } else { -1 };
+            for y in 0..h as i64 { for x in 0..w as i64 {
+                let dx = (x - cx).abs().min(w as i64 - (x - cx).abs());
+                let d2 = dx * dx + (y - cy) * (y - cy);
+                if d2 < rad * rad { let c = y as usize * w + x as usize; m.alt[c] = (m.alt[c] as i64 + alto * (rad * rad - d2) / (rad * rad)).clamp(-800, 400) as i16; }
+            } }
+        }
         let f = m.ficha(fundador.to_vec()).expect("el ser inicial no forma cuerpo");
         let base = m.fichas[f as usize].cuerpo.atomos;
         for c in 0..w * h {
@@ -105,7 +127,7 @@ impl<'a> Mundo<'a> {
         for _ in 0..cuantos {
             let (x, y) = (m.r.hasta(w as u32) as usize, h / 3 + m.r.hasta((h / 3).max(1) as u32) as usize);
             let c = y * w + x;
-            if (0..N_ELEM).any(|e| m.suelo[c][e] < base[e]) { continue; }
+            if m.alt[c] >= 0 || m.alt[c] < -350 || (0..N_ELEM).any(|e| m.suelo[c][e] < base[e]) { continue; }
             for e in 0..N_ELEM { m.suelo[c][e] -= base[e]; }
             m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2, base);
         }
@@ -114,17 +136,22 @@ impl<'a> Mundo<'a> {
 
     fn ficha(&mut self, adn: Vec<u8>) -> Option<u32> {
         if let Some(&i) = self.mapa.get(&adn) { return Some(i); }
+        let t0 = std::time::Instant::now();
         let g = leer_genoma(self.q, &adn);
+        let t1 = std::time::Instant::now();
         let cuerpo = desarrollar(&g);
+        let t2 = std::time::Instant::now();
+        self.reloj[0] += t1 - t0; self.reloj[1] += t2 - t1;
         if cuerpo.pos.is_empty() { return None; }
         let fen = analizar(&cuerpo, adn.len());
         let rep = reproduccion(&cuerpo, fen.cavidades);
         let sis = construir(&cuerpo);
+        self.reloj[2] += t2.elapsed();
         let n = cuerpo.celulas.len() as i64;
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
         self.mapa.insert(adn, i);
         Some(i)
@@ -179,6 +206,22 @@ impl<'a> Mundo<'a> {
     pub fn luz(&self, y: usize) -> i64 {
         let (lat, sur, est) = self.clima(y);
         (1600 - lat * 11 / 10 + sur * est * lat / 2500).max(0)
+    }
+    /// luz que llega al fondo de un lugar: el agua profunda la apaga; el polvo de un impacto, también
+    pub fn luz_c(&self, c: usize) -> i64 {
+        let mut l = self.luz(c / self.w);
+        let a = self.alt[c] as i64;
+        if a < 0 { l = l * 1000 / (1000 - a * 2); }
+        if self.dia < self.polvo_hasta {
+            // la penumbra de un impacto cubre una región, no el mundo entero: siempre queda refugio
+            let (x, y) = ((c % self.w) as i64, (c / self.w) as i64);
+            let dx = (x - self.polvo_en.0).abs().min(self.w as i64 - (x - self.polvo_en.0).abs());
+            if dx * dx + (y - self.polvo_en.1) * (y - self.polvo_en.1) <= 144 { l /= 2; }
+        }
+        l
+    }
+    pub fn temp_c(&self, c: usize) -> i64 {
+        self.temp(c / self.w) - (self.alt[c] as i64).max(0) / 3 - if self.dia < self.hielo_hasta { 150 } else { 0 }
     }
     pub fn temp(&self, y: usize) -> i64 {
         let (lat, sur, est) = self.clima(y);
@@ -245,10 +288,10 @@ impl<'a> Mundo<'a> {
                 let (ix, iy) = self.vecina(x, y, rumbo + 3);
                 let (dx, dy) = self.vecina(x, y, rumbo + 1);
                 let (ci, cd) = (iy * w + ix, dy * w + dx);
-                let est = [[self.luz(iy).min(1600) as i32 * 5 / 8, self.luz(dy).min(1600) as i32 * 5 / 8],
+                let est = [[self.luz_c(ci).min(1600) as i32 * 5 / 8, self.luz_c(cd).min(1600) as i32 * 5 / 8],
                     [(self.restos_e[ci] / 4).clamp(0, 1000) as i32, (self.restos_e[cd] / 4).clamp(0, 1000) as i32],
                     [(self.ocup[ci].len() as i32 * 100).min(1000), (self.ocup[cd].len() as i32 * 100).min(1000)],
-                    [self.temp(iy).clamp(0, 1000) as i32, self.temp(dy).clamp(0, 1000) as i32]];
+                    [self.temp_c(ci).clamp(0, 1000) as i32, self.temp_c(cd).clamp(0, 1000) as i32]];
                 let premio = self.seres[i].premio;
                 sal = self.seres[i].sis.paso(&est, premio);
                 self.cuenta.pasos += 1;
@@ -272,18 +315,21 @@ impl<'a> Mundo<'a> {
                 }
             }
             // quien no se agarra al fondo puede ser arrastrado por el agua
-            if self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
+            let aqui = self.seres[i].y as usize * w + self.seres[i].x as usize;
+            if self.alt[aqui] < 0 && self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
                 let d = self.r.hasta(4) as u8;
                 let (nx, ny) = self.vecina(self.seres[i].x as usize, self.seres[i].y as usize, d);
-                let s = &mut self.seres[i];
-                s.x = nx as u16; s.y = ny as u16;
+                if self.alt[ny * w + nx] < 0 {
+                    let s = &mut self.seres[i];
+                    s.x = nx as u16; s.y = ny as u16;
+                }
             }
             let (x, y) = (self.seres[i].x as usize, self.seres[i].y as usize);
             let c2 = y * w + x;
             // 3. energía: luz (compartida con quienes están en el mismo lugar) y digestión de restos
             let fen = &self.fichas[f].fen;
             let sombra: i64 = (1..=LADO).map(|a| if a >= fen.alto { capta[c][a] } else { capta[c][a] / 4 }).sum();
-            let mut gana = fen.capta_luz * frac / 1000 * self.luz(y) / 1000 * 3000 / (3000 + sombra);
+            let mut gana = fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * 3000 / (3000 + sombra);
             if fen.digiere > 0 && self.restos_e[c2] > 0 {
                 let d = encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]);
                 let come = (fen.digiere * frac / 1000 * d / 1000).min(self.restos_e[c2]);
@@ -337,8 +383,10 @@ impl<'a> Mundo<'a> {
             }
             // 5. gasto: vivir, pensar, moverse, y aguantar frío o calor para los que no está hecho
             let fi = &self.fichas[f];
-            let t = self.temp(y);
-            let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0);
+            let t = self.temp_c(c2);
+            // fuera del agua hay que aguantar la sequedad
+            let seco = if self.alt[c2] >= 0 { (300 - fi.tol_seco / 4).max(0) } else { 0 };
+            let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0) + seco;
             let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 + (sal.gasto + gasto_mov) * frac / 1000;
             let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
             {
@@ -397,7 +445,7 @@ impl<'a> Mundo<'a> {
         // nacimientos y limpieza
         for (k, x, y, e, at) in nacen {
             // la cría sale a la deriva: la mitad de las veces el agua la lleva a un lugar vecino
-            let (x, y) = if self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; self.vecina(x, y, d) } else { (x, y) };
+            let (x, y) = if self.alt[y * self.w + x] < 0 && self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; let (nx, ny) = self.vecina(x, y, d); if self.alt[ny * self.w + nx] < 0 { (nx, ny) } else { (x, y) } } else { (x, y) };
             self.nacer(k, x, y, e, at);
             self.soltar(k); // la referencia que guardaba el padre
             self.cuenta.nacidos += 1;
@@ -416,5 +464,55 @@ impl<'a> Mundo<'a> {
             for k in 0..N_FIRMA { self.restos_firma[c][k] -= self.restos_firma[c][k] / 50; }
         }
         self.dia += 1;
+        if self.dia % DIAS_ANO == 0 { self.eventos_del_ano(); }
+    }
+
+    /// Mata a todo lo que hay en un radio; su materia queda como restos en el mismo lugar.
+    fn arrasar(&mut self, cx: usize, cy: usize, radio: i64) -> u64 {
+        let mut n = 0;
+        for i in 0..self.seres.len() {
+            let (x, y) = (self.seres[i].x as i64, self.seres[i].y as i64);
+            let dx = (x - cx as i64).abs().min(self.w as i64 - (x - cx as i64).abs());
+            if self.seres[i].vivo && dx * dx + (y - cy as i64) * (y - cy as i64) <= radio * radio { self.morir(i); n += 1; }
+        }
+        let mut i = 0;
+        while i < self.seres.len() {
+            if self.seres[i].vivo { i += 1; continue; }
+            let s = self.seres.swap_remove(i);
+            if let Some(k) = s.cria { self.soltar(k); }
+            self.soltar(s.f);
+        }
+        self.cuenta.muertos_evento += n;
+        n
+    }
+
+    /// Sucesos que nadie decide: salen del azar del mundo. No crean ni destruyen materia.
+    fn eventos_del_ano(&mut self) {
+        let (w, h, k) = (self.w, self.h, self.ritmo_eventos);
+        let ano = self.dia / DIAS_ANO;
+        if self.r.prob(k, 20) {
+            let (x, y) = (self.r.hasta(w as u32) as usize, self.r.hasta(h as u32) as usize);
+            let n = self.arrasar(x, y, 2);
+            for dy in -2i64..=2 { for dx in -2i64..=2 {
+                let (nx, ny) = ((x as i64 + dx).rem_euclid(w as i64) as usize, (y as i64 + dy).clamp(0, h as i64 - 1) as usize);
+                let sube = 300 - 70 * (dx * dx + dy * dy);
+                if sube > 0 { let c = ny * w + nx; self.alt[c] = (self.alt[c] as i64 + sube).min(400) as i16; }
+            } }
+            self.eventos.push((self.dia, format!("año {ano}: erupción en ({x},{y}); el fondo sube; {n} muertos")));
+        }
+        if self.r.prob(k, 400) {
+            let (x, y) = (self.r.hasta(w as u32) as usize, self.r.hasta(h as u32) as usize);
+            let n = self.arrasar(x, y, 6);
+            let c = y * w + x;
+            self.alt[c] = (self.alt[c] as i64 - 250).max(-800) as i16;
+            self.polvo_hasta = self.dia + DIAS_ANO;
+            self.polvo_en = (x as i64, y as i64);
+            self.eventos.push((self.dia, format!("año {ano}: impacto de un meteorito en ({x},{y}); {n} muertos; un año de penumbra en la región")));
+        }
+        if self.dia >= self.hielo_hasta && self.r.prob(k, 150) {
+            let dura = self.r.entre(20, 40) as u64;
+            self.hielo_hasta = self.dia + dura * DIAS_ANO;
+            self.eventos.push((self.dia, format!("año {ano}: empieza una glaciación de {dura} años")));
+        }
     }
 }

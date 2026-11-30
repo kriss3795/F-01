@@ -472,7 +472,9 @@ fn prueba_mundo(q: &Quimica) {
     let f = buscar_fundador(q, 12000);
     println!("\nMUNDO\n  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
     let mut m = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     let materia0 = m.materia();
+    println!("  lugares de tierra: {} de {}", m.alt.iter().filter(|&&a| a >= 0).count(), m.alt.len());
     println!("  sembrados: {}", m.seres.len());
     let t = std::time::Instant::now();
     let cada = (anos / 10).max(1);
@@ -487,6 +489,7 @@ fn prueba_mundo(q: &Quimica) {
             let lat: i64 = m.seres.iter().map(|s| (2 * s.y as i64 + 1 - m.h as i64).abs() * 100 / m.h as i64).sum::<i64>() / n;
             let mut tam = [0usize; 5]; for s in &m.seres { let k = fi(s).fen.celulas; tam[match k { 1 => 0, 2..=3 => 1, 4..=9 => 2, 10..=39 => 3, _ => 4 }] += 1; }
             println!("            por tamaño: 1 célula {}, 2-3 {}, 4-9 {}, 10-39 {}, 40 o más {}; adultos {}; sueltan células reproductoras: {}", tam[0], tam[1], tam[2], tam[3], tam[4], m.seres.iter().filter(|s| s.frac >= 1000).count(), m.seres.iter().filter(|s| fi(s).rep.fidelidad >= 0 && fi(s).cuerpo.celulas.iter().any(|c| c[30] > 300)).count());
+            println!("            en tierra {}; en agua profunda {}; viven más de digerir que de la luz {}", m.seres.iter().filter(|s| m.alt[s.y as usize * m.w + s.x as usize] >= 0).count(), m.seres.iter().filter(|s| m.alt[s.y as usize * m.w + s.x as usize] < -450).count(), m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count());
             println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
                 m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
                 m.seres.iter().map(|s| fi(s).cuerpo.tipos).max().unwrap_or(0), m.seres.iter().map(|s| fi(s).genes as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).adn.len() as i64).sum::<i64>() / n,
@@ -496,7 +499,9 @@ fn prueba_mundo(q: &Quimica) {
         }
     }
     let s = t.elapsed().as_secs_f64();
+    for (_, e) in &m.eventos { println!("  suceso: {e}"); }
     println!("  materia: exacta en todos los años, elemento por elemento");
     println!("  {:?}", m.cuenta);
+    println!("  tiempo en leer genomas {:.1} s, desarrollar cuerpos {:.1} s, analizarlos {:.1} s", m.reloj[0].as_secs_f64(), m.reloj[1].as_secs_f64(), m.reloj[2].as_secs_f64());
     println!("  velocidad: {:.2} años del mundo por segundo ({:.0} s en total)", m.dia as f64 / mundo::DIAS_ANO as f64 / s, s);
 }
