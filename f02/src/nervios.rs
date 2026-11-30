@@ -1,0 +1,169 @@
+//! Etapa 6 de F-02: del cuerpo a la conducta.
+//!
+//! No hay cerebro dibujado. Cada célula que siente, conduce o actúa es un nodo; las conexiones
+//! salen de qué células se tocan (y, entre células conductoras, de las que quedan cerca) y de sus
+//! proteínas. Un ser sin tejido conductor igual responde: sus células se pasan señales químicas
+//! de vecina a vecina, más débiles. Lo aprendido en vida vive en `plastico`, que nace en cero en
+//! cada ser y jamás se copia a la cría: selección natural, no Lamarck.
+use crate::cuerpo::*;
+use crate::quimica::*;
+
+const UMBRAL: i32 = 300;
+/// lo que una célula puede hacer hacia fuera: contraer, secretar, dar luz, dar electricidad,
+/// soltar células reproductoras, entregar reserva, agarrarse
+pub const N_EFECTO: usize = 7;
+const F_EFECTO: [usize; N_EFECTO] = [2, 8, 36, 37, 30, 19, 9];
+pub const NOMBRES_EFECTO: [&str; N_EFECTO] = ["contraer", "secretar", "dar luz", "dar electricidad", "soltar células reproductoras", "entregar reserva", "agarrarse"];
+
+#[derive(Clone)]
+struct Nodo {
+    sens: [i32; 4],
+    /// -1 izquierda, 0 centro, 1 derecha
+    lado: i8,
+    efecto: [i32; N_EFECTO],
+    marcapasos: i32,
+    plasticidad: i32,
+}
+
+#[derive(Clone)]
+pub struct Sistema {
+    nodos: Vec<Nodo>,
+    /// (de, a, peso heredado)
+    aristas: Vec<(u16, u16, i32)>,
+    act: Vec<i32>,
+    /// lo aprendido en vida: empieza en cero y no se hereda
+    pub plastico: Vec<i32>,
+    pub sensores: usize,
+    pub conductoras: usize,
+    pub efectoras: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Salidas {
+    /// empuje hecho por el lado izquierdo y por el derecho
+    pub empuje: [i64; 2],
+    pub efecto: [i64; N_EFECTO],
+    /// energía gastada en actividad en este instante
+    pub gasto: i64,
+}
+
+impl Salidas {
+    pub fn giro(&self) -> i64 {
+        self.empuje[1] - self.empuje[0]
+    }
+}
+
+pub fn construir(c: &Cuerpo) -> Sistema {
+    let vacio = |x: i32, y: i32| x < 0 || y < 0 || x >= LADO as i32 || (y < LADO as i32 && c.grilla[y as usize * LADO + x as usize] == 0);
+    let (mut x0, mut x1) = (LADO as i32, 0i32);
+    for &(x, _) in &c.pos { x0 = x0.min(x as i32); x1 = x1.max(x as i32); }
+    let mut indice = vec![u16::MAX; c.pos.len()];
+    let mut nodos: Vec<Nodo> = Vec::new();
+    let mut de_celula: Vec<usize> = Vec::new();
+    let (mut sensores, mut conductoras, mut efectoras) = (0, 0, 0);
+    for (k, f) in c.celulas.iter().enumerate() {
+        let (x, y) = (c.pos[k].0 as i32, c.pos[k].1 as i32);
+        let expuesta = vacio(x + 1, y) || vacio(x - 1, y) || vacio(x, y - 1);
+        let mut sens = [0i32; 4];
+        if expuesta { for s in 0..4 { if f[4 + s] > UMBRAL { sens[s] = f[4 + s].min(4000); } } }
+        let mut efecto = [0i32; N_EFECTO];
+        for e in 0..N_EFECTO { if f[F_EFECTO[e]] > UMBRAL { efecto[e] = f[F_EFECTO[e]].min(4000); } }
+        let conduce = f[3] > UMBRAL;
+        let (es_s, es_e) = (sens.iter().any(|&v| v > 0), efecto.iter().any(|&v| v > 0));
+        if !(es_s || es_e || conduce) { continue; }
+        sensores += es_s as usize; conductoras += conduce as usize; efectoras += es_e as usize;
+        indice[k] = nodos.len() as u16;
+        de_celula.push(k);
+        let d = 2 * x - (x0 + x1);
+        nodos.push(Nodo { sens, lado: d.signum() as i8, efecto, marcapasos: f[37].max(0) / 4, plasticidad: f[17].clamp(0, 2000) });
+    }
+    let mut aristas = Vec::new();
+    for (a, &ka) in de_celula.iter().enumerate() {
+        let fa = &c.celulas[ka];
+        let emite = (fa[39].max(0) + fa[3].max(0)).min(4000) as i64;
+        if emite == 0 { continue; }
+        let signo = if fa[34] > fa[39] { -1 } else { 1 };
+        let conduce_a = fa[3] > UMBRAL;
+        for (b, &kb) in de_celula.iter().enumerate() {
+            if a == b { continue; }
+            let fb = &c.celulas[kb];
+            let dist = (c.pos[ka].0 as i32 - c.pos[kb].0 as i32).abs() + (c.pos[ka].1 as i32 - c.pos[kb].1 as i32).abs();
+            let conduce_b = fb[3] > UMBRAL;
+            // vecinas se tocan; dos células conductoras alcanzan un poco más lejos
+            let alcance = if conduce_a && conduce_b { 3 } else { 1 };
+            if dist > alcance { continue; }
+            let recibe = 300 + fb[35].clamp(0, 3000) as i64;
+            let mut w = signo * emite * recibe / 2000;
+            if !conduce_a { w /= 4; } // señal química de célula a célula: lenta y débil
+            if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); }
+        }
+    }
+    let (n, m) = (nodos.len(), aristas.len());
+    Sistema { nodos, aristas, act: vec![0; n], plastico: vec![0; m], sensores, conductoras, efectoras }
+}
+
+impl Sistema {
+    pub fn conexiones(&self) -> usize { self.aristas.len() }
+    pub fn calmar(&mut self) { for a in &mut self.act { *a = 0; } }
+
+    /// Un instante. `estimulo[sentido][lado]`: luz, sustancias, presión y calor, a izquierda y derecha.
+    /// `recompensa`: cómo le fue desde el instante anterior (energía ganada o perdida), de -1000 a 1000.
+    pub fn paso(&mut self, estimulo: &[[i32; 2]; 4], recompensa: i32) -> Salidas {
+        let n = self.nodos.len();
+        let mut entra = vec![0i64; n];
+        for (k, nd) in self.nodos.iter().enumerate() {
+            let mut e = nd.marcapasos as i64;
+            for s in 0..4 {
+                if nd.sens[s] > 0 {
+                    let est = match nd.lado { -1 => estimulo[s][0], 1 => estimulo[s][1], _ => (estimulo[s][0] + estimulo[s][1]) / 2 };
+                    e += est as i64 * nd.sens[s] as i64 / 1000;
+                }
+            }
+            entra[k] = e;
+        }
+        for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
+            entra[b as usize] += (w + self.plastico[i]) as i64 * self.act[a as usize] as i64 / 1000;
+        }
+        let previo = self.act.clone();
+        for k in 0..n {
+            self.act[k] = ((previo[k] as i64 + entra[k].clamp(-1000, 1000)) / 2) as i32;
+        }
+        // aprender: una conexión que estuvo activa justo antes de que le fuera bien se refuerza
+        if recompensa != 0 {
+            for (i, &(a, b, _)) in self.aristas.iter().enumerate() {
+                let pl = self.nodos[b as usize].plasticidad as i64;
+                if pl == 0 { continue; }
+                let d = pl * previo[a as usize] as i64 * self.act[b as usize] as i64 / 1_000_000 * recompensa as i64 / 4000;
+                self.plastico[i] = (self.plastico[i] as i64 + d).clamp(-800, 800) as i32;
+            }
+        }
+        let mut s = Salidas::default();
+        for (k, nd) in self.nodos.iter().enumerate() {
+            let a = self.act[k].max(0) as i64;
+            if a == 0 { continue; }
+            s.gasto += a / 50;
+            for e in 0..N_EFECTO {
+                let v = a * nd.efecto[e] as i64 / 1000;
+                s.efecto[e] += v;
+                if e == 0 {
+                    match nd.lado { -1 => s.empuje[0] += v, 1 => s.empuje[1] += v, _ => { s.empuje[0] += v / 2; s.empuje[1] += v / 2; } }
+                }
+            }
+        }
+        s
+    }
+}
+
+/// Prueba de conducta: ¿gira hacia el lado de donde viene el estímulo? Devuelve el peor de los dos lados.
+pub fn prueba_giro(s: &mut Sistema, sentido: usize) -> i64 {
+    let mut puntos = [0i64; 2];
+    for lado in 0..2 {
+        s.calmar();
+        let mut e = [[0i32; 2]; 4];
+        e[sentido][lado] = 1000;
+        let mut g = 0;
+        for _ in 0..6 { g = s.paso(&e, 0).giro(); }
+        puntos[lado] = if lado == 1 { g } else { -g };
+    }
+    puntos[0].min(puntos[1]).clamp(-4000, 4000)
+}

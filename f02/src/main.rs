@@ -2,6 +2,7 @@ mod azar;
 mod cuerpo;
 mod fisiologia;
 mod herencia;
+mod nervios;
 mod quimica;
 use azar::Azar;
 use quimica::*;
@@ -151,6 +152,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("nervios") { prueba_nervios(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("evo") { prueba_evo(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vida") { prueba_vida(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("diag") { diag(&q); return; }
@@ -362,4 +364,90 @@ fn prueba_evo(q: &Quimica) {
     println!("  300 cruces dentro de un linaje: cría viable {v1}, cría inviable {m1}, no hay cruce posible {s1}");
     println!("  300 cruces entre los dos linajes separados: cría viable {v2}, inviable {m2}, sin cruce {s2}");
     println!("  300 cruces entre seres sin parentesco: cría viable {v3}, inviable {m3}, sin cruce {s3}");
+}
+
+fn prueba_nervios(q: &Quimica) {
+    use nervios::*;
+    let mut r = Azar::nuevo(77);
+    let mut cuerpos: Vec<(Vec<u8>, cuerpo::Cuerpo)> = Vec::new();
+    while cuerpos.len() < 600 {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &adn));
+        if c.pos.len() >= 4 { cuerpos.push((adn, c)); }
+    }
+    let (mut con_s, mut con_c, mut con_e, mut con_x, mut responde, mut distingue, mut sin_nervio_responde, mut sin_nervio) = (0, 0, 0, 0, 0, 0, 0, 0);
+    let mut efectos = [0u32; N_EFECTO];
+    let mut aprenden = 0;
+    let mut hijos_iguales = 0;
+    let mut probados_hijos = 0;
+    let (mut nod, mut ari) = (0usize, 0usize);
+    for (adn, c) in &cuerpos {
+        let mut s = construir(c);
+        con_s += (s.sensores > 0) as u32; con_c += (s.conductoras > 0) as u32; con_e += (s.efectoras > 0) as u32; con_x += (s.conexiones() > 0) as u32;
+        nod += s.sensores + s.conductoras; ari += s.conexiones();
+        // ¿hace algo distinto cuando hay estímulo que cuando no lo hay? ¿y según el lado?
+        let correr = |s: &mut Sistema, e: &[[i32; 2]; 4]| { s.calmar(); let mut o = Salidas::default(); for _ in 0..6 { o = s.paso(e, 0); } o };
+        let nada = correr(&mut s, &[[0; 2]; 4]);
+        let (mut resp, mut dist) = (false, false);
+        for sentido in 0..4 {
+            let (mut ei, mut ed) = ([[0i32; 2]; 4], [[0i32; 2]; 4]);
+            ei[sentido][0] = 1000; ed[sentido][1] = 1000;
+            let (oi, od) = (correr(&mut s, &ei), correr(&mut s, &ed));
+            if oi != nada || od != nada { resp = true; for e in 0..N_EFECTO { if oi.efecto[e] != nada.efecto[e] || od.efecto[e] != nada.efecto[e] { efectos[e] += 1; } } }
+            if oi.giro() != od.giro() { dist = true; }
+        }
+        responde += resp as u32; distingue += dist as u32;
+        if s.conductoras == 0 { sin_nervio += 1; sin_nervio_responde += resp as u32; }
+        // aprendizaje: premiar mientras recibe un estímulo, y ver si cambia su respuesta
+        if resp {
+            let mut e = [[0i32; 2]; 4]; for sentido in 0..4 { e[sentido][0] = 1000; }
+            let antes = correr(&mut s, &e);
+            s.calmar(); for _ in 0..40 { s.paso(&e, 1000); }
+            let despues = correr(&mut s, &e);
+            if despues != antes {
+                aprenden += 1;
+                // la cría sale del mismo ADN: debe nacer sin nada aprendido y responder como su padre antes de aprender
+                let mut hijo = construir(&cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)));
+                probados_hijos += 1;
+                if hijo.plastico.iter().all(|&v| v == 0) && correr(&mut hijo, &e) == antes { hijos_iguales += 1; }
+            }
+        }
+    }
+    let n = cuerpos.len();
+    println!("\nNERVIOS ({n} cuerpos de genomas al azar)");
+    println!("  con células que sienten: {con_s}; con tejido conductor: {con_c}; con células que actúan: {con_e}; con conexiones: {con_x}");
+    println!("  promedio por cuerpo: {} células que sienten o conducen, {} conexiones", nod / n, ari / n);
+    println!("  responden a algún estímulo: {responde}; responden distinto según de qué lado viene: {distingue}");
+    println!("  sin tejido conductor: {sin_nervio}; de esos responden igual, por señales entre células vecinas: {sin_nervio_responde}");
+    let l: Vec<String> = (0..N_EFECTO).map(|e| format!("{} {}", NOMBRES_EFECTO[e], efectos[e])).collect();
+    println!("  qué cambia con el estímulo (veces): {}", l.join(", "));
+    println!("  cambian su respuesta tras ser premiados (aprenden en vida): {aprenden}; crías de esos que nacen sin lo aprendido: {hijos_iguales} de {probados_hijos}");
+    let t = std::time::Instant::now();
+    let mut pasos = 0u64;
+    let e = [[500i32; 2]; 4];
+    for (_, c) in cuerpos.iter().take(200) { let mut s = construir(c); for _ in 0..200 { s.paso(&e, 100); pasos += 1; } }
+    println!("  velocidad: {:.0} instantes de conducta por segundo (incluye construir el sistema)", pasos as f64 / t.elapsed().as_secs_f64());
+    // ¿puede la selección producir una conducta? Premio: girar hacia el lado de donde viene la luz
+    println!("  evolución de una conducta (girar hacia la luz), 150 individuos:");
+    let puntaje = |adn: &[u8]| -> (i64, usize, usize) { let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)); if c.pos.len() < 4 { return (-5000, 0, 0); } let mut s = construir(&c); (prueba_giro(&mut s, 0), s.conductoras, s.conexiones()) };
+    for (nombre, seleccion) in [("con selección", true), ("sin selección", false)] {
+        let mut r = Azar::nuevo(5);
+        let mut pob: Vec<(Vec<u8>, (i64, usize, usize))> = cuerpos.iter().take(150).map(|(a, _)| (a.clone(), puntaje(a))).collect();
+        for g in 0..=60 {
+            if g % 15 == 0 {
+                let ok: Vec<&(Vec<u8>, (i64, usize, usize))> = pob.iter().filter(|p| p.1 .0 > -5000).collect();
+                println!("    {nombre}, gen {g:>2}: puntaje medio {:>5}, mejor {:>5}; giran hacia la luz {:>3}; con tejido conductor {:>3}; conexiones {}", ok.iter().map(|p| p.1 .0).sum::<i64>() / ok.len().max(1) as i64, ok.iter().map(|p| p.1 .0).max().unwrap_or(0), ok.iter().filter(|p| p.1 .0 > 0).count(), ok.iter().filter(|p| p.1 .1 > 0).count(), ok.iter().map(|p| p.1 .2).sum::<usize>() / ok.len().max(1));
+            }
+            let mut nueva = Vec::with_capacity(150);
+            for _ in 0..150 {
+                let mut m = r.hasta(150) as usize;
+                for _ in 0..2 { let o = r.hasta(150) as usize; if (seleccion && pob[o].1 .0 > pob[m].1 .0) || (!seleccion && pob[m].1 .0 <= -5000) { m = o; } }
+                let mut adn = pob[m].0.clone();
+                herencia::mutar(&mut adn, &mut r, 0);
+                let p = puntaje(&adn);
+                nueva.push((adn, p));
+            }
+            pob = nueva;
+        }
+    }
 }

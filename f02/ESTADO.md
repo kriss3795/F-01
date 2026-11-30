@@ -70,9 +70,24 @@ No logrado: los tipos de célula siguen en 2 o 3 y casi nadie se mueve; con esta
 premia la energía, así que no hay presión para otra cosa. Verificar de nuevo con la ecología.
 Los actos de reproducción en el tiempo (cuándo, con quién, cuidar) dependen de las etapas 6 y 7.
 
+### Etapa 6: nervios y conducta (src/nervios.rs) — hecha y medida
+Cada célula que siente, conduce o actúa es un nodo. Conexiones: entre células que se tocan (señal
+química, débil) y entre células conductoras hasta 3 casillas (fuerte); signo y fuerza salen de las
+proteínas. Salidas: siete cosas que una célula puede hacer hacia fuera (contraer, secretar, dar
+luz, dar electricidad, soltar células reproductoras, entregar reserva, agarrarse), con empuje por
+lado. Lo aprendido vive en `plastico`, nace en cero y no se copia nunca a la cría.
+Probar con: ./target/release/f02 36 nervios
+Medido en 600 cuerpos al azar: 168 sienten, 92 tienen tejido conductor, 289 actúan, 323 tienen
+conexiones; 168 responden a un estímulo y 20 responden distinto según el lado; de 508 sin tejido
+conductor, 143 responden igual por señales entre vecinas. 17 aprenden en vida al ser premiados, y
+17 de 17 crías nacen sin lo aprendido. Girar hacia la luz, con selección: de 2 a 150 de 150 en 15
+generaciones; sin selección: 2 -> 0. Unos 2 millones de instantes de conducta por segundo.
+Pendiente: aprender es raro (17 de 600); la conducta evolucionó casi sin tejido conductor (basta
+una célula que sienta y se contraiga del mismo lado); "expuesta" aquí es tener un hueco al lado,
+no usa el mismo cálculo de exterior que fisiologia.rs (unificar en el chequeo final).
+
 ## Falta (en este orden)
 
-6. Sistema nervioso desde el tejido conductor; aprendizaje que no se hereda.
 7. Planeta y ecología: clima, estaciones, geología y eventos desde F-01, corregidos.
 8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
