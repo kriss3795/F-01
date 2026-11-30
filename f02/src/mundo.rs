@@ -412,7 +412,7 @@ impl<'a> Mundo<'a> {
                 let s = &mut self.seres[i];
                 if sal.giro().abs() * 3 > total { s.rumbo = (s.rumbo + if sal.giro() > 0 { 3 } else { 1 }) % 4; }
                 // un día tiene muchos instantes de empuje: con empuje moderado se cruza un lugar en pocos días
-                s.rapidez = total * 1000 / (fen.celulas as i64 * 40 + fen.ancho as i64 * 60 + 1);
+                s.rapidez = total * 3000 / (fen.celulas as i64 * 40 + fen.ancho as i64 * 60 + 1);
                 s.avance += s.rapidez;
                 gasto_mov = total / 10;
                 if s.avance >= 1000 {
@@ -458,7 +458,7 @@ impl<'a> Mundo<'a> {
             let arma = (fen.toxina + fen.pinchos) / 4;
             if arma > 0 && fen.digiere > 0 && self.ocup[c].len() > 1 {
                 let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
-                if v != i && self.seres[v].vivo {
+                if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y {
                     let fv = self.seres[v].f as usize;
                     // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
                     let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
@@ -472,13 +472,14 @@ impl<'a> Mundo<'a> {
             // 4b. tragarse entero a otro: solo si cabe (tres veces más chico) y su química y su coraza lo permiten
             //     quien se mueve se cruza con más seres; y una presa más rápida que su cazador suele escapar
             let mi_rapidez = self.seres[i].rapidez;
-            for _intento in 0..1 + (mi_rapidez / 100).min(3) {
+            for _intento in 0..1 + (mi_rapidez / 300).min(3) {
             let fen = &self.fichas[f].fen;
             let mis_celulas = fen.celulas as i64 * frac;
             if fen.digiere > 0 && mis_celulas >= 3000 && self.ocup[c2].len() > 1 {
                 let v = self.ocup[c2][self.r.hasta(self.ocup[c2].len() as u32) as usize] as usize;
                 let fv = self.seres[v].f as usize;
-                if v != i && self.seres[v].vivo && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas
+                // solo se atrapa a quien sigue en el mismo lugar: irse a tiempo es escapar
+                if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * 3 <= mis_celulas
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {
                     // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
                     let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);

@@ -561,6 +561,23 @@ fn prueba_mundo(q: &Quimica) {
             let t = o.empuje[0] + o.empuje[1];
             if t > 0 { empuja += 1; suma += t; }
         }
+        {
+            use std::sync::atomic::Ordering::Relaxed;
+            let antes = nervios::SIN_CONDUCCION.load(Relaxed);
+            let (mut distinto, mut gira_n, mut gira_s, mut total_n, mut total_s, mut k, mut con) = (0, 0, 0, 0i64, 0i64, 0, 0);
+            for s in m.seres.iter().step_by((m.seres.len() / 300).max(1)) {
+                let fi = &m.fichas[s.f as usize];
+                let correr = |sin: bool| { nervios::SIN_CONDUCCION.store(sin, Relaxed); let mut sis = nervios::construir(&fi.cuerpo, &fi.fen.expuesta); let mut e = [[0i32; 2]; 4]; e[2][0] = 800; e[1][1] = 600; let mut o = nervios::Salidas::default(); for _ in 0..3 { o = sis.paso(&e, 0); } (o.empuje[0] + o.empuje[1], o.giro(), sis.conductoras) };
+                let (tn, gn, cn) = correr(false);
+                let (ts, gs, _) = correr(true);
+                k += 1; con += (cn > 0) as i32;
+                if tn != ts || gn != gs { distinto += 1; }
+                gira_n += (gn.abs() * 3 > tn && tn > 0) as i32; gira_s += (gs.abs() * 3 > ts && ts > 0) as i32;
+                total_n += tn; total_s += ts;
+            }
+            nervios::SIN_CONDUCCION.store(antes, Relaxed);
+            println!("  ¿CAMBIA ALGO LA CONDUCCIÓN? muestra {k}: con alguna célula conductora {con}; su conducta es distinta sin conducción en {distinto}; giran ante presión a un lado y olor al otro: {gira_n} con conducción, {gira_s} sin ella; empuje medio {} y {}", total_n / k.max(1) as i64, total_s / k.max(1) as i64);
+        }
         println!("  MOVIMIENTO (muestra de {n}): con células contráctiles {con_musculo}; con sentidos {con_sentido}; anclados más fuerte de lo que empujan {anclados}; generan empuje ante estímulos {empuja} (empuje medio {})", suma / (empuja.max(1) as i64));
     }
     {

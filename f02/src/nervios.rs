@@ -91,7 +91,8 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
     let mut rapidas = Vec::new();
     for (a, &ka) in de_celula.iter().enumerate() {
         let fa = &c.celulas[ka];
-        let emite = (fa[39].max(0) + if sin { 0 } else { fa[3].max(0) }).min(4000) as i64;
+        // con tope, como todo lo demás: un poco de proteína ya comunica (antes los pesos salían casi en cero)
+        let emite = rinde(fa[39].max(0) + if sin { 0 } else { fa[3].max(0) }, 2000) as i64;
         if emite == 0 { continue; }
         let signo = if fa[34] > fa[39] { -1 } else { 1 };
         let conduce_a = fa[3] > UMBRAL && !sin;
@@ -103,8 +104,8 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
             // vecinas se tocan; dos células conductoras alcanzan un poco más lejos
             let alcance = if conduce_a && conduce_b { 3 } else { 1 };
             if dist > alcance { continue; }
-            let recibe = 300 + fb[35].clamp(0, 3000) as i64;
-            let mut w = signo * emite * recibe / 2000;
+            let recibe = 300 + rinde(fb[35].max(0), 2000) as i64;
+            let mut w = signo * emite * recibe / 1000;
             if !conduce_a { w /= 4; } // señal química de célula a célula: lenta y débil
             if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); rapidas.push(conduce_a); }
         }

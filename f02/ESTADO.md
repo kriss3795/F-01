@@ -381,6 +381,30 @@ ABIERTO (por la exigencia de Kriss): nervios (A2b, estadística con 6+ mundos), 
 (que haya de dónde elegir: encuentros, coste de la señal, preferencia heredable con signo),
 cuidado de crías visible, y revisar la velocidad: 0,2-0,24 años/s a 30 años (bajó a la mitad).
 
+### A2b: nervios con estadística — NO dan ventaja. Hay que decidir con Kriss si se rediseña
+Herramienta: /tmp/lote.sh (corridas en paralelo por semilla de mundo, con y sin conducción).
+Lote 1 (reglas de A3, 20 años, semillas 36-41): llegan a adultos (4-9 células) 17,18,18,19,17,17
+con conducción y 17,17,19,-,17,19 sin ella. Ninguna diferencia.
+Cambios hechos y conservados:
+- Solo se atrapa a quien sigue en el mismo lugar (irse a tiempo es escapar de verdad).
+- Se cruza un lugar 3 veces más rápido.
+- ERROR ENCONTRADO: los pesos de las conexiones entre células salían casi en cero (estaban
+  pensados para valores de proteína 10 veces mayores). Medido en 354 seres reales: 296 tenían
+  células conductoras y quitarles la conducción no cambiaba la conducta de NINGUNO. Corregido
+  (rendimiento con tope, como en sentidos y músculos): ahora cambia la conducta de 95 de 166.
+Lote 3 (tras corregir, semillas 36-39): 18,16,17,15 con conducción y -,15,17,17 sin ella. Sigue
+sin haber diferencia, y dentro de cada mundo el tejido conductor no aumenta con el tiempo
+(nervio medio 20 a 121).
+Por qué, según lo medido: los cuerpos tienen 5 a 8 células y 2 o 3 de ancho; casi todas las
+células sienten y se contraen a la vez; hay una sola decisión por día. Con eso un reflejo local
+basta. Un sistema nervioso paga cuando el cuerpo es grande, las tareas exigen combinar
+información y el tiempo de reacción importa. Este mundo todavía no tiene nada de eso.
+Detalle útil: contraer el lado que siente hace girar AL LADO CONTRARIO (se aleja). Acercarse a
+algo exige mandar la señal al otro lado del cuerpo: ahí sí serviría conducir.
+PREGUNTA ABIERTA A KRISS: aceptar vida sin nervios como punto de partida, o rediseñar (varias
+decisiones por día, cuerpos mayores) a cambio de velocidad y más trabajo.
+Guardar/retomar idéntico tras los cambios.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
