@@ -15,7 +15,8 @@ MIN_SEG = 90            # no más de una muestra cada 90 segundos
 MAX_TXT = 6_000_000     # al pasar este tamaño el archivo se comprime y se abre uno nuevo
 RASGOS = ["vista", "camuflaje", "veneno", "antiveneno", "espinas", "filtro", "algas simbiontes", "luz propia", "grasa", "letargo", "aguijón", "branquias"]
 APEND = ["aletas", "patas", "brazos", "pinzas", "tentáculos"]
-BANDAS = ["polar norte", "templada norte", "tropical norte", "tropical sur", "templada sur", "polar sur"]
+# Zonas según el hielo de ESTE planeta (no según nombres de la Tierra): el hielo aquí llega mucho más cerca del ecuador.
+BANDAS = ["sobre el hielo norte", "borde del hielo norte", "aguas intermedias norte", "aguas cálidas del ecuador", "aguas intermedias sur", "borde del hielo sur", "sobre el hielo sur"]
 ACCION = [(1, "comieron"), (2, "atacaron"), (8, "fueron atacados"), (4, "se aparearon"), (16, "tuvieron crías"), (64, "golpearon con una piedra"), (128, "cargaron una piedra")]
 ACUM = ["nacimientos_fision", "nacimientos_sexuales", "cazas", "huevos_puestos", "huevos_eclosionados", "crias_alimentadas", "incendios", "territorios_emergidos", "territorios_inundados", "apareamientos_esteriles", "objetos_tomados", "golpes_con_objeto", "envenenados", "contagios", "cepas_extintas", "alertas_del_auditor"]
 
@@ -31,8 +32,36 @@ def escribir_atomico(ruta, texto):
     os.replace(ruta + ".tmp", ruta)
 
 
-def banda(lat):
-    return 0 if lat > 60 else 1 if lat > 30 else 2 if lat >= 0 else 3 if lat >= -30 else 4 if lat >= -60 else 5
+def banda(lat, hn, hs):
+    """hn y hs: latitud (en grados, positiva) donde empieza el hielo en cada hemisferio."""
+    if lat >= hn:
+        return 0
+    if lat >= hn - 20:
+        return 1
+    if lat > 15:
+        return 2
+    if lat >= -15:
+        return 3
+    if lat > -(hs - 20):
+        return 4
+    if lat > -hs:
+        return 5
+    return 6
+
+
+def bordes_del_hielo(T, mw, mh):
+    """Latitud más cercana al ecuador donde más de la mitad de una fila está helada, por hemisferio."""
+    hn, hs = 90.0, 90.0
+    for fila in range(mh):
+        base = 2 * mw * mh + fila * mw
+        helada = sum(1 for col in range(0, mw, 2) if T[base + col] & 4) * 2
+        if helada > mw / 2:
+            lat = math.degrees(math.asin(max(-1.0, min(1.0, 1 - 2 * (fila + 0.5) / mh))))
+            if lat > 0:
+                hn = min(hn, lat)
+            else:
+                hs = min(hs, -lat)
+    return hn, hs
 
 
 def resumen(v):
@@ -67,7 +96,9 @@ def censo(e):
         return None
     uno_de = e.get("uno_de", 1)
     c = {"dia_grabado": e["dia"], "contados": len(vivos), "uno_de": uno_de, "animales": e.get("animales", len(vivos))}
-    bandas, habitat = [0] * 6, {"mar": 0, "tierra": 0, "agua dulce": 0, "hielo": 0}
+    hn, hs = bordes_del_hielo(T, mw, mh)
+    c["hielo_hasta"] = {"norte": round(hn, 1), "sur": round(hs, 1)}
+    bandas, habitat = [0] * 7, {"mar": 0, "tierra": 0, "agua dulce": 0, "hielo": 0}
     genes = {k: [] for k in ["largo", "tamano", "neuronas", "conexiones", "sexual", "carne", "coraza", "arma", "terrestre", "musculo", "olfato", "aprendizaje", "generacion", "edad", "energia"]}
     dieta = {"cazadores": 0, "omnívoros": 0, "herbívoros": 0}
     apend, con_apend, rasgos, enfermos = [0] * 5, 0, [0] * 12, 0
@@ -80,7 +111,7 @@ def censo(e):
         fila = min(mh - 1, max(0, int(y / ch)))
         col = min(mw - 1, max(0, int(x / cw)))
         lat = math.degrees(math.asin(max(-1.0, min(1.0, 1 - 2 * (fila + 0.5) / mh))))
-        bandas[banda(lat)] += 1
+        bandas[banda(lat, hn, hs)] += 1
         t = T[2 * mw * mh + fila * mw + col]
         habitat["hielo" if t & 4 else "mar" if t & 3 == 0 else "agua dulce" if t & 3 == 2 else "tierra"] += 1
         for k, (col_i, div) in {"neuronas": (6, 1), "conexiones": (7, 1), "sexual": (8, 100), "carne": (9, 100), "tamano": (10, 100), "largo": (11, 100), "energia": (12, 100), "coraza": (13, 100), "arma": (14, 100), "terrestre": (15, 100), "musculo": (16, 100), "olfato": (17, 100), "aprendizaje": (18, 1000), "generacion": (4, 1)}.items():
@@ -198,7 +229,8 @@ def relato(m, prev, hitos):
         t = c["contados"]
         if c["uno_de"] > 1:
             L.append("Censo sobre una muestra de %d animales (1 de cada %d)." % (t, c["uno_de"]))
-        L.append("Dónde viven: " + ", ".join("%s %s%%" % (k, pct(v, t)) for k, v in c["bandas"].items() if v) + ".")
+        hh = c.get("hielo_hasta", {})
+        L.append("Dónde viven: " + ", ".join("%s %s%%" % (k, pct(v, t)) for k, v in c["bandas"].items() if v) + ". El hielo llega hasta los %.0f° en el norte y los %.0f° en el sur; «borde del hielo» son los 20° de mar abierto junto a él." % (hh.get("norte", 0), hh.get("sur", 0)))
         L.append("Hábitat: " + ", ".join("%s %s%%" % (k, pct(v, t)) for k, v in c["habitat"].items() if v) + ".")
         g = c["genes"]
         L.append("Cuerpo (promedio, mínimo–máximo): largo %.2f (%.2f–%.2f), neuronas %.1f (%d–%d), conexiones %.1f (%d–%d), edad %.0f días (máx %d), generación %.0f (máx %d)." % (g["largo"][0], g["largo"][1], g["largo"][2], g["neuronas"][0], g["neuronas"][1], g["neuronas"][2], g["conexiones"][0], g["conexiones"][1], g["conexiones"][2], g["edad"][0], g["edad"][2], g["generacion"][0], g["generacion"][2]))
