@@ -11,11 +11,12 @@ pub const NOMBRES_CAMBIO: [&str; 8] = ["base cambiada", "inserción corta", "bor
 
 /// Copia con errores. `fidelidad` sale del propio ser (cuánto copia y repara su ADN): la tasa de
 /// mutación también evoluciona. Devuelve cuántos cambios de cada clase hubo.
-pub fn mutar(adn: &mut Vec<u8>, r: &mut Azar, fidelidad: i64) -> [u32; 8] {
+/// `ritmo`: 1000 es lo normal; es la perilla con que Kriss puede acelerar o frenar las mutaciones.
+pub fn mutar(adn: &mut Vec<u8>, r: &mut Azar, fidelidad: i64, ritmo: u64) -> [u32; 8] {
     let mut n = [0u32; 8];
     let freno = 1000 + fidelidad.clamp(0, 9000) as u64; // 1000 = sin maquinaria de copia fiel
     // bases cambiadas: unas 300 por millón de bases sin maquinaria
-    let esperado = adn.len() as u64 * 300 * 1000 / freno; // en millonésimas
+    let esperado = adn.len() as u64 * 300 * 1000 / freno * ritmo / 1000; // en millonésimas
     let mut puntos = (esperado / 1_000_000) as u32;
     if r.prob((esperado % 1_000_000) as u32, 1_000_000) { puntos += 1; }
     let puntos = r.hasta(2 * puntos + 1);
@@ -25,7 +26,7 @@ pub fn mutar(adn: &mut Vec<u8>, r: &mut Azar, fidelidad: i64) -> [u32; 8] {
         adn[k] = (adn[k] + 1 + r.hasta(3) as u8) % 4;
         n[0] += 1;
     }
-    let pasa = |r: &mut Azar, por_diez_mil: u64| r.prob((por_diez_mil * 1000 / freno) as u32, 10_000);
+    let pasa = |r: &mut Azar, por_diez_mil: u64| r.prob((por_diez_mil * 1000 / freno * ritmo / 1000).min(10_000) as u32, 10_000);
     let tramo = |r: &mut Azar, largo: usize| -> (usize, usize) {
         let a = r.hasta(largo as u32) as usize;
         (a, (a + r.entre(60, 900) as usize).min(largo))

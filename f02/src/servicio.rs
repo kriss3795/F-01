@@ -44,13 +44,13 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
         adultos += (s.frac >= 1000) as u32;
         let c = s.y as usize * m.w + s.x as usize;
         pob[c] += 1;
-        tierra += (m.alt[c] >= 0) as u32;
+        tierra += (m.altura(c) >= 0) as u32;
     }
     let n = m.seres.len().max(1) as u64;
     // estado.json
     let c = &m.cuenta;
-    let estado = format!("{{\"mundo\":\"F-02\",\"dia_total\":{},\"ano\":{ano},\"dia\":{dia},\"seres\":{},\"adultos\":{adultos},\"genomas\":{},\"especies_vivas\":{},\"especies_total\":{},\"grupos\":{},\"celulas_promedio\":{},\"se_desplazan\":{moviles},\"en_tierra\":{tierra},\"nacidos\":{},\"de_dos_padres\":{},\"muertos_hambre\":{},\"muertos_edad\":{},\"tragados\":{},\"muertos_evento\":{},\"anos_por_dia_real\":{:.1}}}",
-        m.dia, m.seres.len(), m.fichas.iter().filter(|f| !f.adn.is_empty()).count(), vivas.len(), m.especies.len(), m.grupos.len(), celulas / n, c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_evento, anos_por_dia_real);
+    let estado = format!("{{\"mundo\":\"F-02\",\"dia_total\":{},\"ano\":{ano},\"dia\":{dia},\"seres\":{},\"adultos\":{adultos},\"genomas\":{},\"especies_vivas\":{},\"especies_total\":{},\"grupos\":{},\"celulas_promedio\":{},\"se_desplazan\":{moviles},\"en_tierra\":{tierra},\"nacidos\":{},\"de_dos_padres\":{},\"muertos_hambre\":{},\"muertos_edad\":{},\"tragados\":{},\"muertos_evento\":{},\"anos_por_dia_real\":{:.1},\"perillas\":{{\"luz\":{},\"calor\":{},\"eventos\":{},\"mutacion\":{},\"mar\":{}}},\"actos_hechos\":{}}}",
+        m.dia, m.seres.len(), m.fichas.iter().filter(|f| !f.adn.is_empty()).count(), vivas.len(), m.especies.len(), m.grupos.len(), celulas / n, c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_evento, anos_por_dia_real, m.perillas.luz, m.perillas.calor, m.perillas.eventos, m.perillas.mutacion, m.perillas.mar, m.actos_hechos);
     escribir(carpeta, "estado.json", estado.as_bytes())?;
     // arbol.json
     let mut a = String::from("{\"grupos\":[");
@@ -65,7 +65,7 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     a += "]}";
     escribir(carpeta, "arbol.json", a.as_bytes())?;
     // mapa.json
-    let alt: Vec<String> = m.alt.iter().map(|v| v.to_string()).collect();
+    let alt: Vec<String> = (0..m.w * m.h).map(|c| m.altura(c).to_string()).collect();
     let pb: Vec<String> = pob.iter().map(|v| v.to_string()).collect();
     let luz: Vec<String> = (0..m.w * m.h).map(|c| m.luz_c(c).to_string()).collect();
     escribir(carpeta, "mapa.json", format!("{{\"w\":{},\"h\":{},\"dia\":{},\"altura\":[{}],\"seres\":[{}],\"luz\":[{}]}}", m.w, m.h, m.dia, alt.join(","), pb.join(","), luz.join(",")).as_bytes())?;
@@ -107,6 +107,38 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     escribir(carpeta, "cronica.txt", cr.as_bytes())
 }
 
+/// Lee perillas.txt de la carpeta del mundo. Formato, una orden por línea:
+///   luz = 1000 | calor = 0 | eventos = 1 | mutacion = 1000 | mar = 0
+///   acto 1 meteorito 10 5 | acto 2 erupcion 20 8 | acto 3 glaciacion 30 | acto 4 deshielo
+/// Lo que no se entiende se ignora y se avisa; nunca detiene el mundo.
+pub fn leer_perillas(m: &mut Mundo, carpeta: &Path) {
+    let Ok(texto) = std::fs::read_to_string(carpeta.join("perillas.txt")) else { return };
+    let mut p = m.perillas.clone();
+    let mut actos: Vec<(u64, String, i64, i64)> = Vec::new();
+    let mut malas = Vec::new();
+    for linea in texto.lines() {
+        let l = linea.split('#').next().unwrap_or("").trim();
+        if l.is_empty() { continue; }
+        let t: Vec<&str> = l.split(|c: char| c.is_whitespace() || c == '=').filter(|s| !s.is_empty()).collect();
+        let num = |k: usize| t.get(k).and_then(|s| s.parse::<i64>().ok());
+        let ok = match (t[0], num(1)) {
+            ("luz", Some(v)) => { p.luz = v; true }
+            ("calor", Some(v)) => { p.calor = v; true }
+            ("eventos", Some(v)) if v >= 0 => { p.eventos = v as u32; true }
+            ("mutacion", Some(v)) => { p.mutacion = v; true }
+            ("mar", Some(v)) => { p.mar = v; true }
+            ("acto", Some(n)) if n > 0 && t.len() >= 3 => { actos.push((n as u64, t[2].to_string(), num(3).unwrap_or(0), num(4).unwrap_or(0))); true }
+            _ => false,
+        };
+        if !ok { malas.push(linea.to_string()); }
+    }
+    m.poner_perillas(p);
+    actos.sort();
+    for (n, que, a, b) in actos { if !m.acto(n, &que, a, b) { malas.push(format!("acto {n} {que}")); } }
+    let aviso = if malas.is_empty() { String::new() } else { format!("Líneas de perillas.txt que no se entendieron y se ignoraron:\n{}\n", malas.join("\n")) };
+    let _ = escribir(carpeta, "perillas_avisos.txt", aviso.as_bytes());
+}
+
 pub fn vivir(q: &Quimica) {
     let carpeta = std::env::args().nth(3).unwrap_or_else(|| "mundo".to_string());
     let limite: Option<u64> = std::env::args().nth(4).and_then(|s| s.parse().ok());
@@ -133,6 +165,7 @@ pub fn vivir(q: &Quimica) {
     };
     // la materia del mundo no puede cambiar nunca: se vigila en cada guardado
     let materia = m.materia();
+    leer_perillas(&mut m, carpeta);
     let inicio = std::time::Instant::now();
     let (dia0, mut ultimo_exp, mut ultimo_guard) = (m.dia, std::time::Instant::now(), std::time::Instant::now());
     loop {
@@ -147,6 +180,7 @@ pub fn vivir(q: &Quimica) {
         let seg = inicio.elapsed().as_secs_f64().max(0.001);
         let ritmo = (m.dia - dia0) as f64 / DIAS_ANO as f64 / seg * 86400.0;
         let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l);
+        if fin || ultimo_exp.elapsed().as_secs() >= 30 { leer_perillas(&mut m, carpeta); }
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { if let Err(e) = exportar(&m, carpeta, ritmo) { eprintln!("no se pudo exportar: {e}"); } ultimo_exp = std::time::Instant::now(); }
         if (fin || ultimo_guard.elapsed().as_secs() >= 300) && m.materia() != materia {
             let _ = escribir(carpeta, "ALERTA.txt", format!("La materia del mundo cambió antes del día {}. El mundo queda detenido sin guardar este tramo; hace falta revisar.", m.dia).as_bytes());

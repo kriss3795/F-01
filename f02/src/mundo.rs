@@ -33,6 +33,25 @@ pub struct Ficha {
     e_prop: i64,
 }
 
+/// Las perillas de dios. Solo Kriss las mueve; el mundo nunca las cambia por su cuenta.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Perillas {
+    /// luz del sol, en tanto por mil de lo normal (1000)
+    pub luz: i64,
+    /// grados que se suman a la temperatura de todo el planeta (0)
+    pub calor: i64,
+    /// cuántas veces más frecuentes son erupciones, meteoritos y glaciaciones (1; 0 los apaga)
+    pub eventos: u32,
+    /// ritmo de mutación, en tanto por mil de lo normal (1000)
+    pub mutacion: i64,
+    /// nivel del mar: positivo inunda tierra, negativo la destapa (0)
+    pub mar: i64,
+}
+
+impl Default for Perillas {
+    fn default() -> Self { Perillas { luz: 1000, calor: 0, eventos: 1, mutacion: 1000, mar: 0 } }
+}
+
 pub struct Especie {
     pub madre: Option<u32>,
     pub nace: u64,
@@ -112,6 +131,9 @@ pub struct Mundo<'a> {
     polvo_en: (i64, i64),
     /// cuántas veces más frecuentes son los eventos (1 = normal; solo se sube para probar)
     pub ritmo_eventos: u32,
+    pub perillas: Perillas,
+    /// número del último acto de Kriss ya cumplido (para no repetirlo al retomar)
+    pub actos_hechos: u64,
     pub eventos: Vec<(u64, String)>,
     pub especies: Vec<Especie>,
     /// de 16 tramos sondeados, cuántos deben coincidir para que dos genomas puedan cruzarse (6; se sube solo para probar)
@@ -139,7 +161,7 @@ fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
 impl<'a> Mundo<'a> {
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundador: &[u8], cuantos: usize) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
             let (cx, cy, rad) = (m.r.hasta(w as u32) as i64, m.r.hasta(h as u32) as i64, m.r.entre(3, 9) as i64);
@@ -250,9 +272,12 @@ impl<'a> Mundo<'a> {
         (1600 - lat * 11 / 10 + sur * est * lat / 2500).max(0)
     }
     /// luz que llega al fondo de un lugar: el agua profunda la apaga; el polvo de un impacto, también
+    /// altura de un lugar sobre el nivel del mar de hoy
+    pub fn altura(&self, c: usize) -> i64 { self.alt[c] as i64 - self.perillas.mar }
+
     pub fn luz_c(&self, c: usize) -> i64 {
-        let mut l = self.luz(c / self.w);
-        let a = self.alt[c] as i64;
+        let mut l = self.luz(c / self.w) * self.perillas.luz / 1000;
+        let a = self.altura(c);
         if a < 0 { l = l * 1000 / (1000 - a * 2); }
         if self.dia < self.polvo_hasta {
             // la penumbra de un impacto cubre una región, no el mundo entero: siempre queda refugio
@@ -263,7 +288,7 @@ impl<'a> Mundo<'a> {
         l
     }
     pub fn temp_c(&self, c: usize) -> i64 {
-        self.temp(c / self.w) - (self.alt[c] as i64).max(0) / 3 - if self.dia < self.hielo_hasta { 150 } else { 0 }
+        self.temp(c / self.w) + self.perillas.calor - self.altura(c).max(0) / 3 - if self.dia < self.hielo_hasta { 150 } else { 0 }
     }
     pub fn temp(&self, y: usize) -> i64 {
         let (lat, sur, est) = self.clima(y);
@@ -359,10 +384,10 @@ impl<'a> Mundo<'a> {
             }
             // quien no se agarra al fondo puede ser arrastrado por el agua
             let aqui = self.seres[i].y as usize * w + self.seres[i].x as usize;
-            if self.alt[aqui] < 0 && self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
+            if self.altura(aqui) < 0 && self.fichas[f].fen.anclaje == 0 && self.r.prob(1, 50) {
                 let d = self.r.hasta(4) as u8;
                 let (nx, ny) = self.vecina(self.seres[i].x as usize, self.seres[i].y as usize, d);
-                if self.alt[ny * w + nx] < 0 {
+                if self.altura(ny * w + nx) < 0 {
                     let s = &mut self.seres[i];
                     s.x = nx as u16; s.y = ny as u16;
                 }
@@ -428,7 +453,7 @@ impl<'a> Mundo<'a> {
             let fi = &self.fichas[f];
             let t = self.temp_c(c2);
             // fuera del agua hay que aguantar la sequedad
-            let seco = if self.alt[c2] >= 0 { (300 - fi.tol_seco / 4).max(0) } else { 0 };
+            let seco = if self.altura(c2) >= 0 { (300 - fi.tol_seco / 4).max(0) } else { 0 };
             let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0) + seco;
             let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 + (sal.gasto + gasto_mov) * frac / 1000;
             let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
@@ -456,7 +481,8 @@ impl<'a> Mundo<'a> {
             if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
                 let mut adn = self.fichas[f].adn.clone();
                 let fid = self.fichas[f].rep.fidelidad;
-                mutar(&mut adn, &mut self.r, fid);
+                let ritmo = self.perillas.mutacion.clamp(0, 10_000) as u64;
+                mutar(&mut adn, &mut self.r, fid, ritmo);
                 let esp = self.fichas[f].esp;
                 match self.ficha(adn, esp) {
                     Some(k) => { self.fichas[k as usize].refs += 1; self.seres[i].cria = Some(k); }
@@ -510,7 +536,7 @@ impl<'a> Mundo<'a> {
         }
         for (k, x, y, e, at) in nacen {
             // la cría sale a la deriva: la mitad de las veces el agua la lleva a un lugar vecino
-            let (x, y) = if self.alt[y * self.w + x] < 0 && self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; let (nx, ny) = self.vecina(x, y, d); if self.alt[ny * self.w + nx] < 0 { (nx, ny) } else { (x, y) } } else { (x, y) };
+            let (x, y) = if self.altura(y * self.w + x) < 0 && self.r.prob(1, 2) { let d = self.r.hasta(4) as u8; let (nx, ny) = self.vecina(x, y, d); if self.altura(ny * self.w + nx) < 0 { (nx, ny) } else { (x, y) } } else { (x, y) };
             self.nacer(k, x, y, e, at);
             self.soltar(k); // la referencia que guardaba el padre
             self.cuenta.nacidos += 1;
@@ -537,9 +563,11 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(1); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(2); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
+        let p = &self.perillas;
+        o.i(p.luz); o.i(p.calor); o.u(p.eventos as u64); o.i(p.mutacion); o.i(p.mar); o.u(self.actos_hechos);
         let c = &self.cuenta;
         for v in [c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.muertos_ataque, c.muertos_evento, c.tragados, c.concepciones_fallidas, c.pasos] { o.u(v); }
         for k in 0..self.w * self.h {
@@ -580,13 +608,15 @@ impl<'a> Mundo<'a> {
         let (cuerpo, cola) = datos.split_at(datos.len() - 8);
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
-        if l.u()? != 1 { return None; }
+        if l.u()? != 2 { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
+        m.perillas = Perillas { luz: l.i()?, calor: l.i()?, eventos: l.u()? as u32, mutacion: l.i()?, mar: l.i()? };
+        m.actos_hechos = l.u()?;
         let c = &mut m.cuenta;
         for v in [&mut c.nacidos, &mut c.de_dos_padres, &mut c.muertos_hambre, &mut c.muertos_edad, &mut c.muertos_ataque, &mut c.muertos_evento, &mut c.tragados, &mut c.concepciones_fallidas, &mut c.pasos] { *v = l.u()?; }
         for k in 0..w * h {
@@ -772,9 +802,48 @@ impl<'a> Mundo<'a> {
         n
     }
 
+    /// Kriss mueve una perilla. Los valores se acotan para que un error de tipeo no sea irreversible
+    /// por accidente; queda escrito en la bitácora quién lo hizo.
+    pub fn poner_perillas(&mut self, mut p: Perillas) {
+        p.luz = p.luz.clamp(300, 2000); p.calor = p.calor.clamp(-300, 300); p.eventos = p.eventos.min(50);
+        p.mutacion = p.mutacion.clamp(100, 5000); p.mar = p.mar.clamp(-300, 300);
+        if p == self.perillas { return; }
+        let ano = self.dia / DIAS_ANO;
+        let v = &self.perillas;
+        for (nombre, antes, ahora) in [("la luz del sol (por mil)", v.luz, p.luz), ("el calor del planeta", v.calor, p.calor), ("la frecuencia de eventos", v.eventos as i64, p.eventos as i64), ("el ritmo de mutación (por mil)", v.mutacion, p.mutacion), ("el nivel del mar", v.mar, p.mar)] {
+            if antes != ahora { self.eventos.push((self.dia, format!("año {ano}: ACTO DE KRISS: cambia {nombre} de {antes} a {ahora}"))); }
+        }
+        self.perillas = p;
+    }
+
+    /// Un acto único de Kriss, numerado. Devuelve falso si no se entiende (y no se hace nada).
+    pub fn acto(&mut self, numero: u64, que: &str, a: i64, b: i64) -> bool {
+        if numero <= self.actos_hechos { return true; }
+        let ano = self.dia / DIAS_ANO;
+        let (x, y) = (a.rem_euclid(self.w as i64) as usize, b.clamp(0, self.h as i64 - 1) as usize);
+        let texto = match que {
+            "meteorito" => { let n = self.arrasar(x, y, 6); let c = y * self.w + x; self.alt[c] = (self.alt[c] as i64 - 250).max(-800) as i16; self.polvo_hasta = self.dia + DIAS_ANO; self.polvo_en = (x as i64, y as i64); format!("lanza un meteorito en ({x},{y}); {n} muertos") }
+            "erupcion" => {
+                let n = self.arrasar(x, y, 2);
+                for dy in -2i64..=2 { for dx in -2i64..=2 {
+                    let (nx, ny) = ((x as i64 + dx).rem_euclid(self.w as i64) as usize, (y as i64 + dy).clamp(0, self.h as i64 - 1) as usize);
+                    let sube = 300 - 70 * (dx * dx + dy * dy);
+                    if sube > 0 { let c = ny * self.w + nx; self.alt[c] = (self.alt[c] as i64 + sube).min(400) as i16; }
+                } }
+                format!("provoca una erupción en ({x},{y}); {n} muertos")
+            }
+            "glaciacion" => { let d = a.clamp(1, 500) as u64; self.hielo_hasta = self.dia + d * DIAS_ANO; format!("empieza una glaciación de {d} años") }
+            "deshielo" => { self.hielo_hasta = self.dia; "termina la glaciación".to_string() }
+            _ => return false,
+        };
+        self.eventos.push((self.dia, format!("año {ano}: ACTO DE KRISS nº {numero}: {texto}")));
+        self.actos_hechos = numero;
+        true
+    }
+
     /// Sucesos que nadie decide: salen del azar del mundo. No crean ni destruyen materia.
     fn eventos_del_ano(&mut self) {
-        let (w, h, k) = (self.w, self.h, self.ritmo_eventos);
+        let (w, h, k) = (self.w, self.h, self.ritmo_eventos * self.perillas.eventos);
         let ano = self.dia / DIAS_ANO;
         if self.r.prob(k, 20) {
             let (x, y) = (self.r.hasta(w as u32) as usize, self.r.hasta(h as u32) as usize);

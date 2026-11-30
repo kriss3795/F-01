@@ -310,7 +310,7 @@ fn laboratorio(q: &Quimica, fundador: &[u8], semilla: u64, seleccion: bool, gens
                 cruces += 1;
                 match herencia::recombinar(&pob[p].adn, &pob[o].adn, &mut r) { Some(h) => adn = h, None => cruces_fallidos += 1 }
             }
-            let c = herencia::mutar(&mut adn, &mut r, pob[p].fid);
+            let c = herencia::mutar(&mut adn, &mut r, pob[p].fid, 1000);
             for k in 0..8 { cambios[k] += c[k]; }
             nueva.push(individuo(q, adn));
         }
@@ -449,7 +449,7 @@ fn prueba_nervios(q: &Quimica) {
                 let mut m = r.hasta(150) as usize;
                 for _ in 0..2 { let o = r.hasta(150) as usize; if (seleccion && pob[o].1 .0 > pob[m].1 .0) || (!seleccion && pob[m].1 .0 <= -5000) { m = o; } }
                 let mut adn = pob[m].0.clone();
-                herencia::mutar(&mut adn, &mut r, 0);
+                herencia::mutar(&mut adn, &mut r, 0, 1000);
                 let p = puntaje(&adn);
                 nueva.push((adn, p));
             }
@@ -494,7 +494,7 @@ fn prueba_mundo(q: &Quimica) {
             let lat: i64 = m.seres.iter().map(|s| (2 * s.y as i64 + 1 - m.h as i64).abs() * 100 / m.h as i64).sum::<i64>() / n;
             let mut tam = [0usize; 5]; for s in &m.seres { let k = fi(s).fen.celulas; tam[match k { 1 => 0, 2..=3 => 1, 4..=9 => 2, 10..=39 => 3, _ => 4 }] += 1; }
             println!("            por tamaño: 1 célula {}, 2-3 {}, 4-9 {}, 10-39 {}, 40 o más {}; adultos {}; sueltan células reproductoras: {}", tam[0], tam[1], tam[2], tam[3], tam[4], m.seres.iter().filter(|s| s.frac >= 1000).count(), m.seres.iter().filter(|s| fi(s).rep.fidelidad >= 0 && fi(s).cuerpo.celulas.iter().any(|c| c[30] > 300)).count());
-            println!("            en tierra {}; en agua profunda {}; viven más de digerir que de la luz {}", m.seres.iter().filter(|s| m.alt[s.y as usize * m.w + s.x as usize] >= 0).count(), m.seres.iter().filter(|s| m.alt[s.y as usize * m.w + s.x as usize] < -450).count(), m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count());
+            println!("            en tierra {}; en agua profunda {}; viven más de digerir que de la luz {}", m.seres.iter().filter(|s| m.altura(s.y as usize * m.w + s.x as usize) >= 0).count(), m.seres.iter().filter(|s| m.altura(s.y as usize * m.w + s.x as usize) < -450).count(), m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count());
             println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
                 m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
                 m.seres.iter().map(|s| fi(s).cuerpo.tipos).max().unwrap_or(0), m.seres.iter().map(|s| fi(s).genes as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).adn.len() as i64).sum::<i64>() / n,
@@ -521,11 +521,11 @@ fn prueba_mundo(q: &Quimica) {
             for k in 0..6 { base[k] += v[k]; }
             for _ in 0..40 {
                 let mut a = adn.clone();
-                herencia::mutar(&mut a, &mut r, 0);
+                herencia::mutar(&mut a, &mut r, 0, 1000);
                 let c1 = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &a));
                 if c1.pos.is_empty() { continue; }
                 let v1 = medir(&c1, &fisiologia::analizar(&c1, a.len()));
-                herencia::mutar(&mut a, &mut r, 0);
+                herencia::mutar(&mut a, &mut r, 0, 1000);
                 let c2 = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &a));
                 let v2 = if c2.pos.is_empty() { [0; 6] } else { medir(&c2, &fisiologia::analizar(&c2, a.len())) };
                 total += 1;

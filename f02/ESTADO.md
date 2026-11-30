@@ -258,6 +258,33 @@ especie de 2 tejidos más exitosa se extinguió; todos viven de la luz.
 Informe para Kriss en el proyecto: "claude/F-02 informe de chequeo.md", con lo pedido punto por
 punto, las 18 lecciones y las opciones A-D. ESPERANDO SU DECISIÓN. No lanzar sin su sí.
 
+### DECISIÓN DE KRISS (30 nov 2026, 18:00): opción A — "Arregla todo. Y quiero perillas de dios"
+No lanzar todavía; seguir mejorando hasta cumplir lo pedido. Plan, cada punto con su prueba:
+A1. Perillas de dios — HECHO (abajo).
+A2. Que el tamaño y los nervios den ventaja real, sin premiar a mano: averiguar por qué domina
+    1 célula a largo plazo; comida que hay que encontrar y presas que huyen; sentidos con
+    dirección útiles; medir que evolucione tejido conductor y aprendizaje porque sirven.
+A3. Cuidado de crías y cortejo conectados al mundo: retener a la cría en una cavidad, reserva
+    por cría, señales emitidas y preferencias heredables por señales del otro.
+A4. Parásitos, enfermedades y simbiosis desde la misma química. Objetos del mundo que se puedan
+    usar (herramientas).
+A5. Visor: vista tipo juego con seres moviéndose, perillas visibles, instalable como app.
+A6. Repetir el chequeo completo (partes 1 y 2) y nuevo informe. Después, medir en el servidor
+    solo con el sí de Kriss.
+
+### A1: perillas de dios (Perillas en mundo.rs, leer_perillas en servicio.rs) — hecho y probado
+Archivo perillas.txt en la carpeta del mundo, leído cada 30 s. Perillas continuas: luz (por mil,
+300-2000), calor (-300 a 300), eventos (0-50 veces), mutacion (por mil, 100-5000), mar (nivel,
+-300 a 300). Actos únicos numerados: `acto N meteorito x y`, `acto N erupcion x y`,
+`acto N glaciacion años`, `acto N deshielo`. Cada cambio queda en la bitácora como "ACTO DE
+KRISS". Los valores se acotan; lo que no se entiende se ignora y se anota en
+perillas_avisos.txt; un acto ya cumplido no se repite al retomar (se guarda su número). Las
+perillas forman parte del mundo guardado (formato versión 2). El mundo nunca las mueve solo.
+Probado: luz 850, mar +60, mutación 1500, meteorito (670 muertos) y glaciación de 20 años:
+5 líneas en la bitácora, nada repetido tras retomar dos veces, materia intacta, guardar/retomar
+sigue idéntico byte a byte.
+Pendiente: que Kriss pueda verlas y moverlas desde el visor (A5); hoy las cambia Claude a pedido.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
