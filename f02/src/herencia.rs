@@ -93,6 +93,12 @@ fn homologo(x: &[u8], i: usize, y: &[u8]) -> Option<usize> {
     mejor
 }
 
+/// ¿Quedan en los dos genomas suficientes tramos iguales como para cruzarse? Sin azar.
+pub fn cruzables(a: &[u8], b: &[u8], minimo: usize) -> bool {
+    if a.len() < 100 || b.len() < 100 { return false; }
+    (1..=16).filter(|k| homologo(a, k * (a.len() - SEMILLA_CRUCE) / 17, b).is_some()).count() >= minimo
+}
+
 /// Mezcla dos genomas cruzándolos donde sus secuencias coinciden. Si se han vuelto tan distintos
 /// que ya no hay dónde cruzar, no hay cría: la barrera entre especies no está escrita en ninguna
 /// parte, sale de cuánto se han separado.

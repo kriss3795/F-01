@@ -161,9 +161,30 @@ desarrollar(). El contador "se mueven" ahora cuenta cualquier empuje mayor que c
 medir desplazamiento real. Nadie en tierra aún. Repetir las pruebas `evo` y `nervios` en el
 chequeo final, porque cambió lo que hace cada célula.
 
+### Etapa 8a: velocidad, especies, árbol y nombres (src/especies.rs, censo en mundo.rs)
+Desarrollo del cuerpo optimizado (campos vacíos no se difunden, contador de células vivas):
+salida idéntica (misma suma de control) y `mundo 10` de 15 s a 11 s.
+"Se mueven" ahora cuenta seres que de verdad cambiaron de lugar por su propio empuje.
+Especies: cada genoma pertenece a una especie; cada 5 años un censo anota extinciones y prueba
+una muestra de 300 seres contra el representante de su especie (reconocimiento químico >= 500 y
+al menos 6 de 16 tramos del genoma aún cruzables). Si 8 o más y el 10% de la muestra ya no
+pueden cruzarse, se separa una especie nueva. Árbol: madre, año de nacimiento y de extinción.
+Grupos mayores: una especie funda grupo si su modo de vida (de qué vive, cuántos tejidos,
+cavidad) no lo tenía ningún grupo de sus antepasados. Nombres: palabra inventada fija por genoma
++ descripción sacada del cuerpo (grano, tapiz, torre, copa, vejiga, rama, bloque; fijo o se
+desplaza; luz, mixto o digerir; nº de tejidos). Tejidos: dónde están y qué hacen, y en qué se
+distinguen del resto del cuerpo. Hitos: formas, tejidos, cavidades, bolsillos y desplazamiento
+que se vuelven comunes (25 seres o más) por primera vez.
+Medido: con la exigencia normal, 60 años dan UNA sola especie (88 formas dentro de ella): la
+separación real tarda más que eso. El mecanismo se probó subiendo la exigencia a 16 de 16
+(6º argumento): 25 años -> 9 especies, 4 grupos, 70 hitos, materia exacta.
+En la corrida normal de 60 años nadie se desplazó de verdad por empuje propio (0).
+Pendiente: verificar especiación con la exigencia normal en la prueba larga de la etapa 10.
+
 ## Falta (en este orden)
 
-8. Especies, árbol de la vida, nombres automáticos; cronista; visor que dibuja el cuerpo real.
+8b. Guardar y retomar el mundo en disco sin reiniciar (mismo resultado que sin cortar);
+    exportes para el cronista y para el visor, que debe dibujar el cuerpo real, continuo.
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
    viables (pocas células, tres o cuatro tipos).
 10. Pruebas largas (500 años del mundo, materia exacta, velocidad, mismo resultado en servidor) y

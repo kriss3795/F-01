@@ -4,6 +4,7 @@
 //! un ser, y la suma por elemento no cambia nunca. La energía entra por la luz y se gasta viviendo.
 use crate::azar::Azar;
 use crate::cuerpo::*;
+use crate::especies::*;
 use crate::fisiologia::*;
 use crate::herencia::*;
 use crate::nervios::*;
@@ -20,6 +21,7 @@ pub struct Ficha {
     sis: Sistema,
     refs: u32,
     pub genes: usize,
+    pub esp: u32,
     tol_frio: i64,
     tol_calor: i64,
     tol_seco: i64,
@@ -29,6 +31,26 @@ pub struct Ficha {
     /// la cría nace como una sola célula: estos son sus átomos y su energía al nacer
     prop: [u64; N_ELEM],
     e_prop: i64,
+}
+
+pub struct Especie {
+    pub madre: Option<u32>,
+    pub nace: u64,
+    pub muere: Option<u64>,
+    rep_adn: Vec<u8>,
+    rep_cuerpo: Cuerpo,
+    pub plan: Plan,
+    pub nombre: String,
+    pub grupo: u32,
+    pub vivos: u32,
+    pub tejidos: Vec<String>,
+}
+
+pub struct Grupo {
+    pub nombre: String,
+    pub nace: u64,
+    pub de: Option<u32>,
+    plan: Plan,
 }
 
 pub struct Ser {
@@ -49,6 +71,8 @@ pub struct Ser {
     premio: i32,
     suelta: bool,
     vivo: bool,
+    /// lugares que ha recorrido por su propio empuje
+    pub recorrido: u32,
 }
 
 #[derive(Default, Clone, Debug)]
@@ -89,6 +113,13 @@ pub struct Mundo<'a> {
     /// cuántas veces más frecuentes son los eventos (1 = normal; solo se sube para probar)
     pub ritmo_eventos: u32,
     pub eventos: Vec<(u64, String)>,
+    pub especies: Vec<Especie>,
+    /// de 16 tramos sondeados, cuántos deben coincidir para que dos genomas puedan cruzarse (6; se sube solo para probar)
+    pub exigencia_cruce: usize,
+    pub grupos: Vec<Grupo>,
+    /// cosas que aparecen por primera vez en el mundo, con el nombre que se les dio
+    pub hitos: Vec<(u64, String)>,
+    vistos: std::collections::HashSet<String>,
     ocup: Vec<Vec<u32>>,
 }
 
@@ -108,7 +139,7 @@ fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
 impl<'a> Mundo<'a> {
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundador: &[u8], cuantos: usize) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
             let (cx, cy, rad) = (m.r.hasta(w as u32) as i64, m.r.hasta(h as u32) as i64, m.r.entre(3, 9) as i64);
@@ -119,7 +150,8 @@ impl<'a> Mundo<'a> {
                 if d2 < rad * rad { let c = y as usize * w + x as usize; m.alt[c] = (m.alt[c] as i64 + alto * (rad * rad - d2) / (rad * rad)).clamp(-800, 400) as i16; }
             } }
         }
-        let f = m.ficha(fundador.to_vec()).expect("el ser inicial no forma cuerpo");
+        let f = m.ficha(fundador.to_vec(), 0).expect("el ser inicial no forma cuerpo");
+        m.nueva_especie(f, None);
         let base = m.fichas[f as usize].cuerpo.atomos;
         for c in 0..w * h {
             for e in 0..N_ELEM {
@@ -136,7 +168,7 @@ impl<'a> Mundo<'a> {
         m
     }
 
-    fn ficha(&mut self, adn: Vec<u8>) -> Option<u32> {
+    fn ficha(&mut self, adn: Vec<u8>, esp: u32) -> Option<u32> {
         if let Some(&i) = self.mapa.get(&adn) { return Some(i); }
         let t0 = std::time::Instant::now();
         let g = leer_genoma(self.q, &adn);
@@ -153,7 +185,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), tope_e: fen.reserva / 2 + fen.costo * 8, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn: adn.clone(), cuerpo, fen, rep, sis, refs: 0 };
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
         self.mapa.insert(adn, i);
         Some(i)
@@ -174,7 +206,7 @@ impl<'a> Mundo<'a> {
         let sis = self.fichas[f as usize].sis.clone();
         let rumbo = self.r.hasta(4) as u8;
         let k = self.seres.len();
-        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true });
+        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true, recorrido: 0 });
         self.medir(k);
     }
 
@@ -314,6 +346,7 @@ impl<'a> Mundo<'a> {
                     let (nx, ny) = self.vecina(nx, ny, r);
                     let s = &mut self.seres[i];
                     s.x = nx as u16; s.y = ny as u16;
+                    s.recorrido += 1;
                 }
             }
             // quien no se agarra al fondo puede ser arrastrado por el agua
@@ -416,7 +449,8 @@ impl<'a> Mundo<'a> {
                 let mut adn = self.fichas[f].adn.clone();
                 let fid = self.fichas[f].rep.fidelidad;
                 mutar(&mut adn, &mut self.r, fid);
-                match self.ficha(adn) {
+                let esp = self.fichas[f].esp;
+                match self.ficha(adn, esp) {
                     Some(k) => { self.fichas[k as usize].refs += 1; self.seres[i].cria = Some(k); }
                     None => { self.seres[i].e -= self.fichas[f].fen.costo; self.cuenta.concepciones_fallidas += 1; }
                 }
@@ -448,7 +482,8 @@ impl<'a> Mundo<'a> {
                     && self.r.prob(((self.fichas[a].pega + self.fichas[b].pega) / 4).clamp(0, 1000) as u32, 1000)
                     && reconocimiento(&self.fichas[a].cuerpo, &self.fichas[b].cuerpo) >= 500 {
                     if let Some(h) = recombinar(&self.fichas[a].adn, &self.fichas[b].adn, &mut self.r) {
-                        if let Some(z) = self.ficha(h) {
+                        let esp = self.fichas[a].esp;
+                        if let Some(z) = self.ficha(h, esp) {
                             self.fichas[z as usize].refs += 1;
                             let otro = nacen.remove(m);
                             let uno = &mut nacen[j];
@@ -487,6 +522,111 @@ impl<'a> Mundo<'a> {
         }
         self.dia += 1;
         if self.dia % DIAS_ANO == 0 { self.eventos_del_ano(); }
+        if self.dia % (5 * DIAS_ANO) == 0 { self.censo(); }
+    }
+
+    fn nueva_especie(&mut self, f: u32, madre: Option<u32>) -> u32 {
+        let fi = &self.fichas[f as usize];
+        let p = plan(&fi.cuerpo, &fi.fen);
+        let tej = tejidos(&fi.cuerpo);
+        let ano = self.dia / DIAS_ANO;
+        // ¿inaugura un modo de vida que su grupo no tenía? Entonces funda un grupo mayor
+        // si algún grupo de sus antepasados ya vivía así, pertenece a ese
+        let mut hallado = None;
+        let mut g = madre.map(|m| self.especies[m as usize].grupo);
+        while let Some(k) = g {
+            if !p.otro_modo(&self.grupos[k as usize].plan) { hallado = Some(k); break; }
+            g = self.grupos[k as usize].de;
+        }
+        let grupo = match hallado {
+            Some(k) => k,
+            None => {
+                let de = madre.map(|m| self.especies[m as usize].grupo);
+                let mut nombre = p.nombre_grupo();
+                if self.grupos.iter().any(|g| g.nombre == nombre) { nombre = format!("{nombre} ({})", raiz(&fi.adn)); }
+                self.hitos.push((self.dia, format!("año {ano}: nace un grupo nuevo, los {nombre}")));
+                self.grupos.push(Grupo { nombre, nace: self.dia, de, plan: p.clone() });
+                self.grupos.len() as u32 - 1
+            }
+        };
+        let nombre = raiz(&fi.adn);
+        if madre.is_none() {
+            self.vistos.insert(format!("una forma nueva: {}", p.describir()));
+            for t in &tej { self.vistos.insert(format!("un {t}")); self.hitos.push((self.dia, format!("año {ano}: el primer ser, {nombre}, es un {} con un {t}", p.describir()))); }
+        }
+        self.especies.push(Especie { madre, nace: self.dia, muere: None, rep_adn: fi.adn.clone(), rep_cuerpo: fi.cuerpo.clone(), plan: p, nombre, grupo, vivos: 0, tejidos: tej });
+        let id = self.especies.len() as u32 - 1;
+        self.fichas[f as usize].esp = id;
+        id
+    }
+
+    fn compatible(&self, f: usize, e: usize) -> bool {
+        let (fi, es) = (&self.fichas[f], &self.especies[e]);
+        reconocimiento(&fi.cuerpo, &es.rep_cuerpo) >= 500 && cruzables(&fi.adn, &es.rep_adn, self.exigencia_cruce)
+    }
+
+    /// Cada cinco años: contar las especies, anotar las que se extinguieron y ver si de alguna se
+    /// separó un grupo que ya no puede cruzarse con ella. Eso, y nada más, es una especie nueva.
+    pub fn censo(&mut self) {
+        for e in &mut self.especies { e.vivos = 0; }
+        for s in &self.seres { let e = self.fichas[s.f as usize].esp as usize; self.especies[e].vivos += 1; }
+        let ano = self.dia / DIAS_ANO;
+        for k in 0..self.especies.len() {
+            if self.especies[k].vivos == 0 && self.especies[k].muere.is_none() {
+                self.especies[k].muere = Some(self.dia);
+                let dur = (self.dia - self.especies[k].nace) / DIAS_ANO;
+                self.hitos.push((self.dia, format!("año {ano}: se extingue {} tras {dur} años", self.especies[k].nombre)));
+            }
+        }
+        let n = self.seres.len();
+        if n == 0 { return; }
+        // formas y tejidos nuevos que se han vuelto comunes, aunque sigan siendo la misma especie
+        let mut cuenta: HashMap<String, (u32, u32)> = HashMap::new();
+        let mut orden: Vec<String> = Vec::new();
+        let mut hecho: HashMap<u32, (String, Vec<String>, bool, bool)> = HashMap::new();
+        for s in &self.seres {
+            let fi = &self.fichas[s.f as usize];
+            let d = hecho.entry(s.f).or_insert_with(|| (plan(&fi.cuerpo, &fi.fen).describir(), tejidos(&fi.cuerpo), fi.fen.cavidades > 0, fi.fen.bolsillos > 0));
+            let mut claves = vec![format!("una forma nueva: {}", d.0)];
+            for t in &d.1 { claves.push(format!("un {t}")); }
+            if d.2 { claves.push("una cavidad cerrada dentro del cuerpo".to_string()); }
+            if d.3 { claves.push("un bolsillo abierto al exterior".to_string()); }
+            if s.recorrido > 0 { claves.push("seres que se desplazan por su propio empuje".to_string()); }
+            for k in claves {
+                if self.vistos.contains(&k) { continue; }
+                let e = cuenta.entry(k.clone()).or_insert_with(|| { orden.push(k); (0, fi.esp) });
+                e.0 += 1;
+            }
+        }
+        for k in orden {
+            let (c, esp) = cuenta[&k];
+            if c >= 25 {
+                self.hitos.push((self.dia, format!("año {ano}: se vuelve común {k} ({c} seres, en {})", self.especies[esp as usize].nombre)));
+                self.vistos.insert(k);
+            }
+        }
+        let salto = (n / 300).max(1);
+        let mut probados = vec![0u32; self.especies.len()];
+        let mut fallan: Vec<Vec<u32>> = vec![Vec::new(); self.especies.len()];
+        let mut i = 0;
+        while i < n {
+            let f = self.seres[i].f;
+            let e = self.fichas[f as usize].esp as usize;
+            probados[e] += 1;
+            if !self.compatible(f as usize, e) { fallan[e].push(f); }
+            i += salto;
+        }
+        for e in 0..probados.len() {
+            if fallan[e].len() < 8 || fallan[e].len() * 10 < probados[e] as usize { continue; }
+            let nueva = self.nueva_especie(fallan[e][0], Some(e as u32)) as usize;
+            let mut cuantos = 0;
+            for f in 0..self.fichas.len() {
+                if self.fichas[f].refs > 0 && self.fichas[f].esp as usize == e && !self.compatible(f, e) && self.compatible(f, nueva) { self.fichas[f].esp = nueva as u32; cuantos += 1; }
+            }
+            let (a, b) = (self.especies[nueva].nombre.clone(), self.especies[e].nombre.clone());
+            let d = self.especies[nueva].plan.describir();
+            self.hitos.push((self.dia, format!("año {ano}: {a} se separa de {b} y ya no puede cruzarse con ella ({cuantos} linajes). Es un {d}")));
+        }
     }
 
     /// Mata a todo lo que hay en un radio; su materia queda como restos en el mismo lugar.

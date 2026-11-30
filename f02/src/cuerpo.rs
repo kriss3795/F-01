@@ -112,6 +112,8 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
     let mut campos: Vec<Vec<i32>> = vec![vec![0; LADO * LADO]; emisores.len()];
     let en = |x: i32, y: i32| x >= 0 && y >= 0 && (x as usize) < LADO && (y as usize) < LADO;
     let fun = |e: &Vec<i32>, f: usize| -> i64 { (0..n).map(|k| e[k] as i64 * g.genes[k].prot.funcion[f] as i64).sum::<i64>() / 1000 };
+    let mut tmp = vec![0i32; LADO * LADO];
+    let mut vivas = 1usize;
     for paso in 0..40 {
         // 1. las señales se producen, se difunden y se gastan
         for (s, &j) in emisores.iter().enumerate() {
@@ -120,17 +122,20 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
                     campos[s][pos[c].1 as usize * LADO + pos[c].0 as usize] += expr[c][j as usize] / 3;
                 }
             }
+            // un campo vacío sigue vacío: no hace falta difundirlo
+            if campos[s].iter().all(|&v| v == 0) { continue; }
             for _ in 0..2 {
-                let v = campos[s].clone();
+                tmp.copy_from_slice(&campos[s]);
+                let v = &tmp;
                 for y in 0..LADO {
                     for x in 0..LADO {
-                        let mut suma = v[y * LADO + x] * 4;
-                        for (dx, dy) in VEC {
-                            if en(x as i32 + dx, y as i32 + dy) {
-                                suma += v[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize];
-                            }
-                        }
-                        campos[s][y * LADO + x] = suma / 8 * 7 / 8;
+                        let i = y * LADO + x;
+                        let mut suma = v[i] * 4;
+                        if x + 1 < LADO { suma += v[i + 1]; }
+                        if x > 0 { suma += v[i - 1]; }
+                        if y + 1 < LADO { suma += v[i + LADO]; }
+                        if y > 0 { suma += v[i - LADO]; }
+                        campos[s][i] = suma / 8 * 7 / 8;
                     }
                 }
             }
@@ -169,6 +174,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
                 let rodeada = VEC.iter().all(|(dx, dy)| en(x + dx, y + dy) && grilla[(y + dy) as usize * LADO + (x + dx) as usize] != 0);
                 if rodeada {
                     viva[c] = false;
+                    vivas -= 1;
                     grilla[y as usize * LADO + x as usize] = 0;
                 }
             }
@@ -176,7 +182,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
         // 4. división: hacia dónde crece depende del pegamento entre células y de las señales
         let cuantas = pos.len();
         for c in 0..cuantas {
-            if !viva[c] || viva.iter().filter(|&&v| v).count() >= MAX_CELULAS || pos.len() >= 600 {
+            if !viva[c] || vivas >= MAX_CELULAS || pos.len() >= 600 {
                 continue;
             }
             ciclo[c] += fun(&expr[c], F_COPIA).max(0);
@@ -203,6 +209,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
             if let Some((_, nx, ny)) = mejor {
                 pos.push((nx as u8, ny as u8));
                 viva.push(true);
+                vivas += 1;
                 expr.push(expr[c].clone());
                 ciclo[c] = 0;
                 ciclo.push(0);

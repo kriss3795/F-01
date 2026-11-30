@@ -1,5 +1,6 @@
 mod azar;
 mod cuerpo;
+mod especies;
 mod fisiologia;
 mod herencia;
 mod mundo;
@@ -473,6 +474,7 @@ fn prueba_mundo(q: &Quimica) {
     println!("\nMUNDO\n  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
     let mut m = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
+    m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
     let materia0 = m.materia();
     println!("  lugares de tierra: {} de {}", m.alt.iter().filter(|&&a| a >= 0).count(), m.alt.len());
     println!("  sembrados: {}", m.seres.len());
@@ -493,7 +495,7 @@ fn prueba_mundo(q: &Quimica) {
             println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
                 m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
                 m.seres.iter().map(|s| fi(s).cuerpo.tipos).max().unwrap_or(0), m.seres.iter().map(|s| fi(s).genes as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).adn.len() as i64).sum::<i64>() / n,
-                m.seres.iter().filter(|s| fi(s).fen.velocidad() > 0 && fi(s).fen.empuje > 0).count(), m.seres.iter().filter(|s| fi(s).fen.nervio > 300).count(),
+                m.seres.iter().filter(|s| s.recorrido > 0).count(), m.seres.iter().filter(|s| fi(s).fen.nervio > 300).count(),
                 m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count(), m.seres.iter().filter(|s| fi(s).fen.toxina + fi(s).fen.pinchos > 400).count(), lat);
             if m.seres.is_empty() { println!("  extinción"); break; }
         }
@@ -536,6 +538,17 @@ fn prueba_mundo(q: &Quimica) {
     }
     let s = t.elapsed().as_secs_f64();
     for (_, e) in &m.eventos { println!("  suceso: {e}"); }
+    m.censo();
+    println!("  ÁRBOL DE LA VIDA: {} grupos, {} especies ({} vivas)", m.grupos.len(), m.especies.len(), m.especies.iter().filter(|e| e.muere.is_none()).count());
+    for (k, g) in m.grupos.iter().enumerate() {
+        println!("    grupo {}: {} (desde el año {}{})", k, g.nombre, g.nace / mundo::DIAS_ANO, g.de.map_or(String::new(), |d| format!(", sale de {}", m.grupos[d as usize].nombre)));
+    }
+    for (k, e) in m.especies.iter().enumerate().filter(|(_, e)| e.vivos > 0).take(25) {
+        println!("    {} [{}]: {} vivos, desde el año {}{}; {}; {}", e.nombre, m.grupos[e.grupo as usize].nombre, e.vivos, e.nace / mundo::DIAS_ANO, e.madre.map_or(String::new(), |d| format!(", hija de {}", m.especies[d as usize].nombre)), e.plan.describir(), e.tejidos.join(" + "));
+        let _ = k;
+    }
+    println!("  HITOS ({}):", m.hitos.len());
+    for (_, h) in m.hitos.iter().filter(|h| !h.1.contains("se extingue")).take(40) { println!("    {h}"); }
     println!("  materia: exacta en todos los años, elemento por elemento");
     println!("  {:?}", m.cuenta);
     println!("  tiempo en leer genomas {:.1} s, desarrollar cuerpos {:.1} s, analizarlos {:.1} s", m.reloj[0].as_secs_f64(), m.reloj[1].as_secs_f64(), m.reloj[2].as_secs_f64());
