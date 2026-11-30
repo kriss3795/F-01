@@ -1,4 +1,5 @@
 mod azar;
+mod cuerpo;
 mod quimica;
 use azar::Azar;
 use quimica::*;
@@ -27,9 +28,64 @@ fn adn_al_azar(r: &mut Azar, codones: usize) -> Vec<u8> {
     v
 }
 
+fn prueba_cuerpos(q: &Quimica) {
+    use cuerpo::*;
+    let mut r = Azar::nuevo(99);
+    let n = 3000;
+    let (mut genes, mut con_cuerpo, mut tam, mut tipos, mut max_tipos) = (0usize, 0, 0usize, 0usize, 0);
+    let mut formas = std::collections::BTreeSet::new();
+    let mut ejemplos: Vec<(usize, Vec<u8>)> = Vec::new();
+    let t = std::time::Instant::now();
+    for _ in 0..n {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let g = leer_genoma(q, &adn);
+        genes += g.genes.len();
+        let c = desarrollar(&g);
+        if c.pos.len() >= 4 {
+            con_cuerpo += 1; tam += c.pos.len(); tipos += c.tipos; max_tipos = max_tipos.max(c.tipos);
+            formas.insert(c.dibujo());
+            if c.pos.len() >= 12 && c.pos.len() < 90 && c.tipos >= 3 && ejemplos.len() < 400 { ejemplos.push((c.tipos, adn)); }
+        }
+    }
+    let seg = t.elapsed().as_secs_f64();
+    println!("\nCUERPOS ({n} genomas al azar de 9.000 bases)");
+    println!("  genes por genoma, promedio: {:.1}", genes as f64 / n as f64);
+    println!("  genomas que forman un cuerpo de 4 células o más: {:.1}%", con_cuerpo as f64 * 100.0 / n as f64);
+    if con_cuerpo > 0 {
+        println!("  células por cuerpo: {:.0} en promedio; tipos de célula: {:.1} en promedio, máximo {}", tam as f64 / con_cuerpo as f64, tipos as f64 / con_cuerpo as f64, max_tipos);
+        println!("  formas distintas: {} de {} cuerpos", formas.len(), con_cuerpo);
+    }
+    println!("  velocidad: {:.0} cuerpos por segundo", n as f64 / seg);
+    // continuidad del cuerpo: una mutación de una base
+    let (mut igual, mut casi, mut distinto, mut muerto, mut total) = (0, 0, 0, 0, 0);
+    for (_, adn) in ejemplos.iter().take(200) {
+        let base = desarrollar(&leer_genoma(q, adn));
+        for _ in 0..20 {
+            let mut m = adn.clone();
+            let k = r.hasta(m.len() as u32) as usize;
+            m[k] = (m[k] + 1 + r.hasta(3) as u8) % 4;
+            let c = desarrollar(&leer_genoma(q, &m));
+            let p = base.parecido(&c);
+            total += 1;
+            if c.pos.len() < 4 { muerto += 1 } else if p >= 990 { igual += 1 } else if p >= 700 { casi += 1 } else { distinto += 1 }
+        }
+    }
+    if total > 0 {
+        let pc = |x: i32| x as f64 * 100.0 / total as f64;
+        println!("  una base cambiada en un genoma con cuerpo ({total} pruebas): cuerpo igual {:.0}%, parecido {:.0}%, muy distinto {:.0}%, no se forma {:.0}%", pc(igual), pc(casi), pc(distinto), pc(muerto));
+    }
+    ejemplos.sort_by_key(|e| std::cmp::Reverse(e.0));
+    for (k, (_, adn)) in ejemplos.iter().take(3).enumerate() {
+        let c = desarrollar(&leer_genoma(q, adn));
+        println!("  ejemplo {}: {} células, {} tipos (cada letra es un tipo de célula)\n{}", k + 1, c.pos.len(), c.tipos, c.dibujo());
+    }
+}
+
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("diag") { diag(&q); return; }
+    if std::env::args().nth(2).as_deref() == Some("cuerpos") { prueba_cuerpos(&q); return; }
     println!("QUÍMICA DEL PLANETA · semilla {semilla}");
     println!("huella: {:016x}  (otra vez: {:016x})", huella(&q), huella(&Quimica::generar(semilla)));
     println!("huella con semilla {}: {:016x}", semilla + 1, huella(&Quimica::generar(semilla + 1)));
@@ -99,4 +155,22 @@ fn main() {
     let mut orden: Vec<usize> = (0..N_FUN).collect();
     orden.sort_by_key(|&i| -m.funcion[i]);
     println!("EJEMPLO: una proteína al azar de {} aminoácidos sirve sobre todo para: {}, {} y {}.", m.largo, NOMBRES_FUN[orden[0]], NOMBRES_FUN[orden[1]], NOMBRES_FUN[orden[2]]);
+}
+
+#[allow(dead_code)]
+pub fn diag(q: &Quimica) {
+    use cuerpo::*;
+    let mut r = Azar::nuevo(5);
+    let (mut copia, mut fis, mut red, mut sen, mut firma) = (Vec::new(), Vec::new(), 0usize, 0usize, Vec::new());
+    for _ in 0..300 {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let g = leer_genoma(q, &adn);
+        red += g.red.len(); sen += g.senales.len();
+        let c: i64 = g.genes.iter().map(|x| x.base.clamp(0, 1000) as i64 * x.prot.funcion[30].max(0) as i64).sum::<i64>() / 1000;
+        copia.push(c);
+        for f in &g.fisico { fis.push(f[0].abs()); }
+        for x in &g.genes { firma.push(x.prot.firma[0].abs()); }
+    }
+    copia.sort(); fis.sort(); firma.sort();
+    println!("copia p10 {} p50 {} p90 {} p99 {} | fisico p50 {} p90 {} | firma p50 {} p90 {} | red {:.1} senales {:.1} por genoma", copia[30], copia[150], copia[270], copia[297], fis[fis.len()/2], fis[fis.len()*9/10], firma[firma.len()/2], firma[firma.len()*9/10], red as f64 / 300.0, sen as f64 / 300.0);
 }
