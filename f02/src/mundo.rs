@@ -189,7 +189,7 @@ impl<'a> Mundo<'a> {
         if cuerpo.pos.is_empty() { return None; }
         let fen = analizar(&cuerpo, adn.len());
         let rep = reproduccion(&cuerpo, fen.cavidades);
-        let sis = construir(&cuerpo);
+        let sis = construir(&cuerpo, &fen.expuesta);
         self.reloj[2] += t2.elapsed();
         let n = cuerpo.celulas.len() as i64;
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;

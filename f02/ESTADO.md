@@ -212,6 +212,40 @@ contra datos reales de `vivir`: sin errores de script (solo el 404 esperado de A
 Pendiente: no es un "juego" con animales moviéndose como el visor de F-01; decidir con Kriss.
 No es PWA todavía. Cómo se publicará (ruta o dominio) es parte del plan de lanzamiento.
 
+### CHEQUEO COMPLETO, parte 1 (código y pruebas) — 30 nov 2026
+- Compilación con detección de desbordes y aserciones: química, cuerpos, vida, nervios, evo 30
+  y mundo 40 años con eventos x10: ningún desborde, ningún pánico. OK
+- Materia exacta por elemento en todas las corridas. OK
+- Determinismo: dos corridas iguales de `mundo 10` dan la misma suma de control. OK
+- Guardar/retomar idéntico byte a byte; archivos dañados rechazados; servicio crea, corta y
+  retoma; JSON válidos. OK
+- Lamarck: lo aprendido vive solo en cada ser; la cría se arma desde el ADN. Prueba: 5 de 5
+  crías nacen sin lo aprendido. OK
+- Azar y tablas: ningún recorrido de HashMap decide nada (solo búsquedas; `vistos` se ordena al
+  guardar). OK
+- Divisiones por cero, índices y restas sin signo: revisados uno por uno en mundo, herencia,
+  fisiología, nervios, cuerpo, especies; todos con guarda. OK
+- Reglas que premian a mano: no hay en el mundo. `viable()` (4 células o más) solo se usa para
+  elegir el ser inicial y en pruebas de laboratorio.
+- Unificado "célula expuesta": nervios usa la misma definición que fisiología (ya no cuenta las
+  caras hacia cavidades cerradas; sí cuenta el borde de la grilla).
+- CORREGIDO: el aprendizaje redondeaba casi todo a cero (dos divisiones seguidas y pesos
+  enteros). Ahora se lleva en milésimas. Aun así es raro: 5 de 600 cuerpos al azar aprenden.
+- Repetidas tras los cambios de la etapa 7d: cuerpos (25,7% forman cuerpo, 376 formas de 771,
+  93% de mutaciones sin efecto); vida (10 viables de 1.468 cuerpos; mutación: 82% sin efecto,
+  6,2% mejora, 4,5% letal); nervios (401 de 600 sienten, 208 con tejido conductor, 76 distinguen
+  el lado; girar hacia la luz evoluciona 5 -> 150 de 150 con selección y 5 -> 0 sin ella); evo 80
+  generaciones (balance 128 -> 6.674 y 5.091 con selección, 184 sin ella; cruces dentro del
+  linaje 300/300, entre linajes 283 viables y 17 sin cruce, sin parentesco 0/300).
+HALLAZGOS QUE NO SON ERRORES PERO HAY QUE DECIR:
+- El tejido conductor no da ventaja medible: girar hacia la luz evoluciona SIN nervios (al final
+  0 de 150 los tienen). No hay ninguna prueba de que este mundo produzca inteligencia.
+- Sin usar en el mundo: reserva por cría, cohesión (fragmentarse), retener a la cría en una
+  cavidad, señales emitidas (color, luz, electricidad). O sea: no hay cortejo ni cuidado de crías
+  más allá de entregar energía extra al soltar la cría.
+- La sombra por altura usa el lugar donde el ser empezó el día, no donde terminó (efecto mínimo).
+- La tierra es inalcanzable en la práctica: el agua no arrastra hacia tierra y nadie camina.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

@@ -6,7 +6,6 @@
 //! de vecina a vecina, más débiles. Lo aprendido en vida vive en `plastico`, que nace en cero en
 //! cada ser y jamás se copia a la cría: selección natural, no Lamarck.
 use crate::cuerpo::*;
-use crate::quimica::*;
 
 const UMBRAL: i32 = 60;
 /// lo que una célula puede hacer hacia fuera: contraer, secretar, dar luz, dar electricidad,
@@ -31,7 +30,7 @@ pub struct Sistema {
     /// (de, a, peso heredado)
     aristas: Vec<(u16, u16, i32)>,
     act: Vec<i32>,
-    /// lo aprendido en vida: empieza en cero y no se hereda
+    /// lo aprendido en vida, en milésimas de peso: empieza en cero y no se hereda
     pub plastico: Vec<i32>,
     pub sensores: usize,
     pub conductoras: usize,
@@ -53,8 +52,8 @@ impl Salidas {
     }
 }
 
-pub fn construir(c: &Cuerpo) -> Sistema {
-    let vacio = |x: i32, y: i32| x < 0 || y < 0 || x >= LADO as i32 || (y < LADO as i32 && c.grilla[y as usize * LADO + x as usize] == 0);
+/// `expuesta`: qué células dan al exterior, tal como lo calcula la fisiología (una sola definición).
+pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
     let (mut x0, mut x1) = (LADO as i32, 0i32);
     for &(x, _) in &c.pos { x0 = x0.min(x as i32); x1 = x1.max(x as i32); }
     let mut indice = vec![u16::MAX; c.pos.len()];
@@ -62,8 +61,8 @@ pub fn construir(c: &Cuerpo) -> Sistema {
     let mut de_celula: Vec<usize> = Vec::new();
     let (mut sensores, mut conductoras, mut efectoras) = (0, 0, 0);
     for (k, f) in c.celulas.iter().enumerate() {
-        let (x, y) = (c.pos[k].0 as i32, c.pos[k].1 as i32);
-        let expuesta = vacio(x + 1, y) || vacio(x - 1, y) || vacio(x, y - 1);
+        let x = c.pos[k].0 as i32;
+        let expuesta = expuesta.get(k).map_or(false, |&v| v > 0);
         let mut sens = [0i32; 4];
         if expuesta { for s in 0..4 { if f[4 + s] > UMBRAL { sens[s] = f[4 + s].min(4000); } } }
         let mut efecto = [0i32; N_EFECTO];
@@ -129,7 +128,7 @@ impl Sistema {
             entra[k] = e;
         }
         for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
-            entra[b as usize] += (w + self.plastico[i]) as i64 * self.act[a as usize] as i64 / 1000;
+            entra[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000;
         }
         let previo = self.act.clone();
         for k in 0..n {
@@ -140,8 +139,10 @@ impl Sistema {
             for (i, &(a, b, _)) in self.aristas.iter().enumerate() {
                 let pl = self.nodos[b as usize].plasticidad as i64;
                 if pl == 0 { continue; }
-                let d = pl * previo[a as usize] as i64 * self.act[b as usize] as i64 / 1_000_000 * recompensa as i64 / 4000;
-                self.plastico[i] = (self.plastico[i] as i64 + d).clamp(-800, 800) as i32;
+                // una sola división al final: dividir en dos pasos redondeaba casi todo a cero
+                // lo aprendido se lleva en milésimas, para que los cambios pequeños se acumulen en vez de perderse
+                let d = pl * previo[a as usize] as i64 * self.act[b as usize] as i64 * recompensa as i64 / 4_000_000;
+                self.plastico[i] = (self.plastico[i] as i64 + d).clamp(-800_000, 800_000) as i32;
             }
         }
         let mut s = Salidas::default();

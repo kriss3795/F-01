@@ -129,6 +129,7 @@ pub fn recombinar(a: &[u8], b: &[u8], r: &mut Azar) -> Option<Vec<u8>> {
 /// Lo que el cuerpo aporta a reproducirse. No hay modos (ni "ovíparo" ni "vivíparo"): hay
 /// cantidades continuas que salen de las proteínas, y actos básicos que el mundo permite a todos.
 #[derive(Clone, Debug, Default)]
+#[allow(dead_code)] // reserva, cohesión, retener y señales aún no se usan en el mundo (ver ESTADO.md)
 pub struct Reproduccion {
     /// cuánto copia y repara su ADN (frena las mutaciones)
     pub fidelidad: i64,

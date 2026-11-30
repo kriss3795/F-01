@@ -388,7 +388,7 @@ fn prueba_nervios(q: &Quimica) {
     let mut probados_hijos = 0;
     let (mut nod, mut ari) = (0usize, 0usize);
     for (adn, c) in &cuerpos {
-        let mut s = construir(c);
+        let mut s = construir(c, &fisiologia::analizar(c, 9000).expuesta);
         con_s += (s.sensores > 0) as u32; con_c += (s.conductoras > 0) as u32; con_e += (s.efectoras > 0) as u32; con_x += (s.conexiones() > 0) as u32;
         nod += s.sensores + s.conductoras; ari += s.conexiones();
         // ¿hace algo distinto cuando hay estímulo que cuando no lo hay? ¿y según el lado?
@@ -413,7 +413,7 @@ fn prueba_nervios(q: &Quimica) {
             if despues != antes {
                 aprenden += 1;
                 // la cría sale del mismo ADN: debe nacer sin nada aprendido y responder como su padre antes de aprender
-                let mut hijo = construir(&cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)));
+                let mut hijo = { let ch = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)); construir(&ch, &fisiologia::analizar(&ch, 9000).expuesta) };
                 probados_hijos += 1;
                 if hijo.plastico.iter().all(|&v| v == 0) && correr(&mut hijo, &e) == antes { hijos_iguales += 1; }
             }
@@ -431,11 +431,11 @@ fn prueba_nervios(q: &Quimica) {
     let t = std::time::Instant::now();
     let mut pasos = 0u64;
     let e = [[500i32; 2]; 4];
-    for (_, c) in cuerpos.iter().take(200) { let mut s = construir(c); for _ in 0..200 { s.paso(&e, 100); pasos += 1; } }
+    for (_, c) in cuerpos.iter().take(200) { let mut s = construir(c, &fisiologia::analizar(c, 9000).expuesta); for _ in 0..200 { s.paso(&e, 100); pasos += 1; } }
     println!("  velocidad: {:.0} instantes de conducta por segundo (incluye construir el sistema)", pasos as f64 / t.elapsed().as_secs_f64());
     // ¿puede la selección producir una conducta? Premio: girar hacia el lado de donde viene la luz
     println!("  evolución de una conducta (girar hacia la luz), 150 individuos:");
-    let puntaje = |adn: &[u8]| -> (i64, usize, usize) { let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)); if c.pos.len() < 4 { return (-5000, 0, 0); } let mut s = construir(&c); (prueba_giro(&mut s, 0), s.conductoras, s.conexiones()) };
+    let puntaje = |adn: &[u8]| -> (i64, usize, usize) { let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn)); if c.pos.len() < 4 { return (-5000, 0, 0); } let mut s = construir(&c, &fisiologia::analizar(&c, 9000).expuesta); (prueba_giro(&mut s, 0), s.conductoras, s.conexiones()) };
     for (nombre, seleccion) in [("con selección", true), ("sin selección", false)] {
         let mut r = Azar::nuevo(5);
         let mut pob: Vec<(Vec<u8>, (i64, usize, usize))> = cuerpos.iter().take(150).map(|(a, _)| (a.clone(), puntaje(a))).collect();

@@ -23,6 +23,8 @@ pub struct Fenotipo {
     /// células a las que no les llega alimento ni oxígeno: peso muerto
     pub asfixiadas: usize,
     pub superficie: usize,
+    /// por célula: 0 no da al exterior, 1 da al exterior, 2 da a un bolsillo
+    pub expuesta: Vec<u8>,
     /// caras de célula que dan al agua: por ahí se pierde (cuanto más chico el cuerpo, más cara por célula)
     pub caras: usize,
     pub bolsillos: usize,
@@ -136,6 +138,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
                 }
             } else if ny < LADO as i32 {
                 f.caras += 1; // borde de la grilla que no es el fondo
+                expuesta[k] = expuesta[k].max(1);
             }
         }
         if expuesta[k] > 0 {
@@ -194,6 +197,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     }
     f.costo += f.caras as i64 * 12;
     f.coraza = coraza / f.superficie.max(1) as i64;
+    f.expuesta = expuesta;
     f.simetria = (1000 - (izq - der).abs() * 1000 / (izq + der + 1)) as i32;
     f
 }
