@@ -20,8 +20,8 @@ f01_estado() { echo "F-01: $(systemctl is-active f01-motor.service) · memoria d
   f01_estado
 } > "$SAL.tmp"
 LIBRE=$(mem_libre)
-if [ "$LIBRE" -lt 450 ]; then
-  echo "NO SE CORRIÓ: solo hay $LIBRE MB libres y F-02 necesita unos 300. Se reintenta en la próxima pasada (cada 30 minutos)." >> "$SAL.tmp"
+if [ "$LIBRE" -lt 340 ]; then
+  echo "NO SE CORRIÓ: solo hay $LIBRE MB libres y la prueba necesita 340 (usa a lo más 320). Se reintenta en la próxima pasada (cada 30 minutos)." >> "$SAL.tmp"
   mv "$SAL.tmp" "$SAL"
   exit 0
 fi
@@ -31,8 +31,8 @@ cp "$REPO/f02" "$DIR/f02"; chmod +x "$DIR/f02"
 cp "$REPO/fundadores_36_v2.txt" "$DIR/target/"
 cd "$DIR"
 # límite duro de memoria y primero en morir si falta: F-01 queda protegido
-CORRER="systemd-run --quiet --scope -p MemoryMax=450M -p OOMScoreAdjust=1000 nice -n 19"
-if ! systemd-run --quiet --scope -p MemoryMax=450M true 2>/dev/null; then
+CORRER="systemd-run --quiet --scope -p MemoryMax=320M -p OOMScoreAdjust=1000 nice -n 19"
+if ! systemd-run --quiet --scope -p MemoryMax=320M true 2>/dev/null; then
   CORRER="nice -n 19"
   echo "(aviso: no se pudo poner límite de memoria con systemd; se corre con prioridad mínima y se vigila la memoria libre)" >> "$SAL.tmp"
 fi
