@@ -94,7 +94,12 @@ pub struct Cuerpo {
 
 const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
+/// Holgura de una célula: cuánta maquinaria le cabe antes de que hacer varias cosas le estorbe.
+/// Es una ley del mundo (HOLGURA); el mundo la fija aquí antes de desarrollar cuerpos.
+pub static HOLGURA: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(2000);
+
 pub fn desarrollar(g: &Genoma) -> Cuerpo {
+    let holgura = HOLGURA.load(std::sync::atomic::Ordering::Relaxed).max(1);
     let n = g.genes.len();
     let mut grilla = vec![0u16; LADO * LADO];
     // La grilla es un corte vertical del cuerpo: abajo está el fondo, donde el ser se apoya.
@@ -273,7 +278,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
         // hace cada una peor que la que se dedica a una sola. De aquí sale la ventaja de repartir tareas.
         let total: i64 = fc.iter().map(|&v| v.max(0) as i64).sum();
         for p in 0..N_FUN {
-            if fc[p] > 0 { fc[p] = (fc[p] as i64 * (fc[p] as i64 + 2000) / (total + 2000)) as i32; }
+            if fc[p] > 0 { fc[p] = (fc[p] as i64 * (fc[p] as i64 + holgura) / (total + holgura)) as i32; }
         }
         let igual = |a: &[i32; N_FUN], b: &[i32; N_FUN]| {
             let (mut d, mut t) = (0i64, 1i64);

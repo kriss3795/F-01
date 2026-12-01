@@ -707,3 +707,19 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
   (¿capta_luz solo cuenta expuestas? sí) y sin embargo se mantiene: costo de fabricar lo inútil demasiado
   bajo frente a la interferencia. Probar ley de "función inútil cuesta" localizada (interior que fabrica
   captación paga y no rinde) con barrido, y mundos de prueba más largos (200+ años por variante).
+
+## N2d (parte 1): POR QUÉ NO HAY TEJIDOS DISTINTOS, Y LEY HOLGURA (2026-12-01)
+
+- Medido (yctl, año 665, cuerpos 10+): costo 737 = células 329 + fabricar 203 + caras 204. Una célula
+  interior fabrica 1.706 de función (exterior 2.035). Quitarle la captación de luz inútil ahorra ~1% del
+  gasto. Y ninguna función le rinde algo a una célula de dentro salvo digerir (intestino). **Causa: a la
+  célula interior no le cuesta ser igual ni gana por ser distinta.** Además la interferencia es suave
+  (holgura 2000 frente a ~2000 de función total): ser generalista casi no penaliza.
+- Ley nueva HOLGURA (por defecto 2000 = igual que antes; formato versión 11, lee 7–10). Es física del
+  desarrollo: NO se puede cambiar en un mundo vivo (los cuerpos dejan de ser viables y la carga se rechaza),
+  solo al crear. Los fundadores se buscan con la holgura del mundo (caché aparte).
+- Arranque: HOLGURA=600 no arranca (ningún genoma al azar vive de la luz); 900 y 1200 sí.
+- En curso: /tmp/h2000 (control desde cero) y /tmp/h900. Año ~120–135: control 9,3 células medias y 17
+  especies; h900 3,7 células y 6 especies, 11.696 seres (crece más lento). Falta llegar a 300–400 años y
+  comparar con `mirar`.
+- Verificado con valores por defecto: `mundo 6` = 7dc757d9… (sin cambio), `guardar` idéntico.

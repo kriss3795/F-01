@@ -155,6 +155,8 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    // la holgura de la célula es ley del mundo: al crear uno nuevo, también los fundadores se buscan con ella
+    if let Some(h) = std::env::var("F02_LEY_HOLGURA").ok().and_then(|t| t.parse::<i64>().ok()) { cuerpo::HOLGURA.store(h, std::sync::atomic::Ordering::Relaxed); }
     if std::env::args().nth(2).as_deref() == Some("tejidos") { prueba_tejidos(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("censo") { censo_azar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
@@ -697,6 +699,7 @@ fn mirar(q: &Quimica) {
         let top = |f: &[i64; N_FUN]| { let mut o: Vec<usize> = (0..N_FUN).collect(); o.sort_by_key(|&p| std::cmp::Reverse(f[p])); format!("{} ({}), {} ({}), {} ({})", NOMBRES_FUN[o[0]], f[o[0]], NOMBRES_FUN[o[1]], f[o[1]], NOMBRES_FUN[o[2]], f[o[2]]) };
         for p in 0..N_FUN { f_in[p] /= n_in.max(1); f_ex[p] /= n_ex.max(1); }
         println!("  TEJIDOS en adultos de {nom}: células interiores {} por mil; asfixiadas {} por mil; tejidos medios {} por mil (cuántos seres tienen 1,2,3,4,5+: {:?}); con cavidad {}; con bolsillo {}; alto x ancho medio {}x{} (décimas); diferencia media entre células de un mismo cuerpo {} por mil", inter * 1000 / (n_in + n_ex).max(1), asf * 1000 / (n_in + n_ex).max(1), tipos * 1000 / n, &hist[1..], cav, bol, alto * 10 / n, ancho * 10 / n, dif / n);
+        println!("      costo: células {}, fabricar {}, caras {}; fabricación media por célula interior {} y exterior {} (suma de funciones)", v.iter().map(|s| m.fichas[s.f as usize].fen.costo_celulas).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.costo_fabricar).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.costo_caras).sum::<i64>() / n, f_in.iter().map(|x| x.abs()).sum::<i64>(), f_ex.iter().map(|x| x.abs()).sum::<i64>());
         println!("      aguante medio {}; reserva media {}; tope de energía medio {}; costo medio {}; con alto > 2: {}", v.iter().map(|s| m.fichas[s.f as usize].fen.aguante).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.reserva).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].tope_e).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.costo).sum::<i64>() / n, v.iter().filter(|s| m.fichas[s.f as usize].fen.alto > 2).count());
         println!("      intestino medio {}; buche medio {} (décimas); con intestino {} de {}", v.iter().map(|s| m.fichas[s.f as usize].fen.intestino).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.buche as i64 * 10).sum::<i64>() / n, v.iter().filter(|s| m.fichas[s.f as usize].fen.intestino > 100).count(), n);
         println!("      células exteriores hacen: {}", top(&f_ex));
@@ -753,7 +756,8 @@ fn censo_azar(q: &Quimica) {
 /// Los seres iniciales: se buscan entre 40.000 genomas al azar y se guardan para no repetir la búsqueda.
 /// Uno que vive de la luz con el mejor margen, y uno que vive de comer y puede desplazarse.
 pub fn buscar_fundadores(q: &Quimica) -> Vec<Vec<u8>> {
-    let ruta = format!("target/fundadores_{}_v2.txt", q.semilla);
+    let hol = cuerpo::HOLGURA.load(std::sync::atomic::Ordering::Relaxed);
+    let ruta = if hol == 2000 { format!("target/fundadores_{}_v2.txt", q.semilla) } else { format!("target/fundadores_{}_v2_h{}.txt", q.semilla, hol) };
     if let Ok(t) = std::fs::read_to_string(&ruta) {
         let v: Vec<Vec<u8>> = t.lines().map(|l| l.bytes().map(|b| b - b'0').collect()).collect();
         if v.len() == 2 { return v; }
