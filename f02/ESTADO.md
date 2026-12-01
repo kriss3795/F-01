@@ -1110,3 +1110,10 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   - Resultado en el mundo del año 529: 245 → 150 MB al cargar. Peor caso con todos los genomas al tope:
     ~90 MB de ADN. `mundo 6` además corre más rápido (23 s; antes ~35).
 - Retomado en el año ~606 con el motor nuevo; sigue.
+- **Año 1.002** (motor nuevo desde el 606): 5.447 seres, 27 especies vivas de 218, 41 grupos, 5 células
+  medias, 3.888 se desplazan, 2.099 en tierra. Sin ALERTA. Pico de memoria 224–229 MB (el guardado arma
+  el archivo entero en memoria). Archivo 37 MB; árbol 53 KB, bitácora 65 KB: crecen poco.
+  Biología: parásitos en alza (765 seres viven >50% de chupar, 14%; 2.569 sacan >10%); sexo con otro
+  adulto 35% de los nacimientos (bajó desde 66–89%); casi nadie vive de comer (13); nervio rápido en
+  81%; lo aprendido llega a 64% de lo heredado; cuerpos 10+ con 2 tejidos, intestino en 80%; interior
+  aún capta luz (541 contra 785 fuera). Velocidad aquí con un proceso: ~8–9 años por minuto.
