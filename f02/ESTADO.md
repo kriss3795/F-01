@@ -1075,3 +1075,13 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   Con nubes, aprender da entre 2% y 14% más seres, pero menos especies. Señal débil, no concluyente.
 - No se adopta PARCHES. El aprendizaje queda como PARCIAL: existe y se usa, ventaja chica solo en un
   ambiente cambiante. `mundo 6` por defecto sigue en ed3ef011….
+
+## SERVIDOR: MEDICIÓN (2026-12-01, autorizada por Kriss)
+
+- 14:33 UTC, guion corregido y motor de menos memoria. F-01 siguió "active" antes y después (124 y 98 MB).
+  Libres: 402 MB de 964. Pico de F-02: **163 MB** (cabe).
+- Velocidad: con prioridad mínima y F-01 andando, `mundo 6` llegó solo al año 3 en 7 minutos (aquí 35 s
+  los 6 años) y `vivir` avanzó 216 días en 5 minutos: **~0,4 años por minuto, unas 20 veces más lento que
+  aquí** (~600 años por día real). La máquina gratis tiene CPU compartida y F-01 usa parte.
+- Mundo idéntico: sin comprobar (no terminó). Se repite solo con `mundo 2` (huella esperada 28916a56…)
+  en la pasada de ~15:32 UTC; informe en f02prueba_huella.txt.
