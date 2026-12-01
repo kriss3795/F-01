@@ -33,8 +33,9 @@ cd "$DIR"
 # límite duro de memoria y primero en morir si falta: F-01 queda protegido
 CORRER="systemd-run --quiet --scope -p MemoryMax=320M -p OOMScoreAdjust=1000 nice -n 19"
 if ! systemd-run --quiet --scope -p MemoryMax=320M true 2>/dev/null; then
-  CORRER="nice -n 19"
-  echo "(aviso: no se pudo poner límite de memoria con systemd; se corre con prioridad mínima y se vigila la memoria libre)" >> "$SAL.tmp"
+  echo "NO SE CORRIÓ: no se pudo poner un tope de memoria y sin tope no es seguro para F-01." >> "$SAL.tmp"
+  cd /; rm -rf "$DIR"; mv "$SAL.tmp" "$SAL"
+  exit 0
 fi
 echo "" >> "$SAL.tmp"
 echo "1) MISMO MUNDO QUE EN LA MÁQUINA DE PRUEBAS (6 años)" >> "$SAL.tmp"
