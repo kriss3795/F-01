@@ -1025,3 +1025,21 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   que da un beneficio grande y directo. Próximo intento posible: que fabricar una función que la célula no
   puede usar cueste de verdad (costo de fabricar por célula interior con captación de luz), barrido.
 - `mundo 6` por defecto sigue en ed3ef011….
+
+## N15: LEY INUTIL — EFECTO MÍNIMO, NO SE ADOPTA (2026-12-01)
+
+- Ley nueva INUTIL (formato v16, lee 7–15; por defecto 0): a una célula de dentro le cuesta más fabricar
+  maquinaria que solo sirve en la superficie (luz, sentidos, toxina, canales, pigmentos).
+- Prueba desde copia de ref2 (año 405), comparada con el control a ~485–520 (cuerpos 10+):
+  captación de luz interior/exterior: control 525/865 (0,61); INUTIL 2000 470/839 (0,56);
+  INUTIL 5000 508/843 (0,60). Contraste entre células 168 → 180 y 182‰. Tejidos 2,0 en los tres.
+  Especies: control 22; 2000 → 12; 5000 → 24.
+- Veredicto: efecto en la dirección buscada pero chico e inestable. **No se adopta.** Quinta ley
+  probada para tejidos distintos. Conclusión de fondo: el límite no está en el costo sino en el
+  desarrollo; en el laboratorio (`tejidos`, con selección directa) el contraste sí sube de 77 a 956‰,
+  así que se puede, pero en el mundo la presión es demasiado indirecta. Queda como pendiente declarado.
+- Servidor: la prueba no corrió en la primera pasada: con F-01 andando había 389 MB libres de 964
+  (F-01 usa 132 MB; el resto es sistema y otros servicios). Se ajustó a tope 320 MB y umbral 340 MB
+  libres, y sin tope de memoria no corre. **Dato para el lanzamiento: F-02 (250–310 MB) cabe junto a
+  F-01, pero casi sin margen.**
+- `mundo 6` por defecto sigue en ed3ef011….

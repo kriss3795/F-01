@@ -92,6 +92,9 @@ const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 /// Ley REPARTO del mundo (0 = apagada): distancia de reparto a la que una célula interior rinde la mitad.
 /// El mundo la fija antes de analizar cuerpos.
 pub static REPARTO: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+/// Ley INUTIL del mundo (0 = apagada): cuánto más cuesta a una célula de dentro fabricar maquinaria que solo
+/// sirve en la superficie (captar luz, sentidos, toxina, canales, pigmentos), en milésimas por toda su maquinaria.
+pub static INUTIL: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 fn tope(p: i64, maximo: i64, mitad: i64) -> i64 {
     maximo * p / (p + mitad)
@@ -193,8 +196,15 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     for (k, cel) in c.celulas.iter().enumerate() {
         let p = |i: usize| cel[i].max(0) as i64;
         f.costo_celulas += 15 + largo_adn as i64 / 600;
-        f.costo_fabricar += cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
-        f.costo += 15 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
+        let total_fab = cel.iter().map(|v| v.abs() as i64).sum::<i64>();
+        let inu = INUTIL.load(std::sync::atomic::Ordering::Relaxed);
+        // dentro del cuerpo, lo que solo sirve de cara al exterior se fabrica para nada y estorba
+        let fab = if inu > 0 && expuesta[k] == 0 {
+            let solo_fuera: i64 = [4usize, 5, 6, 7, 12, 13, 14, 15, 33, 35].iter().map(|&i| cel[i].max(0) as i64).sum();
+            total_fab / 200 * (1000 + inu * solo_fuera / total_fab.max(1)) / 1000
+        } else { total_fab / 200 };
+        f.costo_fabricar += fab;
+        f.costo += 15 + largo_adn as i64 / 600 + fab;
         f.por_dist[match dist[k] { 0 => 0, 1..=3 => 1, 4..=7 => 2, _ => 3 }] += 1;
         if dist[k] > 8 {
             f.asfixiadas += 1;
