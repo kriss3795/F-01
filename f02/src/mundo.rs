@@ -38,17 +38,19 @@ pub struct Leyes {
     pub mort_edad: i64,
     /// en cuántos días un cuerpo puede tomar del suelo materia igual a la suya
     pub toma_dias: i64,
+    /// caldo primordial: energía en materia orgánica suelta que hay en cada lugar al nacer el mundo
+    pub caldo: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1000, comer_rinde: 1000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15 }
+        Leyes { e_celula: 300, luz_rinde: 1000, comer_rinde: 1000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 4000 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo)]
     }
 }
 
@@ -201,6 +203,8 @@ pub struct Mundo<'a> {
     pub diag: [[u64; 4]; 4],
     /// medición, no se guarda: energía ganada de la luz, de restos y de tragar a otros
     pub energia: [i64; 3],
+    /// medición, no se guarda: muertes del linaje del segundo ser inicial por hambre, edad, ataque y tragado
+    pub causas2: [u64; 4],
     /// solo para pruebas de control: los seres no sienten ni actúan
     pub sin_conducta: bool,
     /// solo para pruebas de control: al aparearse no se elige por señales
@@ -238,7 +242,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -262,6 +266,11 @@ impl<'a> Mundo<'a> {
             for e in 0..N_ELEM {
                 m.suelo[c][e] = base[e].max(2000) * 10 * m.r.entre(50, 150) as u64 / 100;
             }
+            // caldo primordial: una parte de la materia del lugar ya está como materia orgánica suelta
+            if m.leyes.caldo > 0 {
+                for e in 0..N_ELEM { let t = m.suelo[c][e] / 5; m.suelo[c][e] -= t; m.restos[c][e] += t; }
+                m.restos_e[c] = m.leyes.caldo;
+            }
         }
         for (k, &f) in fs.iter().enumerate() {
             let cuerpo_f = m.fichas[f as usize].cuerpo.atomos;
@@ -269,7 +278,8 @@ impl<'a> Mundo<'a> {
             for _ in 0..if k == 0 { cuantos } else { cuantos / 10 } {
                 let (x, y) = (m.r.hasta(w as u32) as usize, h / 3 + m.r.hasta((h / 3).max(1) as u32) as usize);
                 let c = y * w + x;
-                if m.alt[c] >= 0 || m.alt[c] < -350 || (0..N_ELEM).any(|e| m.suelo[c][e] < cuerpo_f[e]) { continue; }
+                // se siembran en mar somero, donde hay luz
+                if m.alt[c] >= 0 || m.alt[c] < -180 || (0..N_ELEM).any(|e| m.suelo[c][e] < cuerpo_f[e]) { continue; }
                 for e in 0..N_ELEM { m.suelo[c][e] -= cuerpo_f[e]; }
                 m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2, cuerpo_f);
             }
@@ -511,14 +521,14 @@ impl<'a> Mundo<'a> {
             let arma = (fen.toxina + fen.pinchos) / 4;
             if arma > 0 && fen.digiere > 0 && self.ocup[c2].len() > 1 {
                 let v = self.ocup[c2][self.r.hasta(self.ocup[c2].len() as u32) as usize] as usize;
-                if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y {
+                if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y && !es_propio(&self.fichas[f].cuerpo, &self.fichas[self.seres[v].f as usize].cuerpo) {
                     let fv = self.seres[v].f as usize;
                     // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
                     let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
                     let dano = (arma * d / 1000 - self.fichas[fv].fen.coraza / 4) / 2;
                     if dano > 0 {
                         self.seres[v].e -= dano;
-                        if self.seres[v].e < 0 { self.morir(v); self.cuenta.muertos_ataque += 1; }
+                        if self.seres[v].e < 0 { self.morir(v); self.cuenta.muertos_ataque += 1; if self.fichas[fv].esp == 1 { self.causas2[2] += 1; } }
                     }
                 }
             }
@@ -534,6 +544,8 @@ impl<'a> Mundo<'a> {
                 let fv = self.seres[v].f as usize;
                 // solo se atrapa a quien sigue en el mismo lugar: irse a tiempo es escapar
                 if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * self.leyes.tragar_tamano / 1000 <= mis_celulas
+                    // no se traga a quien reconoce como de los suyos
+                    && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo)
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {
                     // lo que rompe moléculas sirve para casi cualquier materia viva (un tercio de su fuerza); el buen encaje la multiplica
                     let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
@@ -542,6 +554,7 @@ impl<'a> Mundo<'a> {
                         let botin = ((self.fichas[fv].fen.celulas as i64 * self.leyes.e_celula * self.seres[v].frac / 1000 + self.seres[v].e.max(0)) * d / 1000 * self.leyes.comer_rinde / 1000).max(0);
                         self.morir(v);
                         self.cuenta.tragados += 1;
+                        if self.fichas[fv].esp == 1 { self.causas2[3] += 1; }
                         let botin = botin.min(self.restos_e[cv]);
                         self.restos_e[cv] -= botin;
                         // tragarse a un ser venenoso hace daño: la defensa química existe, pero fabricar veneno cuesta
@@ -632,8 +645,8 @@ impl<'a> Mundo<'a> {
                 s.edad += 1;
                 s.suelta = ac[i].suelta;
             }
-            if self.seres[i].e < 0 { self.morir(i); self.cuenta.muertos_hambre += 1; continue; }
-            if self.r.prob(self.leyes.mort_base.max(0) as u32 + self.seres[i].edad / self.leyes.mort_edad.max(1) as u32, 100_000) { self.morir(i); self.cuenta.muertos_edad += 1; continue; }
+            if self.seres[i].e < 0 { self.morir(i); self.cuenta.muertos_hambre += 1; if self.fichas[f].esp == 1 { self.causas2[0] += 1; } continue; }
+            if self.r.prob(self.leyes.mort_base.max(0) as u32 + self.seres[i].edad / self.leyes.mort_edad.max(1) as u32, 100_000) { self.morir(i); self.cuenta.muertos_edad += 1; if self.fichas[f].esp == 1 { self.causas2[1] += 1; } continue; }
             // 6. tomar del suelo los átomos que le faltan
             // cuanto más cuerpo tiene, más rápido toma (y crecer cuesta energía: solo crece si le sobra)
             let falta = self.falta(i);
@@ -767,7 +780,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(5); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(6); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -814,10 +827,10 @@ impl<'a> Mundo<'a> {
         let (cuerpo, cola) = datos.split_at(datos.len() - 8);
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
-        if l.u()? != 5 { return None; }
+        if l.u()? != 6 { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;

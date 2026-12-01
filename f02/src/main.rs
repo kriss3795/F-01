@@ -506,6 +506,7 @@ fn prueba_mundo(q: &Quimica) {
             let lat: i64 = m.seres.iter().map(|s| (2 * s.y as i64 + 1 - m.h as i64).abs() * 100 / m.h as i64).sum::<i64>() / n;
             let mut tam = [0usize; 5]; for s in &m.seres { let k = fi(s).fen.celulas; tam[match k { 1 => 0, 2..=3 => 1, 4..=9 => 2, 10..=39 => 3, _ => 4 }] += 1; }
             println!("            por tamaño: 1 célula {}, 2-3 {}, 4-9 {}, 10-39 {}, 40 o más {}; adultos {}; sueltan células reproductoras: {}", tam[0], tam[1], tam[2], tam[3], tam[4], m.seres.iter().filter(|s| s.frac >= 1000).count(), m.seres.iter().filter(|s| fi(s).rep.fidelidad >= 0 && fi(s).cuerpo.celulas.iter().any(|c| c[30] > 300)).count());
+            { let v: Vec<&mundo::Ser> = m.seres.iter().filter(|s| fi(s).esp == 1).collect(); let k = v.len().max(1) as i64; println!("            linaje del segundo ser inicial: {} vivos ({} adultos), energía media {}, tope medio {}, crecido medio {}", v.len(), v.iter().filter(|s| s.frac >= 1000).count(), v.iter().map(|s| s.e).sum::<i64>() / k, v.iter().map(|s| fi(s).fen.costo * 8).sum::<i64>() / k, v.iter().map(|s| s.frac).sum::<i64>() / k); }
             println!("            en tierra {}; en agua profunda {}; viven más de digerir que de la luz {}", m.seres.iter().filter(|s| m.altura(s.y as usize * m.w + s.x as usize) >= 0).count(), m.seres.iter().filter(|s| m.altura(s.y as usize * m.w + s.x as usize) < -450).count(), m.seres.iter().filter(|s| fi(s).fen.digiere > fi(s).fen.capta_luz).count());
             println!("  año {a:>4}: {:>5} seres, {:>4} genomas, {:>3} formas; células {:>3} (máx {}); tipos de célula máx {}; genes {}; ADN {}; se mueven {}; con tejido conductor {}; digieren {}; armados {}; latitud media {}%",
                 m.seres.len(), distintos.len(), formas.len(), m.seres.iter().map(|s| fi(s).fen.celulas as i64).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).fen.celulas).max().unwrap_or(0),
@@ -595,6 +596,7 @@ fn prueba_mundo(q: &Quimica) {
             m.seres.iter().filter(|s| fi(s).crianza > 1000).count(), m.seres.len(), m.seres.iter().map(|s| fi(s).crianza as i64).sum::<i64>() / n, m.cuenta.apareados, m.cuenta.de_dos_padres, sen, pre, m.seres.iter().map(|s| fi(s).fen.reserva).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).pega).sum::<i64>() / n, m.seres.iter().filter(|s| fi(s).fen.cavidades > 0).count(), m.seres.iter().filter(|s| fi(s).fen.bolsillos > 0).count());
     }
     { let t = (m.energia[0] + m.energia[1] + m.energia[2]).max(1); println!("  ENERGÍA de toda la corrida: de la luz {}%, de restos {}%, de tragar a otros {}%; viven más de comer que de la luz {} de {}", m.energia[0] * 100 / t, m.energia[1] * 100 / t, m.energia[2] * 100 / t, m.seres.iter().filter(|s| m.fichas[s.f as usize].fen.digiere > m.fichas[s.f as usize].fen.capta_luz).count(), m.seres.len()); }
+    println!("  MUERTES DEL LINAJE DEL SEGUNDO SER INICIAL: de hambre {}, de edad {}, atacados {}, tragados {}", m.causas2[0], m.causas2[1], m.causas2[2], m.causas2[3]);
     println!("  ÉXITO POR TAMAÑO (seres muertos en toda la corrida):");
     for (k, n) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
         let d = m.diag[k];
@@ -685,6 +687,7 @@ fn censo_azar(q: &Quimica) {
     let n: usize = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(30000);
     let mut r = Azar::nuevo(2026);
     let (mut cuerpos, mut luz_ok, mut comedores, mut moviles, mut com_mov) = (0, 0, 0, 0, 0);
+    let mut cubren = [0u32; 4];
     let mut mejores: Vec<(i64, String)> = Vec::new();
     for k in 0..n {
         let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
@@ -699,12 +702,14 @@ fn censo_azar(q: &Quimica) {
         if come { comedores += 1; }
         if mueve { moviles += 1; }
         if come && mueve { com_mov += 1; }
+        for (k, rinde) in [1000i64, 2000, 3000, 4000].iter().enumerate() { if f.digiere * 350 / 1000 * rinde / 1000 > f.costo { cubren[k] += 1; } }
         if come && f.celulas <= 12 {
             mejores.push((f.digiere * 1000 / f.costo.max(1), format!("genoma nº {k}: {} células, {} tipos, digiere {}, luz {}, gasta {}, empuje {}, anclaje {}, coraza {}", f.celulas, c.tipos, f.digiere, f.capta_luz, f.costo, f.empuje, f.anclaje, f.coraza)));
         }
     }
     println!("\nCENSO de {n} genomas al azar: {cuerpos} forman cuerpo de 3+ células");
     println!("  ganan más de la luz de lo que gastan: {luz_ok}; digieren más de lo que captan de luz: {comedores}; pueden desplazarse: {moviles}; digieren y se desplazan: {com_mov}");
+    println!("  cubrirían su gasto solo digiriendo restos (encaje mínimo) si comer rindiera x1, x2, x3, x4: {:?}", cubren);
     mejores.sort(); mejores.reverse();
     for (nota, t) in mejores.iter().take(8) { println!("  comedor (digestión/gasto {nota}‰): {t}"); }
 }

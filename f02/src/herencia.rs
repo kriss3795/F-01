@@ -170,3 +170,10 @@ pub fn reconocimiento(a: &Cuerpo, b: &Cuerpo) -> i32 {
     }
     (1000 - dif * 1000 / tam).clamp(0, 1000) as i32
 }
+
+/// ¿Reconoce `a` a `b` como de los suyos? Solo si ambos tienen con qué reconocerse y coinciden mucho.
+/// Un ser sin esas proteínas no distingue: se come también a sus parientes.
+pub fn es_propio(a: &Cuerpo, b: &Cuerpo) -> bool {
+    let sin = |c: &Cuerpo| c.firma_reconoce.iter().all(|&v| v == 0);
+    !sin(a) && !sin(b) && reconocimiento(a, b) >= 700
+}

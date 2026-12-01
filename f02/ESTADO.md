@@ -519,6 +519,34 @@ viven de la luz; (2) COMER_RINDE alrededor de 3.000-4.000 como ley candidata, po
 la digestión no cubre el gasto de ningún cuerpo al azar; (3) comprobar en 6 mundos que ambos
 linajes persisten 30 años, con eventos x10; (4) margen del arranque contra extinción.
 
+### N1e: caldo primordial, arranque y comedores — avance parcial; el comedor aún se extingue
+Hecho (materia exacta, guardar/retomar idéntico, formato versión 6):
+- Ley CALDO: al nacer el mundo, un quinto de la materia de cada lugar ya es materia orgánica
+  suelta con esa energía. Siembra solo en mar somero (hasta 180 de profundidad).
+- Un ser no ataca ni se traga a quien reconoce como de los suyos (herencia::es_propio: ambos
+  con proteínas de reconocimiento y coincidencia >= 700). Sin esas proteínas no distingue.
+- Mediciones: linaje del segundo ser inicial año a año y sus causas de muerte; en `censo`,
+  cuántos cuerpos al azar cubrirían su gasto digiriendo restos.
+Medido:
+- ARRANQUE: con las leyes por defecto, de 269 sembrados quedan 6 al año 1 (casi extinción). Con
+  LUZ_RINDE 1500 hay 2.916 al año 2 y ninguna caída. LA LUZ POR DEFECTO ES DEMASIADO JUSTA.
+- Censo: con comer x1 o x2 ningún cuerpo al azar cubre su gasto digiriendo; con x3, 1; con x4,
+  10 de 10.211.
+- Comedor inicial (leyes LUZ_RINDE 1500, COMER_RINDE 4000, CALDO 60000, RESBALA 10):
+  sin reconocimiento de los propios: 820 al año 1 y extinto al año 8; mueren tragados 9.676
+  (57%), de hambre 5.715, atacados 1.413: se comían entre ellos.
+  con reconocimiento: mundo 36 -> 262, 203, 60, 12, 6, 3, 1, 0 (extinto año 8); mundo 37 ->
+  268, 433, 326, 384, 312, 358, 226, 215, 136, 95, 74, 57 (vivo al año 12, bajando). Ahora
+  mueren sobre todo de hambre (13.501 y 19.396).
+- Con esas leyes, a 20 años: especies nuevas ya al año 10-15, 3 tejidos como máximo, energía
+  92% luz.
+Leyes candidatas hasta ahora (NO adoptadas como defecto): LUZ_RINDE 1500, COMER_RINDE 4000,
+CALDO 60000, RESBALA 10.
+SIGUIENTE (N1f): el comedor muere de hambre cuando se acaba el caldo. Medir cuánta energía
+entra a restos por día y cuánta se pierde (DESHACE) frente a lo que un comedor necesita;
+revisar que quien vive de restos pueda seguirlos; elegir al comedor inicial entre los 10 que
+cubren su gasto; adoptar leyes por defecto robustas y repetir en 6 mundos.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
