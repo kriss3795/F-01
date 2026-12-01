@@ -864,6 +864,8 @@ fn comer(q: &Quimica) {
         mejores.push((fi.ing[2] * 1000 / t, s.f as usize));
     }
     println!("  de {con} seres con ingreso medido: sacan más de la mitad de comer (restos + tragar) {come50}; más de la mitad de tragar {traga50}; más de un décimo de tragar {traga10}");
+    { let tot: u64 = m.concha.iter().map(|c| c.iter().sum::<u64>()).sum(); let con = m.concha.iter().filter(|c| c.iter().sum::<u64>() > 0).count(); let at: u64 = m.seres.iter().filter(|s| s.frac >= 1000).map(|s| s.at.iter().sum::<u64>()).sum::<u64>() / m.seres.iter().filter(|s| s.frac >= 1000).count().max(1) as u64;
+      println!("  conchas: materia total {tot}, lugares con concha {con} de {}, media por lugar con concha {}; materia media de un adulto {at}", m.w * m.h, tot / con.max(1) as u64); }
     println!("  chupar: {} veces, energía pasada {}; seres que sacan más de la mitad de chupar a otros {}; más de un décimo {}", m.chupado[0], m.chupado[1], chupa50, chupa10);
     mejores.sort(); mejores.dedup(); mejores.reverse();
     for &(p, f) in mejores.iter().take(5) {

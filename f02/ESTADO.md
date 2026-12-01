@@ -845,3 +845,27 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
 - Nuevo md5 de `mundo 6` por defecto: 87ac5c84… (antes 7dc757d9…). `guardar` idéntico, materia exacta.
 - Falta en este tema: ver si los parásitos persisten y se especializan a largo plazo y si los anfitriones
   responden (más defensa); simbiosis y objetos siguen sin existir.
+
+## N7: OBJETOS (ley CONCHA, adoptada) Y PARÁSITOS A LARGO PLAZO (2026-12-01)
+
+- Ley nueva CONCHA (formato versión 14, lee 7–13; mundos viejos quedan en 0): la parte rígida de un cuerpo
+  muerto (hasta 4/5 si todo él es rígido, según su aguante) no va a restos: queda en el lugar como concha,
+  con su materia (cuenta en `materia()`), y se deshace al suelo diez veces más lento. Efecto físico: refugio.
+  Con CONCHA unidades de concha en un lugar, la mitad de las presas escapa de ser tragada.
+- Escala medida: un adulto tiene ~950.000 de materia; con la rigidez de hoy quedan ~800.000 de concha por lugar.
+- Prueba desde copia de h2000 (285 → 375, CHUPAR apagado para comparar con c0): CONCHA=2.000.000 → conchas
+  en los 1.152 lugares; tragados en 30 días 1.470 contra 2.204 del control (−33%); 5.185 seres (control
+  4.776), 34 especies (32), 9,1 células (9,9). La rigidez aún no responde (640 vs 620): la concha es un bien
+  común, no premia al que la deja.
+- Arranque con CONCHA=2.000.000: bien en 2 semillas, materia exacta. **Adoptada por defecto.**
+- Nuevo md5 de `mundo 6` por defecto: ed3ef011… (antes 87ac5c84…). `guardar` idéntico, materia exacta.
+- Parásitos a largo plazo: /tmp/ref (desde cero con CHUPAR=3000, sin concha), año 150: 5.024 seres, 7 especies,
+  6,8 células; **98 seres viven >50% de chupar (2%)** y 1.349 sacan >10%; 19 viven >50% de tragar.
+  Persisten y crecen. Ojo: 7 especies al año 150 es menos que h2000 a esa edad (17–19): vigilar si CHUPAR
+  frena la especiación (repetir con el mundo de referencia nuevo).
+- SIMBIOSIS: no implementada. Diseño: exige emparejamiento persistente (quién va pegado a quién), o sea un
+  campo nuevo por ser (id del anfitrión) que sobreviva a muertes y reordenamientos, mover al huésped con
+  el anfitrión, y reglas de intercambio. Costo: formato nuevo, ~150 líneas y riesgo en determinismo/guardado.
+  Alternativa sin estado ya presente: CHUPAR con signo (el chico cede en vez de sacar) no tiene quién la
+  seleccione sin beneficio a cambio. Queda como pendiente declarado, no a medias.
+- Siguiente: crear /tmp/ref2 desde cero con TODAS las leyes por defecto de hoy (v14) y llevarlo a 300+.

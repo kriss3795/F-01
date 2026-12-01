@@ -67,17 +67,21 @@ pub struct Leyes {
     /// grande del mismo lugar sin matarlo (milésimas de lo que sus canales dan); lo frenan la coraza y el
     /// reconocimiento de lo ajeno del anfitrión. La energía pasa de uno a otro: no se crea ni se pierde
     pub chupar: i64,
+    /// concha: 0 = no existe. Si no, la parte rígida de un cuerpo muerto no se pudre con el resto: queda en el
+    /// lugar como concha (con su materia), se deshace diez veces más lento y sirve de refugio: con esta cantidad
+    /// de concha en un lugar, la mitad de las presas escapa de ser tragada
+    pub concha: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar), ("CONCHA", &mut self.concha)]
     }
 }
 
@@ -172,7 +176,7 @@ pub struct Ser {
     pub e: i64,
     stock: [u64; N_ELEM],
     /// átomos que ya forman su cuerpo; crece hasta completar los de su genoma
-    at: [u64; N_ELEM],
+    pub at: [u64; N_ELEM],
     /// cuánto ha crecido, de 0 a 1000 (1000 = adulto)
     pub frac: i64,
     pub edad: u32,
@@ -211,6 +215,8 @@ pub struct Mundo<'a> {
     pub h: usize,
     suelo: Vec<[u64; N_ELEM]>,
     restos: Vec<[u64; N_ELEM]>,
+    /// conchas: materia rígida de cuerpos muertos que queda en cada lugar
+    pub concha: Vec<[u64; N_ELEM]>,
     restos_e: Vec<i64>,
     restos_firma: Vec<[i64; N_FIRMA]>,
     pub fichas: Vec<Ficha>,
@@ -288,7 +294,7 @@ impl<'a> Mundo<'a> {
     /// `fundadores`: los seres iniciales, hallados entre genomas al azar (no diseñados). El primero vive de
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
-        let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
+        let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
@@ -494,7 +500,7 @@ impl<'a> Mundo<'a> {
     /// suma exacta de átomos de cada elemento en todo el mundo
     pub fn materia(&self) -> [u128; N_ELEM] {
         let mut t = [0u128; N_ELEM];
-        for c in 0..self.w * self.h { for e in 0..N_ELEM { t[e] += self.suelo[c][e] as u128 + self.restos[c][e] as u128; } }
+        for c in 0..self.w * self.h { for e in 0..N_ELEM { t[e] += self.suelo[c][e] as u128 + self.restos[c][e] as u128 + self.concha[c][e] as u128; } }
         for s in &self.seres { for e in 0..N_ELEM { t[e] += s.at[e] as u128 + s.stock[e] as u128; } }
         t
     }
@@ -507,7 +513,9 @@ impl<'a> Mundo<'a> {
         if s.frac >= 1000 { self.diag[clase][0] += 1; self.diag[clase][1] += s.crias as u64; self.diag[clase][2] += s.edad as u64; } else { self.diag[clase][3] += 1; }
         let c = s.y as usize * self.w + s.x as usize;
         let fi = &self.fichas[s.f as usize];
-        for e in 0..N_ELEM { self.restos[c][e] += s.at[e] + s.stock[e]; s.stock[e] = 0; s.at[e] = 0; }
+        // la parte rígida del cuerpo queda como concha (hasta cuatro quintos si todo él es rígido)
+        let dura = if self.leyes.concha > 0 { (fi.fen.aguante * 800 / (fi.fen.celulas.max(1) as i64 * 1000)).clamp(0, 800) as u64 } else { 0 };
+        for e in 0..N_ELEM { let d = s.at[e] * dura / 1000; self.concha[c][e] += d; self.restos[c][e] += s.at[e] - d + s.stock[e]; s.stock[e] = 0; s.at[e] = 0; }
         let deja = fi.cuerpo.celulas.len() as i64 * self.leyes.e_celula * s.frac / 1000 + s.e.max(0);
         self.restos_e[c] += deja;
         self.restos_cuenta[0] += deja;
@@ -636,6 +644,8 @@ impl<'a> Mundo<'a> {
                 if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * self.leyes.tragar_tamano / 1000 <= mis_celulas
                     // con digestión interna, solo cabe lo que entra en el buche (sin buche, apenas una célula)
                     && (self.leyes.intestino == 0 || self.fichas[fv].fen.celulas as i64 * self.seres[v].frac <= (1 + 2 * fen.buche as i64) * 1000)
+                    // entre conchas hay donde esconderse
+                    && (self.leyes.concha == 0 || { let cc: u64 = self.concha[c2].iter().sum(); cc == 0 || !self.r.prob(cc.min(1 << 30) as u32, (cc.min(1 << 30) as u32).saturating_add(self.leyes.concha.clamp(1, 1 << 30) as u32)) })
                     // no se traga a quien reconoce como de los suyos
                     && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo)
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {
@@ -901,6 +911,7 @@ impl<'a> Mundo<'a> {
         // los restos se deshacen y vuelven al suelo
         for c in 0..w * h {
             for e in 0..N_ELEM { let t = self.restos[c][e] * desh as u64 / 1000; self.restos[c][e] -= t; self.suelo[c][e] += t; }
+            for e in 0..N_ELEM { if self.concha[c][e] > 0 { let t = (self.concha[c][e] * desh as u64 / 10_000).max(1).min(self.concha[c][e]); self.concha[c][e] -= t; self.suelo[c][e] += t; } }
             let pierde = self.restos_e[c] * desh / 1000;
             self.restos_e[c] -= pierde;
             self.restos_cuenta[1] += pierde;
@@ -916,7 +927,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(13); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(14); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -927,7 +938,7 @@ impl<'a> Mundo<'a> {
         for v in [c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.muertos_ataque, c.muertos_evento, c.tragados, c.concepciones_fallidas, c.pasos, c.apareados] { o.u(v); }
         for k in 0..self.w * self.h {
             o.i(self.alt[k] as i64); o.i(self.restos_e[k]);
-            for e in 0..N_ELEM { o.u(self.suelo[k][e]); o.u(self.restos[k][e]); }
+            for e in 0..N_ELEM { o.u(self.suelo[k][e]); o.u(self.restos[k][e]); o.u(self.concha[k][e]); }
             for e in 0..N_FIRMA { o.i(self.restos_firma[k][e]); }
         }
         o.u(self.fichas.len() as u64);
@@ -973,9 +984,9 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if !(7..=13).contains(&version) { return None; }
+        if !(7..=14).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
-        let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
+        let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
@@ -990,14 +1001,15 @@ impl<'a> Mundo<'a> {
         if version < 11 { m.leyes.holgura = 2000; }
         if version < 12 { m.leyes.mover = 1000; }
         if version < 13 { m.leyes.chupar = 0; }
-        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, _ => usize::MAX };
+        if version < 14 { m.leyes.concha = 0; }
+        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;
         for v in [&mut c.nacidos, &mut c.de_dos_padres, &mut c.muertos_hambre, &mut c.muertos_edad, &mut c.muertos_ataque, &mut c.muertos_evento, &mut c.tragados, &mut c.concepciones_fallidas, &mut c.pasos, &mut c.apareados] { *v = l.u()?; }
         for k in 0..w * h {
             m.alt[k] = l.i()? as i16; m.restos_e[k] = l.i()?;
-            for e in 0..N_ELEM { m.suelo[k][e] = l.u()?; m.restos[k][e] = l.u()?; }
+            for e in 0..N_ELEM { m.suelo[k][e] = l.u()?; m.restos[k][e] = l.u()?; if version >= 14 { m.concha[k][e] = l.u()?; } }
             for e in 0..N_FIRMA { m.restos_firma[k][e] = l.i()?; }
         }
         let nf = l.u()? as usize;
