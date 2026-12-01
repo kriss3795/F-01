@@ -1039,7 +1039,7 @@ impl<'a> Mundo<'a> {
             let mut act = Vec::new(); for _ in 0..l.u()? { act.push(l.i()? as i32); }
             let mut pl = Vec::new(); for _ in 0..l.u()? { pl.push(l.i()? as i32); }
             let mut sis = m.fichas.get(f as usize)?.sis.clone();
-            if !sis.reponer(&act, &pl) && !crate::nervios::SIN_CONDUCCION.load(std::sync::atomic::Ordering::Relaxed) { return None; } // en el experimento sin conducción el sistema cambia de forma: se parte de cero
+            if !sis.reponer(&act, &pl) && !crate::nervios::SIN_CONDUCCION.load(std::sync::atomic::Ordering::Relaxed) && !crate::nervios::CONDUCCION_LENTA.load(std::sync::atomic::Ordering::Relaxed) { return None; } // en el experimento sin conducción el sistema cambia de forma: se parte de cero
             m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido, rapidez, crias: 0 });
         }
         for _ in 0..l.u()? {

@@ -10,6 +10,8 @@ use crate::cuerpo::*;
 const UMBRAL: i32 = 10;
 /// Solo para pruebas de control: construir los sistemas como si ningún tejido condujera señales.
 pub static SIN_CONDUCCION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// SOLO PRUEBAS: el tejido conductor conserva sus conexiones (alcance y fuerza) pero su señal llega tarde, como la química
+pub static CONDUCCION_LENTA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// lo que una célula puede hacer hacia fuera: contraer, secretar, dar luz, dar electricidad,
 /// soltar células reproductoras, entregar reserva, agarrarse
 pub const N_EFECTO: usize = 7;
@@ -113,7 +115,7 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
             let recibe = 300 + rinde(fb[35].max(0), 2000) as i64;
             let mut w = signo * emite * recibe / 1000;
             if !conduce_a { w /= 4; } // señal química de célula a célula: lenta y débil
-            if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); rapidas.push(conduce_a); }
+            if w != 0 { aristas.push((a as u16, b as u16, w.clamp(-1500, 1500) as i32)); rapidas.push(conduce_a && !CONDUCCION_LENTA.load(std::sync::atomic::Ordering::Relaxed)); }
         }
     }
     let (n, m) = (nodos.len(), aristas.len());

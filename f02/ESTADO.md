@@ -990,3 +990,18 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   el efecto es chico. Falta separar "velocidad" de "tener conexión" (la bandera quita la vía rápida, no
   la vuelve lenta) y repetir con más tandas. Preliminar pero a favor.
 - Pendiente de esta tarea: verificar `mundo 6` md5 y `guardar` tras el cambio en la carga.
+
+## N13b: EL NERVIO RÁPIDO DA VENTAJA (2026-12-01)
+
+- Verificado tras el cambio en la carga: `mundo 6` ed3ef011… y `guardar` idéntico.
+- Bandera nueva de prueba F02_CONDUCCION_LENTA=1: el tejido conductor conserva alcance y fuerza, pero su
+  señal llega al instante siguiente, como la química. Separa "velocidad" de "tener la conexión".
+- Pares desde copia del mismo mundo (seres / especies / se desplazan):
+  - h2000 → control c0, año 375: 4.776 / 32 / 4.363.
+    sin conducción: 3.537 / 21 / 2.821 (−26% seres, −34% especies; en el año 330 era −44%).
+    conducción lenta: 330 → 4.638 / 27 (casi igual); 375 → 3.714 / 18 / 3.308 (−22% seres, −44% especies).
+  - ref2, año 310: control 7.906 / 38; sin conducción 5.391 / 36 (−32% seres).
+  - kB_3, año 450: control 4.204 / 21; sin conducción 3.824 / 28 (−9% seres).
+- Veredicto: **quitar el tejido conductor cuesta entre 9% y 44% de la población en tres mundos.** Hacerlo
+  lento sin quitarlo termina costando casi lo mismo a los 90 años: lo que vale es la velocidad.
+  Nervio rápido pasa a PASA. Aprendizaje sigue sin ventaja.
