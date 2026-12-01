@@ -599,6 +599,18 @@ Más lento con tanta población: ~6.700 años del mundo por día real en esta m�
 PENDIENTE INMEDIATO: seguir /tmp/largo4 hasta 300+ años (vigilar que no vuelva a decaer),
 lote con y sin conducción, y velocidad con 8.000+ seres.
 
+### N1h (en curso): velocidad x2, corrida larga hasta el año 150, nervios sin cambio
+Velocidad, mismo resultado (suma de control idéntica): el desarrollo recorre solo la zona donde
+hay señal (desarrollar 7,9 s -> 2,7 s en `mundo 6`); el sistema nervioso no reserva memoria en
+cada instante; luz y temperatura por lugar se calculan una vez al día. Con 8.000 seres avanza
+~12 años por minuto (antes ~6,5). Tiempos por fase al detener `vivir`.
+Corrida /tmp/largo4 (leyes por defecto con MEZCLA): año:seres:especies:células x10 ->
+25:5699:2:44, 50:8919:5:41, 75:8848:8:45, 100:6950:11:45, 125:8295:11:55, 150:9278:11:54.
+Sin alerta de materia. Población estable 7-9 mil; 11 especies; el tamaño medio SUBE de 4,1 a
+5,5 células. Falta llegar a 300+ (unos 5 trozos más de 4 minutos).
+Lote nervios (20 años): con conducción 19, 17, 18, 20 % llega a adulto; sin conducción 20, 21.
+Sigue sin ventaja.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
