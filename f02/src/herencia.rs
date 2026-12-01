@@ -177,3 +177,26 @@ pub fn es_propio(a: &Cuerpo, b: &Cuerpo) -> bool {
     let sin = |c: &Cuerpo| c.firma_reconoce.iter().all(|&v| v == 0);
     !sin(a) && !sin(b) && reconocimiento(a, b) >= 700
 }
+
+
+/// ADN guardado de a cuatro bases por byte: un genoma de 20.000 bases ocupa 5 KB en vez de 20.
+/// Se desempaca solo al usarlo (al concebir, al comparar especies); el mundo no cambia.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Adn { n: u32, b: Vec<u8> }
+impl Adn {
+    pub fn nuevo(v: &[u8]) -> Adn {
+        let mut b = Vec::with_capacity((v.len() + 3) / 4);
+        for t in v.chunks(4) { let mut x = 0u8; for (k, &y) in t.iter().enumerate() { x |= (y & 3) << (2 * k); } b.push(x); }
+        Adn { n: v.len() as u32, b }
+    }
+    /// desde bytes ya empacados (mismo orden que el archivo del mundo)
+    pub fn de_empacado(n: usize, b: &[u8]) -> Adn { Adn { n: n as u32, b: b.to_vec() } }
+    pub fn len(&self) -> usize { self.n as usize }
+    pub fn is_empty(&self) -> bool { self.n == 0 }
+    pub fn capacity(&self) -> usize { self.b.capacity() }
+    pub fn base(&self, k: usize) -> u8 { (self.b[k / 4] >> (2 * (k % 4))) & 3 }
+    pub fn iter(&self) -> impl Iterator<Item = u8> + '_ { (0..self.len()).map(move |k| self.base(k)) }
+    pub fn bases(&self) -> Vec<u8> { self.iter().collect() }
+    /// igual a un ADN sin empacar
+    pub fn igual(&self, v: &[u8]) -> bool { v.len() == self.len() && *self == Adn::nuevo(v) }
+}

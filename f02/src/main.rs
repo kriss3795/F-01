@@ -532,7 +532,7 @@ fn prueba_mundo(q: &Quimica) {
         let umbral = [300i64, 1000, 3, 1200, 300, 300];
         let mut r = Azar::nuevo(9);
         let (mut base, mut gana1, mut gana2, mut total) = ([0i64; 6], [0u32; 6], [0u32; 6], 0u32);
-        let muestra: Vec<Vec<u8>> = (0..60).map(|_| m.fichas[m.seres[r.hasta(m.seres.len() as u32) as usize].f as usize].adn.clone()).collect();
+        let muestra: Vec<Vec<u8>> = (0..60).map(|_| m.fichas[m.seres[r.hasta(m.seres.len() as u32) as usize].f as usize].adn.bases()).collect();
         for adn in &muestra {
             let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn));
             let v = medir(&c, &fisiologia::analizar(&c, adn.len()));

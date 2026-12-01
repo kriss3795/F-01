@@ -1092,3 +1092,21 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   semanas o meses. Consecuencia: el mundo correrá decenas de miles de años, muy por encima de lo probado
   (~800). Antes de lanzar: un mundo aquí a 3.000–4.000 años vigilando extinción, materia, memoria, tamaño
   del archivo y de bitácora/árbol.
+
+## MUNDO LARGO (empezado 2026-12-01, /tmp/largo, semilla 36, leyes por defecto)
+
+- Año 517: 3.844 seres, 21 especies vivas (113 en total), 5 células medias. Archivos exportados chicos
+  (árbol 27 KB, bitácora 41 KB). **Pero el guardado pesaba 42 MB y la memoria llegó a 337 MB**, contra
+  16 MB y ~160 MB en un mundo de 410 años. Causa medida (`memoria`): los genomas crecen con los años
+  (ADN medio ~20.000 bases, antes ~7.500; tope 60.000) y estaban en memoria a una base por byte (125 MB).
+  Y cada especie que alguna vez existió guardaba su genoma y su cuerpo de referencia para siempre
+  (133 especies al año 606; en meses serían decenas de miles: cientos de MB). **En un servidor de 1 GB,
+  semanas de mundo habrían terminado sin memoria.**
+- Arreglos (sin cambiar el mundo: `mundo 6` sigue en ed3ef011…, `guardar` idéntico, mundos v7–v17 cargan):
+  - ADN empacado en memoria, cuatro bases por byte (tipo `Adn`); al cargar se lee ya empacado.
+  - Una especie sin seres y sin ningún genoma vivo que la lleve no puede volver (la especie de una cría
+    sale de la ficha de su padre): se suelta su genoma y cuerpo de referencia. Formato v18 guarda los
+    tejidos de cada especie para que el árbol de la vida los siga mostrando.
+  - Resultado en el mundo del año 529: 245 → 150 MB al cargar. Peor caso con todos los genomas al tope:
+    ~90 MB de ADN. `mundo 6` además corre más rápido (23 s; antes ~35).
+- Retomado en el año ~606 con el motor nuevo; sigue.

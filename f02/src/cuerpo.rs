@@ -74,7 +74,7 @@ pub fn leer_genoma(q: &Quimica, adn: &[u8]) -> Genoma {
     Genoma { genes, red, senales, fisico }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Cuerpo {
     /// grilla LADO x LADO: índice de célula + 1, o 0 si está vacío
     pub grilla: Vec<u16>,

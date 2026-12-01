@@ -109,7 +109,7 @@ struct Conducta {
 }
 
 pub struct Ficha {
-    pub adn: Vec<u8>,
+    pub adn: Adn,
     pub cuerpo: Cuerpo,
     pub fen: Fenotipo,
     pub rep: Reproduccion,
@@ -163,7 +163,7 @@ pub struct Especie {
     pub madre: Option<u32>,
     pub nace: u64,
     pub muere: Option<u64>,
-    rep_adn: Vec<u8>,
+    rep_adn: Adn,
     rep_cuerpo: Cuerpo,
     pub plan: Plan,
     pub nombre: String,
@@ -370,7 +370,7 @@ impl<'a> Mundo<'a> {
 
     fn ficha(&mut self, adn: Vec<u8>, esp: u32) -> Option<u32> {
         let h = huella_adn(&adn);
-        if let Some(v) = self.mapa.get(&h) { for &i in v { if self.fichas[i as usize].adn == adn { return Some(i); } } }
+        if let Some(v) = self.mapa.get(&h) { for &i in v { if self.fichas[i as usize].adn.igual(&adn) { return Some(i); } } }
         let fi = self.armar(&adn, esp)?;
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
         self.mapa.entry(h).or_default().push(i);
@@ -404,7 +404,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 4], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 4], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn: Adn::nuevo(&adn), cuerpo, fen, rep, sis, refs: 0 };
         Some(fi)
     }
 
@@ -412,7 +412,7 @@ impl<'a> Mundo<'a> {
         let fi = &mut self.fichas[f as usize];
         fi.refs -= 1;
         if fi.refs == 0 {
-            let adn = std::mem::take(&mut fi.adn);
+            let adn = std::mem::take(&mut fi.adn).bases();
             vaciar_ficha(fi);
             let h = huella_adn(&adn);
             if let Some(v) = self.mapa.get_mut(&h) { v.retain(|&i| i != f); if v.is_empty() { self.mapa.remove(&h); } }
@@ -828,7 +828,7 @@ impl<'a> Mundo<'a> {
             }
             // 7. reproducirse
             if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
-                let mut adn = self.fichas[f].adn.clone();
+                let mut adn = self.fichas[f].adn.bases();
                 // si en el lugar hay adultos que están soltando células reproductoras y se reconocen con este,
                 // toma las de uno: el que mejor se percibe con los sentidos propios (color, luz, electricidad, sustancias)
                 let mut mejor: Option<(i64, usize)> = None;
@@ -844,7 +844,7 @@ impl<'a> Mundo<'a> {
                 }
                 if cand > 0 { self.eleccion[0] += 1; self.eleccion[1] += cand; if nmax > nmin { self.eleccion[2] += 1; } }
                 if let Some((_, fo)) = mejor {
-                    if let Some(h) = recombinar(&self.fichas[f].adn, &self.fichas[fo].adn, &mut self.r) { adn = h; self.cuenta.apareados += 1; }
+                    if let Some(h) = recombinar(&self.fichas[f].adn.bases(), &self.fichas[fo].adn.bases(), &mut self.r) { adn = h; self.cuenta.apareados += 1; }
                 }
                 let fid = self.fichas[f].rep.fidelidad;
                 let ritmo = self.perillas.mutacion.clamp(0, 10_000) as u64;
@@ -885,7 +885,7 @@ impl<'a> Mundo<'a> {
                 if nacen[j].1 == nacen[m].1 && nacen[j].2 == nacen[m].2 && a != b
                     && self.r.prob(((self.fichas[a].pega + self.fichas[b].pega) / 4).clamp(0, 1000) as u32, 1000)
                     && reconocimiento(&self.fichas[a].cuerpo, &self.fichas[b].cuerpo) >= 500 {
-                    if let Some(h) = recombinar(&self.fichas[a].adn, &self.fichas[b].adn, &mut self.r) {
+                    if let Some(h) = recombinar(&self.fichas[a].adn.bases(), &self.fichas[b].adn.bases(), &mut self.r) {
                         let esp = self.fichas[a].esp;
                         if let Some(z) = self.ficha(h, esp) {
                             self.fichas[z as usize].refs += 1;
@@ -967,7 +967,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(17); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(18); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -982,7 +982,7 @@ impl<'a> Mundo<'a> {
             for e in 0..N_FIRMA { o.i(self.restos_firma[k][e]); }
         }
         o.u(self.fichas.len() as u64);
-        for f in &self.fichas { o.u(f.refs as u64); o.u(f.esp as u64); o.adn(if f.refs > 0 { &f.adn } else { &[] }); }
+        for f in &self.fichas { o.u(f.refs as u64); o.u(f.esp as u64); o.adn(&if f.refs > 0 { f.adn.bases() } else { Vec::new() }); }
         o.u(self.libres.len() as u64);
         for &l in &self.libres { o.u(l as u64); }
         o.u(self.seres.len() as u64);
@@ -995,7 +995,8 @@ impl<'a> Mundo<'a> {
         }
         o.u(self.especies.len() as u64);
         for e in &self.especies {
-            o.u(e.madre.map_or(0, |k| k as u64 + 1)); o.u(e.nace); o.u(e.muere.map_or(0, |k| k + 1)); o.adn(&e.rep_adn); o.b(e.nombre.as_bytes()); o.u(e.grupo as u64); o.u(e.vivos as u64); o.plan(&e.plan);
+            o.u(e.madre.map_or(0, |k| k as u64 + 1)); o.u(e.nace); o.u(e.muere.map_or(0, |k| k + 1)); o.adn(&e.rep_adn.bases()); o.b(e.nombre.as_bytes()); o.u(e.grupo as u64); o.u(e.vivos as u64); o.plan(&e.plan);
+            o.u(e.tejidos.len() as u64); for t in &e.tejidos { o.b(t.as_bytes()); }
         }
         o.u(self.grupos.len() as u64);
         for g in &self.grupos { o.b(g.nombre.as_bytes()); o.u(g.nace); o.u(g.de.map_or(0, |k| k as u64 + 1)); o.plan(&g.plan); }
@@ -1024,7 +1025,7 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if !(7..=17).contains(&version) { return None; }
+        if !(7..=18).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
@@ -1045,7 +1046,7 @@ impl<'a> Mundo<'a> {
         if version < 15 { m.leyes.reparto = 0; }
         if version < 16 { m.leyes.inutil = 0; }
         if version < 17 { m.leyes.parches = 0; }
-        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, 16 => 27, _ => usize::MAX };
+        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, 16 => 27, 17 => 28, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;
@@ -1056,19 +1057,20 @@ impl<'a> Mundo<'a> {
             for e in 0..N_FIRMA { m.restos_firma[k][e] = l.i()?; }
         }
         let nf = l.u()? as usize;
-        let mut crudas: Vec<(u32, u32, Vec<u8>)> = Vec::with_capacity(nf);
-        for _ in 0..nf { crudas.push((l.u()? as u32, l.u()? as u32, l.adn()?)); }
+        let mut crudas: Vec<(u32, u32, Adn)> = Vec::with_capacity(nf);
+        for _ in 0..nf { crudas.push((l.u()? as u32, l.u()? as u32, l.adn_empacado()?)); }
         // los huecos libres necesitan un relleno cualquiera: se usa la primera ficha viva
         // (si no queda ningún ser vivo, el mundo está extinto: no hay fichas que rehacer)
-        let primera = crudas.iter().find(|c| c.0 > 0).map(|c| c.2.clone());
+        let primera = crudas.iter().find(|c| c.0 > 0).map(|c| c.2.bases());
         let extinto = primera.is_none();
         let primera = primera.unwrap_or_default();
-        for (k, (refs, esp, adn)) in crudas.into_iter().enumerate() {
+        for (k, (refs, esp, empacado)) in crudas.into_iter().enumerate() {
             if extinto { continue; }
+            let adn = empacado.bases();
             let vivo = refs > 0;
             let mut fi = m.armar(if vivo { &adn } else { &primera }, esp)?;
             fi.refs = refs;
-            if vivo { m.mapa.entry(huella_adn(&adn)).or_default().push(k as u32); } else { fi.adn = Vec::new(); vaciar_ficha(&mut fi); }
+            if vivo { m.mapa.entry(huella_adn(&adn)).or_default().push(k as u32); } else { fi.adn = Adn::default(); vaciar_ficha(&mut fi); }
             m.fichas.push(fi);
         }
         for _ in 0..l.u()? { let v = l.u()? as u32; if !extinto { m.libres.push(v); } }
@@ -1093,9 +1095,11 @@ impl<'a> Mundo<'a> {
             let nombre = String::from_utf8(l.b()?.to_vec()).ok()?;
             let (grupo, vivos, plan) = (l.u()? as u32, l.u()? as u32, l.plan()?);
             crate::cuerpo::HOLGURA.store(m.leyes.holgura, std::sync::atomic::Ordering::Relaxed);
-            let rep_cuerpo = desarrollar(&leer_genoma(q, &rep_adn));
-            let tej = tejidos(&rep_cuerpo);
-            m.especies.push(Especie { madre, nace, muere, rep_adn, rep_cuerpo, plan, nombre, grupo, vivos, tejidos: tej });
+            // una especie que ya no puede volver guarda solo su nombre y sus tejidos, no su genoma
+            let rep_cuerpo = if rep_adn.is_empty() { Cuerpo::default() } else { desarrollar(&leer_genoma(q, &rep_adn)) };
+            let mut tej = if version >= 18 { let mut v = Vec::new(); for _ in 0..l.u()? { v.push(String::from_utf8(l.b()?.to_vec()).ok()?); } v } else { Vec::new() };
+            if version < 18 { tej = tejidos(&rep_cuerpo); }
+            m.especies.push(Especie { madre, nace, muere, rep_adn: Adn::nuevo(&rep_adn), rep_cuerpo, plan, nombre, grupo, vivos, tejidos: tej });
         }
         for _ in 0..l.u()? {
             let nombre = String::from_utf8(l.b()?.to_vec()).ok()?;
@@ -1133,13 +1137,13 @@ impl<'a> Mundo<'a> {
             None => {
                 let de = madre.map(|m| self.especies[m as usize].grupo);
                 let mut nombre = p.nombre_grupo();
-                if self.grupos.iter().any(|g| g.nombre == nombre) { nombre = format!("{nombre} ({})", raiz(&fi.adn)); }
+                if self.grupos.iter().any(|g| g.nombre == nombre) { nombre = format!("{nombre} ({})", raiz(&fi.adn.bases())); }
                 self.hitos.push((self.dia, format!("año {ano}: nace un grupo nuevo, los {nombre}")));
                 self.grupos.push(Grupo { nombre, nace: self.dia, de, plan: p.clone() });
                 self.grupos.len() as u32 - 1
             }
         };
-        let nombre = raiz(&fi.adn);
+        let nombre = raiz(&fi.adn.bases());
         if madre.is_none() {
             self.vistos.insert(format!("una forma nueva: {}", p.describir()));
             for t in &tej { self.vistos.insert(format!("un {t}")); self.hitos.push((self.dia, format!("año {ano}: el primer ser, {nombre}, es un {} con un {t}", p.describir()))); }
@@ -1152,7 +1156,7 @@ impl<'a> Mundo<'a> {
 
     fn compatible(&self, f: usize, e: usize) -> bool {
         let (fi, es) = (&self.fichas[f], &self.especies[e]);
-        reconocimiento(&fi.cuerpo, &es.rep_cuerpo) >= 500 && cruzables(&fi.adn, &es.rep_adn, self.exigencia_cruce)
+        reconocimiento(&fi.cuerpo, &es.rep_cuerpo) >= 500 && cruzables(&fi.adn.bases(), &es.rep_adn.bases(), self.exigencia_cruce)
     }
 
     /// Cada cinco años: contar las especies, anotar las que se extinguieron y ver si de alguna se
@@ -1166,6 +1170,16 @@ impl<'a> Mundo<'a> {
                 self.especies[k].muere = Some(self.dia);
                 let dur = (self.dia - self.especies[k].nace) / DIAS_ANO;
                 self.hitos.push((self.dia, format!("año {ano}: se extingue {} tras {dur} años", self.especies[k].nombre)));
+            }
+        }
+        // una especie sin seres y sin ningún genoma vivo (ni crías por nacer) que la lleve no puede
+        // volver: se suelta su genoma de referencia, que solo sirve para comparar a los vivos
+        let mut en_uso = vec![false; self.especies.len()];
+        for f in &self.fichas { if f.refs > 0 { en_uso[f.esp as usize] = true; } }
+        for k in 0..self.especies.len() {
+            if self.especies[k].vivos == 0 && !en_uso[k] && !self.especies[k].rep_adn.is_empty() {
+                self.especies[k].rep_adn = Adn::default();
+                self.especies[k].rep_cuerpo = Cuerpo::default();
             }
         }
         let n = self.seres.len();
@@ -1340,6 +1354,15 @@ impl<'b> Lector<'b> {
         let v = self.d.get(self.p..self.p.checked_add((n + 3) / 4)?)?;
         self.p += (n + 3) / 4;
         Some((0..n).map(|k| (v[k / 4] >> (2 * (k % 4))) & 3).collect())
+    }
+    fn adn_empacado(&mut self) -> Option<Adn> {
+        let n = self.u()? as usize;
+        let v = self.d.get(self.p..self.p.checked_add((n + 3) / 4)?)?;
+        self.p += (n + 3) / 4;
+        let mut a = Adn::de_empacado(n, v);
+        // bits sobrantes del último byte en cero, para que dos ADN iguales sean iguales byte a byte
+        if n % 4 != 0 { a = Adn::nuevo(&a.bases()); }
+        Some(a)
     }
     fn plan(&mut self) -> Option<Plan> {
         Some(Plan { come: self.u()? as u8, movil: self.u()? != 0, tipos: self.u()? as u8, cavidad: self.u()? != 0, forma: FORMAS.get(self.u()? as usize)? })
