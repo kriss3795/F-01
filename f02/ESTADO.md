@@ -907,3 +907,15 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
 - Falta para decidir: réplicas. Protocolo propuesto: 3 semillas de mundo × {CONCHA 0, CONCHA 2M} hasta el
   año 150, mirando células medias y especies; son ~36 tandas de 5 min. Mientras tanto se dejan los valores.
 - `mundo 6` por defecto sigue en ed3ef011… (no se tocó la simulación).
+
+## N10: RÉPLICAS DE CONCHA — LA DIFERENCIA ERA AZAR (2026-12-01)
+
+Pares desde cero, misma semilla de mundo, CHUPAR por defecto; A = CONCHA 0, B = CONCHA 2.000.000.
+(seres / especies / células medias)
+- Semilla 3, año 90: A 14.225 / 12 / 2,9 — B 5.572 / 15 / 4,5. (B al año 120: 5.868 / 11 / 4,3; al 185: 5,8 células.)
+- Semilla 4, año 120: A 6.449 / 5 / 2,9 — B 10.105 / 19 / 2,8.
+- Resultado: en ningún par la concha da cuerpos más chicos (uno más grandes, uno igual) y en los dos da
+  más especies. **CONCHA se queda como está.** La ventaja de h2000 en tamaño era de esa corrida.
+- Dato útil para el chequeo final: el momento en que los cuerpos empiezan a crecer varía mucho entre
+  mundos (a los 120 años, entre 2,8 y 9 células). Para juzgar una ley por tamaño hacen falta pares con la
+  misma semilla, nunca corridas sueltas.
