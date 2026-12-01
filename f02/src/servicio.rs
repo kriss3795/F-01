@@ -166,10 +166,13 @@ pub fn vivir(q: &Quimica) {
             }
         }
     } else {
-        let f = crate::buscar_fundador(q, 12000);
-        let m = Mundo::nuevo(q, q.semilla, 48, 24, &f.adn, 300);
+        let fund = crate::buscar_fundadores(q);
+        // las leyes se fijan una sola vez, al crear el mundo, y quedan guardadas en él
+        let mut leyes = Leyes::default();
+        for (nombre, v) in leyes.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
+        let m = Mundo::nuevo(q, q.semilla, 48, 24, &fund, 400, leyes);
         guardar_mundo(&m, carpeta).expect("no se pudo guardar el mundo recién creado");
-        let _ = escribir(carpeta, "nacimiento.txt", format!("F-02 nació con {} seres de {} células. Semilla {}.\n", m.seres.len(), f.cel, q.semilla).as_bytes());
+        let _ = escribir(carpeta, "nacimiento.txt", format!("F-02 nació con {} seres de {} especies iniciales. Semilla {}. Leyes: {:?}\n", m.seres.len(), fund.len(), q.semilla, m.leyes).as_bytes());
         eprintln!("mundo creado");
         m
     };

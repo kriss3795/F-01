@@ -499,6 +499,26 @@ exterior; evaluar sembrar DOS seres iniciales hallados al azar (uno que viva de 
 que viva de comer), lo que es legítimo (no se diseñan) y fue idea del diseño original ("junto
 a él, seres aún más simples que viven de la luz y de la materia muerta").
 
+### N1d (parte 1): varios seres iniciales — mecanismo hecho; el que vive de comer NO sobrevive aún
+Censo de 40.000 genomas al azar (`f02 36 censo`): 10.211 forman cuerpo; solo 52 ganan de la
+luz más de lo que gastan; 3.773 digieren más de lo que captan de luz; 5.391 pueden
+desplazarse; 2.122 digieren y se desplazan. O sea: entre cuerpos al azar los "animales" son
+comunes y las "plantas" viables son raras. Pero la mejor digestión apenas cubre el gasto
+(digestión/gasto <= 1,2 con encaje perfecto), así que con las leyes de hoy nadie vive de restos.
+Hecho: Mundo::nuevo recibe varios fundadores y las leyes; buscar_fundadores elige entre 40.000
+genomas (y lo guarda en target/fundadores_<semilla>_v2.txt) uno que vive de la luz, por su
+margen real con luz sola, y uno que digiere más del doble de lo que capta y se desplaza. Cada
+uno funda su especie. `vivir` lee las leyes F02_LEY_* solo al crear el mundo y las deja
+guardadas. Variable F02_UN_FUNDADOR para el control.
+Medido (15 años): el comedor (8 células, 2 tejidos) se extingue antes del año 5 en las dos
+pruebas: en un mundo recién sembrado casi no hay a quién comer ni restos. Sembrar denso (1.280)
+hace que casi todos mueran de sombra el primer año (quedan 61); se dejó en 400.
+SIGUIENTE (N1e): (1) materia orgánica inicial ("caldo primordial"): restos al comienzo, tomados
+del suelo de forma exacta, para que el que come tenga de qué vivir mientras crecen los que
+viven de la luz; (2) COMER_RINDE alrededor de 3.000-4.000 como ley candidata, porque con 1.000
+la digestión no cubre el gasto de ningún cuerpo al azar; (3) comprobar en 6 mundos que ambos
+linajes persisten 30 años, con eventos x10; (4) margen del arranque contra extinción.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

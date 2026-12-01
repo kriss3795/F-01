@@ -155,6 +155,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("censo") { censo_azar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("guardar") { prueba_guardar(&q); return; }
@@ -474,13 +475,16 @@ pub fn buscar_fundador(q: &Quimica, probar: usize) -> Ind {
 
 fn prueba_mundo(q: &Quimica) {
     let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(20);
-    let f = buscar_fundador(q, 12000);
-    println!("\nMUNDO\n  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma);
+    let mut fund = buscar_fundadores(q);
+    if std::env::var("F02_UN_FUNDADOR").is_ok() { fund.truncate(1); }
+    println!("\nMUNDO");
+    for adn in &fund { let f = individuo(q, adn.clone()); println!("  ser inicial: {} células, {} tipos, {} genes, balance {}\n{}", f.cel, f.tipos, f.genes, f.bal, f.forma); }
+    let mut leyes = mundo::Leyes::default();
+    for (nombre, v) in leyes.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
     let semilla_mundo: u64 = std::env::var("F02_SEMILLA_MUNDO").ok().and_then(|v| v.parse().ok()).unwrap_or(36);
-    let mut m = mundo::Mundo::nuevo(q, semilla_mundo, 48, 24, &f.adn, 300);
+    let mut m = mundo::Mundo::nuevo(q, semilla_mundo, 48, 24, &fund, 400, leyes);
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
-    for (nombre, v) in m.leyes.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
     if m.leyes != mundo::Leyes::default() { println!("  LEYES CAMBIADAS PARA ESTA PRUEBA: {:?}", m.leyes); }
     m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
     m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
@@ -621,13 +625,13 @@ fn prueba_mundo(q: &Quimica) {
 /// Cortar el mundo por la mitad, guardarlo, cargarlo y seguir debe dar exactamente lo mismo que no cortarlo.
 fn prueba_guardar(q: &Quimica) {
     let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(12);
-    let f = buscar_fundador(q, 12000);
+    let fund = buscar_fundadores(q);
     let correr = |m: &mut mundo::Mundo, a: u64| { for _ in 0..a * mundo::DIAS_ANO { m.un_dia(); } };
-    let mut a = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    let mut a = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, mundo::Leyes::default());
     a.ritmo_eventos = 10;
     correr(&mut a, anos);
     let fin_a = a.guardar();
-    let mut b = mundo::Mundo::nuevo(q, 36, 48, 24, &f.adn, 300);
+    let mut b = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, mundo::Leyes::default());
     b.ritmo_eventos = 10;
     correr(&mut b, anos / 2);
     let medio = b.guardar();
@@ -674,4 +678,65 @@ fn mirar(q: &Quimica) {
         if fuerza > fb.fen.coraza / 4 + 20 { puede += 1 } else if fa.fen.digiere > fb.fen.coraza / 4 + 20 { falla_quimica += 1 } else { falla_coraza += 1 }
     }
     println!("  de {total} encuentros entre un adulto de 4+ células y uno de 1 célula: puede tragarlo {puede}; no puede por química {falla_quimica}; no puede ni con química perfecta (coraza o poca digestión) {falla_coraza}; encaje medio {}", dsum / total);
+}
+
+/// ¿Qué modos de vida hay entre genomas al azar? Sirve para elegir seres iniciales sin diseñarlos.
+fn censo_azar(q: &Quimica) {
+    let n: usize = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(30000);
+    let mut r = Azar::nuevo(2026);
+    let (mut cuerpos, mut luz_ok, mut comedores, mut moviles, mut com_mov) = (0, 0, 0, 0, 0);
+    let mut mejores: Vec<(i64, String)> = Vec::new();
+    for k in 0..n {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &adn));
+        if c.pos.len() < 3 { continue; }
+        cuerpos += 1;
+        let f = fisiologia::analizar(&c, adn.len());
+        if f.asfixiadas * 10 > f.celulas * 3 { continue; }
+        let come = f.digiere > f.capta_luz;
+        let mueve = f.empuje > f.anclaje && f.velocidad() >= 5;
+        if f.balance() > 0 { luz_ok += 1; }
+        if come { comedores += 1; }
+        if mueve { moviles += 1; }
+        if come && mueve { com_mov += 1; }
+        if come && f.celulas <= 12 {
+            mejores.push((f.digiere * 1000 / f.costo.max(1), format!("genoma nº {k}: {} células, {} tipos, digiere {}, luz {}, gasta {}, empuje {}, anclaje {}, coraza {}", f.celulas, c.tipos, f.digiere, f.capta_luz, f.costo, f.empuje, f.anclaje, f.coraza)));
+        }
+    }
+    println!("\nCENSO de {n} genomas al azar: {cuerpos} forman cuerpo de 3+ células");
+    println!("  ganan más de la luz de lo que gastan: {luz_ok}; digieren más de lo que captan de luz: {comedores}; pueden desplazarse: {moviles}; digieren y se desplazan: {com_mov}");
+    mejores.sort(); mejores.reverse();
+    for (nota, t) in mejores.iter().take(8) { println!("  comedor (digestión/gasto {nota}‰): {t}"); }
+}
+
+/// Los seres iniciales: se buscan entre 40.000 genomas al azar y se guardan para no repetir la búsqueda.
+/// Uno que vive de la luz con el mejor margen, y uno que vive de comer y puede desplazarse.
+pub fn buscar_fundadores(q: &Quimica) -> Vec<Vec<u8>> {
+    let ruta = format!("target/fundadores_{}_v2.txt", q.semilla);
+    if let Ok(t) = std::fs::read_to_string(&ruta) {
+        let v: Vec<Vec<u8>> = t.lines().map(|l| l.bytes().map(|b| b - b'0').collect()).collect();
+        if v.len() == 2 { return v; }
+    }
+    let mut r = Azar::nuevo(2026);
+    let (mut luz, mut come): (Option<(i64, Vec<u8>)>, Option<(i64, Vec<u8>)>) = (None, None);
+    for _ in 0..40000 {
+        let adn: Vec<u8> = (0..9000).map(|_| r.hasta(4) as u8).collect();
+        let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, &adn));
+        if c.pos.len() < 4 || c.pos.len() > 9 { continue; }
+        let f = fisiologia::analizar(&c, adn.len());
+        if f.asfixiadas * 10 > f.celulas * 3 { continue; }
+        // el que vive de la luz se elige por cuánto le sobra SOLO con la luz: es su margen ante años malos
+        if f.capta_luz > f.costo {
+            let nota = (f.capta_luz - f.costo) * 1000 / f.costo.max(1);
+            if luz.as_ref().map_or(true, |m| nota > m.0) { luz = Some((nota, adn.clone())); }
+        }
+        if f.digiere > f.capta_luz * 2 && f.empuje > f.anclaje && f.velocidad() >= 5 {
+            let nota = f.digiere * 1000 / f.costo.max(1);
+            if come.as_ref().map_or(true, |m| nota > m.0) { come = Some((nota, adn)); }
+        }
+    }
+    let v = vec![luz.expect("ningún genoma al azar vive de la luz").1, come.expect("ningún genoma al azar vive de comer").1];
+    let texto: Vec<String> = v.iter().map(|a| a.iter().map(|b| (b + b'0') as char).collect()).collect();
+    let _ = std::fs::write(&ruta, texto.join("\n"));
+    v
 }

@@ -234,9 +234,12 @@ fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
 }
 
 impl<'a> Mundo<'a> {
-    pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundador: &[u8], cuantos: usize) -> Self {
+    /// `fundadores`: los seres iniciales, hallados entre genomas al azar (no diseñados). El primero vive de
+    /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
+    pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+        m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
             let (cx, cy, rad) = (m.r.hasta(w as u32) as i64, m.r.hasta(h as u32) as i64, m.r.entre(3, 9) as i64);
@@ -247,20 +250,29 @@ impl<'a> Mundo<'a> {
                 if d2 < rad * rad { let c = y as usize * w + x as usize; m.alt[c] = (m.alt[c] as i64 + alto * (rad * rad - d2) / (rad * rad)).clamp(-800, 400) as i16; }
             } }
         }
-        let f = m.ficha(fundador.to_vec(), 0).expect("el ser inicial no forma cuerpo");
-        m.nueva_especie(f, None);
-        let base = m.fichas[f as usize].cuerpo.atomos;
+        let mut fs = Vec::new();
+        let mut base = [0u64; N_ELEM];
+        for adn in fundadores {
+            let f = m.ficha(adn.clone(), 0).expect("un ser inicial no forma cuerpo");
+            m.nueva_especie(f, None);
+            for e in 0..N_ELEM { base[e] = base[e].max(m.fichas[f as usize].cuerpo.atomos[e]); }
+            fs.push(f);
+        }
         for c in 0..w * h {
             for e in 0..N_ELEM {
                 m.suelo[c][e] = base[e].max(2000) * 10 * m.r.entre(50, 150) as u64 / 100;
             }
         }
-        for _ in 0..cuantos {
-            let (x, y) = (m.r.hasta(w as u32) as usize, h / 3 + m.r.hasta((h / 3).max(1) as u32) as usize);
-            let c = y * w + x;
-            if m.alt[c] >= 0 || m.alt[c] < -350 || (0..N_ELEM).any(|e| m.suelo[c][e] < base[e]) { continue; }
-            for e in 0..N_ELEM { m.suelo[c][e] -= base[e]; }
-            m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2, base);
+        for (k, &f) in fs.iter().enumerate() {
+            let cuerpo_f = m.fichas[f as usize].cuerpo.atomos;
+            // los que viven de comer parten siendo pocos: dependen de que haya a quién comer
+            for _ in 0..if k == 0 { cuantos } else { cuantos / 10 } {
+                let (x, y) = (m.r.hasta(w as u32) as usize, h / 3 + m.r.hasta((h / 3).max(1) as u32) as usize);
+                let c = y * w + x;
+                if m.alt[c] >= 0 || m.alt[c] < -350 || (0..N_ELEM).any(|e| m.suelo[c][e] < cuerpo_f[e]) { continue; }
+                for e in 0..N_ELEM { m.suelo[c][e] -= cuerpo_f[e]; }
+                m.nacer(f, x, y, m.fichas[f as usize].tope_e / 2, cuerpo_f);
+            }
         }
         m
     }
