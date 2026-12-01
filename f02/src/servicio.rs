@@ -164,6 +164,9 @@ pub fn vivir(q: &Quimica) {
                 // SOLO PARA EXPERIMENTOS: apagar la conducta o los sentidos
                 m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
                 m.ciego = std::env::var("F02_CIEGO").is_ok();
+                m.sin_aprender = std::env::var("F02_SIN_APRENDER").is_ok();
+                m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
+                m.crianza_forzada = std::env::var("F02_CRIANZA").ok().and_then(|v| v.parse().ok());
                 if std::env::var("F02_FORZAR_LEYES").is_ok() {
                     let mut ley = m.leyes.clone();
                     for (nombre, v) in ley.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }

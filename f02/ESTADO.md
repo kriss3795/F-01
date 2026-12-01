@@ -790,3 +790,21 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
   especies.** Lo que sigue sin demostrarse es la ventaja del tejido conductor (nervio rápido) frente a la
   señal química lenta, y que aprender sirva.
 - Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
+
+## N5 (parte 1): CRIANZA, PAREJA Y APRENDIZAJE, APAGANDO CADA UNA (2026-12-01)
+
+Banderas de prueba ahora también en `vivir`: F02_SIN_PREFERENCIA, F02_CRIANZA=<milésimas>, F02_SIN_APRENDER.
+Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especies; 375 → 4.776, 32, 9,9 células.
+
+- **Crianza (inversión en la cría) SÍ sirve.** Forzada al mínimo (cría de 1 célula): en cuerpos de 10+ las
+  crías que llegan a adultas bajan de 22% a 11% (mundo h2000) y de 25% a 5% (mundo yctl, año 665→690).
+  A cambio nacen muchas más y el mundo se llena de seres más chicos (10.839 seres, 7,2 células): es el
+  dilema muchas-baratas contra pocas-cuidadas, y el mundo eligió solo las cuidadas.
+- **Elegir pareja NO cambia nada medible** (año 360: 5.160 seres, 29 especies, 9,9 células; llegan a adultos
+  igual). Dato de fondo: solo ~2% de los nacimientos son de dos padres (99.530 de 5.075.055): el sexo es
+  raro, así que la selección sexual casi no tiene dónde actuar.
+- **Aprender NO cambia nada medible** (año 365: 4.822 seres, 30 especies, 9,9 células).
+- Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
+- Siguiente: por qué el sexo es raro (¿las propágulas casi nunca se encuentran?, ¿`cruzables` exige
+  demasiada homología?, ¿reproducirse solo es siempre más barato?). Medir: propágulas sueltas por día,
+  encuentros, fusiones rechazadas por cada causa. Luego ver si con sexo frecuente la preferencia importa.
