@@ -547,6 +547,29 @@ entra a restos por día y cuánta se pierde (DESHACE) frente a lo que un comedor
 revisar que quien vive de restos pueda seguirlos; elegir al comedor inicial entre los 10 que
 cubren su gasto; adoptar leyes por defecto robustas y repetir en 6 mundos.
 
+### N1f: presupuesto de restos, comedores en las fosas, leyes por defecto nuevas
+Presupuesto de restos (12 años, leyes candidatas): entran por muertes 99 M de energía, se
+deshacen solos 58 M, se comen 86 M (incluye el caldo), por tragar 24 M; quedan 0,4 M. O sea, los
+restos SÍ se comen casi todos, pero los comen miles de seres que además viven de la luz: quien
+solo come no puede competir donde hay luz. Su lugar son las fosas oscuras.
+Hecho: el segundo ser inicial (el que come) se siembra en lo hondo (más de 350 de profundidad),
+en mayor número; mediciones de restos (entró, se deshizo, se comió, cuánto queda en lo hondo).
+LEYES POR DEFECTO ADOPTADAS (antes -> ahora, y por qué):
+- LUZ_RINDE 1000 -> 1500: con 1000 un mundo recién sembrado caía de 269 a 6 seres en un año.
+- COMER_RINDE 1000 -> 4000: con menos, ningún cuerpo al azar cubre su gasto digiriendo.
+- CALDO 4000 -> 60000: da de comer a los que comen mientras crecen los que viven de la luz.
+Comprobado con las leyes nuevas y eventos x10, 4 mundos a 10 años: ninguno cae al arranque
+(2.097 a 4.366 seres al año 1), todos vivos al año 10 (932 a 2.744), materia exacta, guardar
+idéntico. OJO: en dos mundos la población baja año a año (3.277 -> 1.782; 2.097 -> 932, este
+bajo una glaciación): vigilar en corridas largas.
+Linaje del comedor a 10-16 años: mundo 36 persiste y crece (1.301 al año 16) pero pasando a
+vivir de la luz; mundo 37 persiste (642) como mixto; mundos 38 y 39 extinto. Nadie se mantiene
+viviendo SOLO de comer. Energía total: ~92% de la luz.
+SIGUIENTE (N1g): (1) corridas de 150+ años con las leyes nuevas (`vivir` en trozos) vigilando
+la baja de población, tamaño, tejidos, especies y el linaje comedor; (2) lote con y sin
+conducción en 4 mundos; (3) decidir con datos si se insiste en comedores puros (más mundo
+oscuro: fosas más grandes) o se acepta un mundo de mixtos.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
