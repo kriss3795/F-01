@@ -659,6 +659,7 @@ fn mirar(q: &Quimica) {
     let ruta = std::env::args().nth(3).expect("falta la ruta del mundo guardado");
     let m = mundo::Mundo::cargar(q, &std::fs::read(&ruta).expect("no se pudo leer")).expect("archivo dañado");
     println!("mundo en el año {}, {} seres", m.dia / mundo::DIAS_ANO, m.seres.len());
+    for i in 0..m.seres.len().min(8) { println!("  ser {i}: {}", m.informe_ser(i)); }
     let mut clases: Vec<Vec<&mundo::Ser>> = vec![Vec::new(); 4];
     for s in &m.seres { if s.frac >= 1000 { let n = m.fichas[s.f as usize].fen.celulas; clases[match n { 0..=1 => 0, 2..=3 => 1, 4..=9 => 2, _ => 3 }].push(s); } }
     for (k, nom) in ["1 célula", "2-3", "4-9", "10+"].iter().enumerate() {

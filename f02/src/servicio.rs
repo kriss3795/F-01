@@ -179,6 +179,8 @@ pub fn vivir(q: &Quimica) {
     // la materia del mundo no puede cambiar nunca: se vigila en cada guardado
     let materia = m.materia();
     leer_perillas(&mut m, carpeta);
+    // solo para pruebas: detenerse al llegar a cierto año
+    let parar_ano: Option<u64> = std::env::var("F02_PARAR_ANO").ok().and_then(|v| v.parse().ok());
     let inicio = std::time::Instant::now();
     let (dia0, mut ultimo_exp, mut ultimo_guard) = (m.dia, std::time::Instant::now(), std::time::Instant::now());
     loop {
@@ -190,9 +192,16 @@ pub fn vivir(q: &Quimica) {
             return;
         }
         m.un_dia();
+        // historia.csv: una línea cada 5 años, para ver la marcha del mundo de un vistazo
+        if m.dia % (5 * DIAS_ANO) == 0 {
+            let n = m.seres.len().max(1) as i64;
+            let f = |s: &Ser| &m.fichas[s.f as usize].fen;
+            let linea = format!("{},{},{},{},{},{},{},{},{},{}\n", m.dia / DIAS_ANO, m.seres.len(), m.seres.iter().filter(|s| s.frac >= 1000).count(), m.especies.iter().filter(|e| e.muere.is_none()).count(), m.seres.iter().map(|s| f(s).celulas as i64).sum::<i64>() * 10 / n, m.seres.iter().map(|s| f(s).capta_luz).sum::<i64>() / n, m.seres.iter().map(|s| f(s).digiere).sum::<i64>() / n, m.seres.iter().map(|s| f(s).costo).sum::<i64>() / n, m.seres.iter().map(|s| s.e).sum::<i64>() / n, m.seres.iter().filter(|s| s.recorrido > 0).count());
+            if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(carpeta.join("historia.csv")) { let _ = h.write_all(linea.as_bytes()); }
+        }
         let seg = inicio.elapsed().as_secs_f64().max(0.001);
         let ritmo = (m.dia - dia0) as f64 / DIAS_ANO as f64 / seg * 86400.0;
-        let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l);
+        let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l) || parar_ano.map_or(false, |a| m.dia >= a * DIAS_ANO);
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { leer_perillas(&mut m, carpeta); }
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { if let Err(e) = exportar(&m, carpeta, ritmo) { eprintln!("no se pudo exportar: {e}"); } ultimo_exp = std::time::Instant::now(); }
         if (fin || ultimo_guard.elapsed().as_secs() >= 300) && m.materia() != materia {

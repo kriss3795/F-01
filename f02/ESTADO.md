@@ -578,6 +578,27 @@ SOLO en hitos (algo resuelto de verdad o un obstáculo que exija su decisión), 
 con una lista fija de "resuelto / falta". Seguir encadenando trabajo sin esperar respuesta.
 Método obligatorio: leyes explícitas + barrido + controles + varias semillas; nada a ojo.
 
+### N1g: ERROR FATAL ENCONTRADO Y CORREGIDO — el mundo se extinguía a los ~570 años
+Corrida larga con las leyes nuevas: población 3.041 (año 5) -> 784 (85) -> 111 (165) -> 852
+(245) -> 168 (405) -> 16 (485) -> extinción en el año 573. Los últimos seres tenían energía al
+tope y una cría concebida que no podían terminar: en su lugar el suelo tenía 7 átomos del
+elemento que les faltaba. CAUSA: desde N1b los restos resbalan hacia las fosas con su materia y
+nada la devolvía; el mar somero se quedaba sin materia en unos siglos. (Era mío: un transporte
+de un solo sentido.)
+ARREGLO: ley MEZCLA (20 por mil por día): la materia suelta del suelo se iguala poco a poco
+entre lugares vecinos, como las aguas que se mezclan. Exacto, átomo por átomo. Formato v7.
+OTRO ERROR CORREGIDO: un mundo guardado sin ningún ser vivo no se podía volver a cargar
+("archivo dañado"); ahora carga y se ve extinto.
+Herramientas nuevas: historia.csv (una línea cada 5 años: año, seres, adultos, especies,
+células x10, luz, digestión, gasto, energía media, desplazados); `mirar` muestra ser por ser
+qué le falta para reproducirse; F02_PARAR_ANO para detener `vivir` en un año (pruebas).
+Con el arreglo, a 79 años: 8.138 seres (creciendo y estable), 8 especies vivas de 10 en 5
+grupos, 5.466 se desplazan, 2.204 viven en tierra, 4 células de promedio (7.164 de 4 a 9),
+suelo libre mínimo 377 por mil, sin alerta de materia. Guardar/retomar idéntico.
+Más lento con tanta población: ~6.700 años del mundo por día real en esta máquina.
+PENDIENTE INMEDIATO: seguir /tmp/largo4 hasta 300+ años (vigilar que no vuelva a decaer),
+lote con y sin conducción, y velocidad con 8.000+ seres.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

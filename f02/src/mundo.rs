@@ -40,17 +40,20 @@ pub struct Leyes {
     pub toma_dias: i64,
     /// caldo primordial: energía en materia orgánica suelta que hay en cada lugar al nacer el mundo
     pub caldo: i64,
+    /// tanto por mil de la diferencia de materia del suelo que cada día se iguala entre lugares vecinos
+    /// (las aguas se mezclan). Sin esto la materia resbala a las fosas y no vuelve nunca.
+    pub mezcla: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla)]
     }
 }
 
@@ -380,6 +383,19 @@ impl<'a> Mundo<'a> {
     }
     /// luz que llega al fondo de un lugar: el agua profunda la apaga; el polvo de un impacto, también
     pub fn restos_energia(&self, c: usize) -> i64 { self.restos_e[c] }
+
+    /// Estado de un ser, para diagnosticar por qué no se reproduce.
+    pub fn informe_ser(&self, i: usize) -> String {
+        let s = &self.seres[i];
+        let fi = &self.fichas[s.f as usize];
+        let c = s.y as usize * self.w + s.x as usize;
+        let falta = self.falta(i);
+        let k = s.cria.unwrap_or(s.f) as usize;
+        let kk = self.porcion(s.f as usize, k);
+        let peor = (0..N_ELEM).max_by_key(|&e| falta[e]).unwrap_or(0);
+        format!("edad {} días, crecido {}, energía {} de tope {}, células {}, luz {} gasto {}, altura del lugar {}, luz del lugar {}, vecinos {}, cría concebida {}, porción {}, energía que pide la cría {}, elementos que aún le faltan {} (el peor: nº {} falta {} y el suelo tiene {})",
+            s.edad, s.frac, s.e, fi.tope_e, fi.fen.celulas, fi.fen.capta_luz, fi.fen.costo, self.altura(c), self.luz_c(c), self.ocup[c].len(), s.cria.is_some(), kk, self.fichas[k].e_prop * kk as i64 / 1000 + self.leyes.e_celula * kk as i64 / 1000, falta.iter().filter(|&&v| v > 0).count(), peor, falta[peor], self.suelo[c][peor])
+    }
 
     /// altura de un lugar sobre el nivel del mar de hoy
     pub fn altura(&self, c: usize) -> i64 { self.alt[c] as i64 - self.perillas.mar }
@@ -773,6 +789,24 @@ impl<'a> Mundo<'a> {
             let t = self.restos_e[c] * resb / 1000; self.restos_e[c] -= t; self.restos_e[bajo] += t;
             for k in 0..N_FIRMA { let t = self.restos_firma[c][k] / 1000 * resb + self.restos_firma[c][k] % 1000 * resb / 1000; self.restos_firma[c][k] -= t; self.restos_firma[bajo][k] += t; }
         }
+        // las aguas se mezclan: la materia suelta del suelo se va igualando entre lugares vecinos.
+        // Es lo que devuelve a la superficie lo que resbaló a las fosas
+        let mez = self.leyes.mezcla.clamp(0, 500) as u64;
+        if mez > 0 {
+            for c in 0..w * h {
+                let (x, y) = (c % w, c / w);
+                for d in [1u8, 2u8] {
+                    let (nx, ny) = self.vecina(x, y, d);
+                    let k = ny * w + nx;
+                    if k == c { continue; }
+                    for e in 0..N_ELEM {
+                        let (a, b) = (self.suelo[c][e], self.suelo[k][e]);
+                        if a > b { let t = (a - b) * mez / 2000; self.suelo[c][e] -= t; self.suelo[k][e] += t; }
+                        else { let t = (b - a) * mez / 2000; self.suelo[k][e] -= t; self.suelo[c][e] += t; }
+                    }
+                }
+            }
+        }
         // los restos se deshacen y vuelven al suelo
         for c in 0..w * h {
             for e in 0..N_ELEM { let t = self.restos[c][e] * desh as u64 / 1000; self.restos[c][e] -= t; self.suelo[c][e] += t; }
@@ -790,7 +824,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(6); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(7); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -837,7 +871,7 @@ impl<'a> Mundo<'a> {
         let (cuerpo, cola) = datos.split_at(datos.len() - 8);
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
-        if l.u()? != 6 { return None; }
+        if l.u()? != 7 { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
@@ -858,15 +892,19 @@ impl<'a> Mundo<'a> {
         let mut crudas: Vec<(u32, u32, Vec<u8>)> = Vec::with_capacity(nf);
         for _ in 0..nf { crudas.push((l.u()? as u32, l.u()? as u32, l.adn()?)); }
         // los huecos libres necesitan un relleno cualquiera: se usa la primera ficha viva
-        let primera = crudas.iter().find(|c| c.0 > 0)?.2.clone();
+        // (si no queda ningún ser vivo, el mundo está extinto: no hay fichas que rehacer)
+        let primera = crudas.iter().find(|c| c.0 > 0).map(|c| c.2.clone());
+        let extinto = primera.is_none();
+        let primera = primera.unwrap_or_default();
         for (k, (refs, esp, adn)) in crudas.into_iter().enumerate() {
+            if extinto { continue; }
             let vivo = refs > 0;
             let mut fi = m.armar(if vivo { &adn } else { &primera }, esp)?;
             fi.refs = refs;
             if vivo { m.mapa.insert(adn, k as u32); } else { fi.adn = Vec::new(); }
             m.fichas.push(fi);
         }
-        for _ in 0..l.u()? { m.libres.push(l.u()? as u32); }
+        for _ in 0..l.u()? { let v = l.u()? as u32; if !extinto { m.libres.push(v); } }
         for _ in 0..l.u()? {
             let f = l.u()? as u32;
             let (x, y, rumbo, e, frac, edad) = (l.u()? as u16, l.u()? as u16, l.u()? as u8, l.i()?, l.i()?, l.u()? as u32);
