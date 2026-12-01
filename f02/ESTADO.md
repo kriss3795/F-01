@@ -953,3 +953,27 @@ Pares desde cero, misma semilla de mundo, CHUPAR por defecto; A = CONCHA 0, B = 
 
 Recuento parte 1: 9 grupos, todos pasan; 1 falla encontrada y arreglada (cerrojo con zombi); 1 nota
 (deuda de energía al morir); 1 pendiente externo (medir en el servidor).
+
+## CHEQUEO FINAL — PARTE 2: BIOLOGÍA (2026-12-01, leyes por defecto v14)
+
+Mundos desde cero: /tmp/ref2 (semilla 36, año 290: 8.436 seres, 31 especies vivas de 63, 9 grupos, 4,0
+células) y /tmp/kB_3 (semilla 3, año 410: 4.312 seres, 21 de 89, 17 grupos, 7,1 células). Sin ALERTA.
+
+1. Especies nuevas sin reglas — PASA.
+2. Variedad de formas — PARCIAL (7 formas generales; tamaños 1 a ~25 células).
+3. Tejidos y órganos — PARCIAL: cuerpos 10+ con 2,1–2,2 tejidos, contraste 129–164‰; intestino en 84–94%
+   (medio 1.055–1.762). Interior sigue captando luz (377/496 y 627/908). Tejidos distintos: NO.
+4. De qué viven — FALLA para "vivir de comer": >50% de comer 25 de 4.186 y 43 de 8.383; de tragar 0 y 7.
+5. Sexo y elección — PASA: concebidos con otro 2.004 de 2.887 (69%) y 2.476 de 3.739 (66%); 2,3–2,7
+   candidatos; notas distintas en 62–68% de las elecciones.
+6. Crianza — PASA (N5): llegan a adultos 22–26% en 4-9 células; en 10+ 22% (kB_3) y 6% (ref2, pocos casos).
+7. Movimiento y sentidos — PASA: se desplazan 4.223 de 4.312 (kB_3). Ciegos desde copia de kB_3: año 440
+   3.341 contra 4.316 (−23%), especies 15 contra 21; año 450 3.389 contra 4.204 (−19%).
+8. Conchas y parásitos — PASA: conchas en los 1.152 lugares; viven >50% de chupar 85 (2%) y 485 (6%).
+9. Estabilidad — PASA.
+10. Nombres y dibujos — PASA (arbol.json con nombres y descripción; cuerpos.json 61 cuerpos).
+- Sensibilidad: LUZ_RINDE 1200 y 1800 (±20%), semilla 1, año 12: 3.784 y 5.578 seres. El arranque aguanta.
+- Informe nuevo escrito en el Proyecto: "claude/F-02 informe de chequeo.md".
+
+Pendientes declarados: tejidos interiores distintos; vivir de comer; nervio rápido y aprendizaje;
+simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto de CONSTANTES.md.
