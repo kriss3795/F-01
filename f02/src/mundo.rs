@@ -85,7 +85,7 @@ pub const INSTANTES: usize = 4;
 struct Conducta {
     gasto: i64,
     gana: i64,
-    suelta: bool,
+    pub suelta: bool,
     entrega: i64,
 }
 
@@ -176,7 +176,7 @@ pub struct Ser {
     cria: Option<u32>,
     avance: i64,
     premio: i32,
-    suelta: bool,
+    pub suelta: bool,
     vivo: bool,
     /// lugares que ha recorrido por su propio empuje
     pub recorrido: u32,
@@ -236,6 +236,8 @@ pub struct Mundo<'a> {
     /// medición, no se guarda: por franja de profundidad (tierra, somero, medio, hondo): energía de luz, de restos,
     /// de tragar, seres·día, células·día y gasto
     pub franja: [[i64; 6]; 4],
+    /// medición, no se guarda: veces que alguien eligió pareja, candidatos que tenía, y veces en que las notas diferían
+    pub eleccion: [u64; 3],
     /// medición, no se guarda: muertes del linaje del segundo ser inicial por hambre, edad, ataque y tragado
     pub causas2: [u64; 4],
     /// medición, no se guarda: energía que entró a restos por muertes y la que se deshizo sin que nadie la comiera
@@ -281,7 +283,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -757,14 +759,17 @@ impl<'a> Mundo<'a> {
                 // si en el lugar hay adultos que están soltando células reproductoras y se reconocen con este,
                 // toma las de uno: el que mejor se percibe con los sentidos propios (color, luz, electricidad, sustancias)
                 let mut mejor: Option<(i64, usize)> = None;
+                let (mut cand, mut nmin, mut nmax) = (0u64, i64::MAX, i64::MIN);
                 for k in 0..self.ocup[c2].len().min(8) {
                     let o = self.ocup[c2][k] as usize;
                     if o == i || !self.seres[o].vivo || !self.seres[o].suelta || self.seres[o].frac < 1000 || self.seres[o].x as usize != x || self.seres[o].y as usize != y { continue; }
                     let fo = self.seres[o].f as usize;
                     if fo == f || reconocimiento(&self.fichas[f].cuerpo, &self.fichas[fo].cuerpo) < 500 { continue; }
                     let nota = if self.sin_preferencia { 0 } else { (0..4).map(|q| self.fichas[f].pref[q] * self.fichas[fo].senal[q]).sum() };
+                    cand += 1; nmin = nmin.min(nota); nmax = nmax.max(nota);
                     if mejor.map_or(true, |m| nota > m.0) { mejor = Some((nota, fo)); }
                 }
+                if cand > 0 { self.eleccion[0] += 1; self.eleccion[1] += cand; if nmax > nmin { self.eleccion[2] += 1; } }
                 if let Some((_, fo)) = mejor {
                     if let Some(h) = recombinar(&self.fichas[f].adn, &self.fichas[fo].adn, &mut self.r) { adn = h; self.cuenta.apareados += 1; }
                 }
@@ -948,7 +953,7 @@ impl<'a> Mundo<'a> {
         if !(7..=12).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;

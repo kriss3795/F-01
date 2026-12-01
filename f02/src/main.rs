@@ -833,8 +833,14 @@ fn comer(q: &Quimica) {
     let mut m = mundo::Mundo::cargar(q, &std::fs::read(&ruta).expect("no se pudo leer")).expect("archivo dañado");
     let dias = 30i64;
     let antes = m.cuenta.tragados;
+    let (n0, a0, d0, f0) = (m.cuenta.nacidos, m.cuenta.apareados, m.cuenta.de_dos_padres, m.cuenta.concepciones_fallidas);
     for _ in 0..dias { m.un_dia(); }
+    println!("SEXO en {dias} días: nacidos {}; concebidos tomando células reproductoras de otro {}; nacidos de dos crías fundidas {}; concepciones fallidas {}; adultos soltando células reproductoras ahora {} de {}", m.cuenta.nacidos - n0, m.cuenta.apareados - a0, m.cuenta.de_dos_padres - d0, m.cuenta.concepciones_fallidas - f0, m.seres.iter().filter(|s| s.suelta && s.frac >= 1000).count(), m.seres.iter().filter(|s| s.frac >= 1000).count());
     println!("DE QUÉ VIVEN (año {}, {} seres, {} días medidos; tragados en esos días: {})", m.dia / mundo::DIAS_ANO, m.seres.len(), dias, m.cuenta.tragados - antes);
+    { let ad: Vec<&mundo::Ser> = m.seres.iter().filter(|s| s.frac >= 1000).collect(); let n = ad.len().max(1) as i64;
+      let sen: Vec<i64> = (0..4).map(|q| ad.iter().map(|s| m.fichas[s.f as usize].senal[q]).sum::<i64>() / n).collect();
+      let pre: Vec<i64> = (0..4).map(|q| ad.iter().map(|s| m.fichas[s.f as usize].pref[q]).sum::<i64>() / n).collect();
+      println!("  elecciones de pareja {}; candidatos medios {} (décimas); elecciones donde las notas diferían {}; señal media que emiten {:?}; sensibilidad media {:?}", m.eleccion[0], m.eleccion[1] * 10 / m.eleccion[0].max(1), m.eleccion[2], sen, pre); }
     let (w, h) = (m.w, m.h);
     for (k, nom) in ["tierra", "mar somero (0 a -150)", "mar medio (-150 a -350)", "mar hondo (bajo -350)"].iter().enumerate() {
         let f = m.franja[k];

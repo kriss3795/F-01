@@ -808,3 +808,19 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
 - Siguiente: por qué el sexo es raro (¿las propágulas casi nunca se encuentran?, ¿`cruzables` exige
   demasiada homología?, ¿reproducirse solo es siempre más barato?). Medir: propágulas sueltas por día,
   encuentros, fusiones rechazadas por cada causa. Luego ver si con sexo frecuente la preferencia importa.
+
+## N5b: EL SEXO NO ES RARO (corrección) Y HAY SELECCIÓN SEXUAL SOBRE LAS SEÑALES (2026-12-01)
+
+- **Corrección de N5:** el "2% de dos padres" contaba solo la vía menor (dos crías recién soltadas que se
+  funden). La vía principal es tomar células reproductoras de un adulto vecino al concebir (`apareados`).
+  Medido con `comer` (30 días): c0 → 3.649 nacidos, 3.081 concebidos con otro (84%), 92 por fusión;
+  y2ctl → 3.020 nacidos, 2.690 con otro (89%). El 90% de los adultos está soltando células reproductoras.
+  Pendiente: mostrar las dos vías en la bitácora.
+- Elegir es real: 3,6 candidatos por elección; en el 81% las notas (sensibilidad propia × señal ajena) difieren.
+- Efecto de la preferencia sobre las señales (señal media que emiten los adultos, 4 canales):
+  - mundo h2000, 75 años: con preferencia [189, 53, 50, 37]; pareja al azar [165, 58, 25, 19].
+  - mundo yctl (partida año 670: [207, 17, 57, 28]): con preferencia, año 753 [258, 22, 44, 24]; al azar,
+    año 740 [152, 20, 45, 18].
+  **La señal principal sube con preferencia y decae sin ella (−13% y −41% frente al control).** Eso es
+  selección sexual actuando sobre señales; no cambia población ni especies en 75–90 años.
+- Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
