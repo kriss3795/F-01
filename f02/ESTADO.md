@@ -759,3 +759,19 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
 - En curso, creados desde cero: /tmp/e900 y /tmp/e1800 (año 60). Comparar con /tmp/h2000 al año ~285
   (`comer` y `mirar`) antes de adoptar.
 - Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
+
+## N3b: E_CELULA DESDE CERO Y LEY MOVER — DOS RESULTADOS NEGATIVOS (2026-12-01)
+
+- E_CELULA desde cero (misma semilla que el control h2000): a los ~225 años, 900 → 2,7 células medias,
+  11 especies, 0 seres que vivan de tragar; 1800 → 2,2 células, 15 especies, 0. Control a esa edad: 9,7
+  células y 23 especies. **Cuerpos ricos en energía impiden crecer** (construir cuesta lo que se guarda).
+  Lo visto en N3 parte 1 solo valía con cuerpos ya grandes. NO se adopta; queda 300.
+- Ley nueva MOVER (costo de moverse, por defecto 1000; formato versión 12, lee 7–11). Probada desde copia
+  de h2000 (año 285): ×4 (año 394) → 33 comen >50%, 2 tragan >50%, se desplazan 2.151 (control 4.363);
+  ×12 (año 479) → 13 y 2, se desplazan 868, cuerpos 6,3. **Encarecer el movimiento no crea cazadores:
+  solo deja de moverse la gente.** NO se adopta.
+- Estado real de "vivir de comer": ~1% de los seres saca más de la mitad de comer; existen genomas con
+  85% del ingreso tragando, pero conservan la captación de luz (mixótrofos). Cuenta gruesa: un cuerpo
+  guarda ~800 por célula (300 + reserva) y gasta ~16.000 por célula en su vida: eficiencia ~5%, así que
+  un 1–5% de comedores es lo que la energía permite. Subir eso exige cambiar el balance entero, no una ley.
+- Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
