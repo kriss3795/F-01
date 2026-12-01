@@ -588,6 +588,7 @@ fn prueba_mundo(q: &Quimica) {
         println!("  CRÍAS Y PAREJAS: crían dentro (sueltan crías de más de 1 célula) {} de {}; tamaño medio de cría al soltarla {} milésimas de célula; crías con pareja elegida {}; por fusión de crías {}; señales medias [color, luz, electricidad, sustancias] {:?}; percepción media {:?}; reserva media {}; pegajosidad media {}; con cavidad {}; con bolsillo {}",
             m.seres.iter().filter(|s| fi(s).crianza > 1000).count(), m.seres.len(), m.seres.iter().map(|s| fi(s).crianza as i64).sum::<i64>() / n, m.cuenta.apareados, m.cuenta.de_dos_padres, sen, pre, m.seres.iter().map(|s| fi(s).fen.reserva).sum::<i64>() / n, m.seres.iter().map(|s| fi(s).pega).sum::<i64>() / n, m.seres.iter().filter(|s| fi(s).fen.cavidades > 0).count(), m.seres.iter().filter(|s| fi(s).fen.bolsillos > 0).count());
     }
+    { let t = (m.energia[0] + m.energia[1] + m.energia[2]).max(1); println!("  ENERGÍA de toda la corrida: de la luz {}%, de restos {}%, de tragar a otros {}%; viven más de comer que de la luz {} de {}", m.energia[0] * 100 / t, m.energia[1] * 100 / t, m.energia[2] * 100 / t, m.seres.iter().filter(|s| m.fichas[s.f as usize].fen.digiere > m.fichas[s.f as usize].fen.capta_luz).count(), m.seres.len()); }
     println!("  ÉXITO POR TAMAÑO (seres muertos en toda la corrida):");
     for (k, n) in ["1 célula", "2-3 células", "4-9 células", "10 o más"].iter().enumerate() {
         let d = m.diag[k];

@@ -54,6 +54,8 @@ pub struct Salidas {
     pub efecto: [i64; N_EFECTO],
     /// energía gastada en actividad en este instante
     pub gasto: i64,
+    /// lo que las células contráctiles hicieron en total, coordinadas o no (es lo que cuesta)
+    pub esfuerzo: i64,
 }
 
 impl Salidas {
@@ -172,6 +174,17 @@ impl Sistema {
             }
         }
         let mut s = Salidas::default();
+        // nadar exige que las células contráctiles actúen parejas: si unas tiran mucho y otras nada, se
+        // estorban. Coherencia = (suma)² / (cuántas × suma de cuadrados): 1 si todas hacen lo mismo.
+        let (mut cuantas, mut suma, mut cuadrados) = (0i64, 0i64, 0i64);
+        for (k, nd) in self.nodos.iter().enumerate() {
+            if nd.efecto[0] > 0 {
+                let v = self.act[k].max(0) as i64 * nd.efecto[0] as i64 / 1000;
+                cuantas += 1; suma += v; cuadrados += v * v;
+            }
+        }
+        let coherencia = if cuadrados > 0 { suma * suma * 1000 / (cuantas * cuadrados) } else { 0 };
+        s.esfuerzo = suma;
         for (k, nd) in self.nodos.iter().enumerate() {
             let a = self.act[k].max(0) as i64;
             if a == 0 { continue; }
@@ -184,6 +197,9 @@ impl Sistema {
                 }
             }
         }
+        // descoordinadas rinden la mitad; bien coordinadas, todo
+        s.empuje[0] = s.empuje[0] * (500 + coherencia / 2) / 1000;
+        s.empuje[1] = s.empuje[1] * (500 + coherencia / 2) / 1000;
         s
     }
 }

@@ -440,6 +440,32 @@ SIGUIENTE (N1b), dos razones físicas reales que faltan:
    en ese instante y no gastar energía cuando no hay nadie.
 Medir cada cambio con el lote con/sin conducción en 4+ mundos.
 
+### N1b: coordinación, energía guardada en el cuerpo y fosas oscuras — hecho; resultado MIXTO
+Cambios (todos con materia exacta y guardar/retomar idéntico):
+1. Coordinación del nado: el empuje útil depende de que las células contráctiles actúen
+   parejas (descoordinadas rinden la mitad); el esfuerzo se paga coordinado o no.
+2. Un cuerpo con más superficie barre más agua: más intentos de tragar por instante.
+3. ENERGÍA GUARDADA EN EL CUERPO (E_CELULA = 300): construir una célula cuesta energía (al
+   crecer y al hacer la cría) y esa energía queda en el cuerpo; quien se lo come o lo digiere
+   la aprovecha. Antes un cuerpo valía 100 por célula, menos que medio día de luz: por eso
+   nadie vivía de comer. (Con 600 los cuerpos se achicaban a 2 células.)
+4. El agua profunda es oscura de verdad (luz x0,73 a 150 de profundidad, x0,2 a 500, x0,09 a
+   800) y los restos resbalan cada día hacia el vecino más bajo: el alimento se junta en las
+   fosas, lejos de la luz.
+5. Medición nueva: de dónde sale la energía (luz, restos, tragar) en `mundo`.
+Medido a 20 años, dos mundos: energía 90% de la luz, 6% de restos, 2-3% de tragar; nadie vive
+más de comer que de la luz; 4 seres en agua profunda. A FAVOR: 1.285 de 1.847 se desplazan,
+371 viven en tierra, y corre más rápido (0,46-0,89 años/s) porque nacen menos. EN CONTRA: los
+cuerpos bajaron a 2 células de promedio (los de 2-3 dejan 1,09 crías por nacido; de 10 o más
+no llega ninguno a adulto): crecer ahora cuesta y con tanta depredación no alcanzan.
+Nervios: sin cambio (nervio medio 7 a 135; no se repitió el lote con/sin).
+LECCIÓN: llevo muchas rondas cambiando una constante, mirando un resultado y cambiando otra.
+Cada arreglo mueve otra cosa (tamaño, movimiento, quién come). Hay que dejar de calibrar a
+ojo: N1c = hacer que las constantes principales se puedan variar en pruebas y correr un
+BARRIDO sistemático (muchos mundos cortos por combinación) midiendo a la vez tamaño, tejidos,
+% de energía por comer, desplazamiento, vida en lo hondo, nervio medio y supervivencia; elegir
+la zona donde conviven varios modos de vida y recién ahí medir nervios con y sin conducción.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
