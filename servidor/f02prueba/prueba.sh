@@ -5,7 +5,7 @@
 # Corre una sola vez; al terminar borra todo lo suyo y deja solo el informe f02prueba.txt.
 set -u
 BASE=/opt/f01
-HECHO=$BASE/f02prueba.hecho
+HECHO=$BASE/f02prueba2.hecho
 DIR=$BASE/f02prueba
 SAL=$BASE/datos/web/f02prueba.txt
 REPO=$BASE/repo/servidor/f02prueba
@@ -31,8 +31,9 @@ cp "$REPO/f02" "$DIR/f02"; chmod +x "$DIR/f02"
 cp "$REPO/fundadores_36_v2.txt" "$DIR/target/"
 cd "$DIR"
 # límite duro de memoria y primero en morir si falta: F-01 queda protegido
-CORRER="systemd-run --quiet --scope -p MemoryMax=320M -p OOMScoreAdjust=1000 nice -n 19"
-if ! systemd-run --quiet --scope -p MemoryMax=320M true 2>/dev/null; then
+# (OOMScoreAdjust no se acepta en un "scope": se pone desde dentro, antes de arrancar F-02)
+CORRER="systemd-run --quiet --scope -p MemoryMax=320M sh $REPO/primero_yo.sh nice -n 19"
+if ! systemd-run --quiet --scope -p MemoryMax=320M sh $REPO/primero_yo.sh true 2>/dev/null; then
   echo "NO SE CORRIÓ: no se pudo poner un tope de memoria y sin tope no es seguro para F-01." >> "$SAL.tmp"
   cd /; rm -rf "$DIR"; mv "$SAL.tmp" "$SAL"
   exit 0
@@ -43,9 +44,10 @@ T0=$(date +%s)
 $CORRER timeout 420 ./f02 36 mundo 6 > mundo6.txt 2>&1
 T1=$(date +%s)
 H=$(grep -v -E "tiempo|velocidad" mundo6.txt | md5sum | cut -c1-32)
-grep -q "materia:" mundo6.txt || echo "NO TERMINÓ: $(tail -c 300 mundo6.txt)" >> "$SAL.tmp"
+if ! grep -q "materia:" mundo6.txt; then echo "NO TERMINÓ: $(tail -c 300 mundo6.txt)" >> "$SAL.tmp"; else
 echo "huella: $H (esperada ed3ef011cbd2caf65a218aeaa3de4fb6) → $([ "$H" = ed3ef011cbd2caf65a218aeaa3de4fb6 ] && echo IGUAL || echo DISTINTA)" >> "$SAL.tmp"
 echo "tardó $((T1 - T0)) s (en la máquina de pruebas: ~35 s)" >> "$SAL.tmp"
+fi
 grep "materia:" mundo6.txt | head -1 >> "$SAL.tmp"
 echo "" >> "$SAL.tmp"
 echo "2) MUNDO EN MARCHA durante 5 minutos" >> "$SAL.tmp"
