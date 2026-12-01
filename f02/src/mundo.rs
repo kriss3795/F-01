@@ -228,7 +228,9 @@ pub struct Mundo<'a> {
     restos_firma: Vec<[i64; N_FIRMA]>,
     pub fichas: Vec<Ficha>,
     libres: Vec<u32>,
-    mapa: HashMap<Vec<u8>, u32>,
+    /// genomas vivos por huella de su ADN (la huella sola; el ADN está una vez, en su ficha). Si dos ADN
+    /// distintos dieran la misma huella, ambos quedan en la lista y se distinguen comparando el ADN
+    mapa: HashMap<u64, Vec<u32>>,
     pub seres: Vec<Ser>,
     r: Azar,
     pub dia: u64,
@@ -282,6 +284,19 @@ pub struct Mundo<'a> {
     pub hitos: Vec<(u64, String)>,
     vistos: std::collections::HashSet<String>,
     ocup: Vec<Vec<u32>>,
+}
+
+/// Una ficha sin seres solo espera a ser reusada: se suelta lo que ocupa memoria (nadie la lee mientras tanto).
+fn vaciar_ficha(fi: &mut Ficha) {
+    fi.cuerpo.celulas = Vec::new(); fi.cuerpo.grilla = Vec::new(); fi.cuerpo.pos = Vec::new(); fi.cuerpo.tipo = Vec::new();
+    fi.fen.expuesta = Vec::new(); fi.sis = Sistema::default();
+}
+
+/// huella de 64 bits de un ADN (determinista; solo sirve para encontrar su ficha)
+fn huella_adn(adn: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325 ^ adn.len() as u64;
+    for t in adn.chunks(8) { let mut v = 0u64; for (k, &b) in t.iter().enumerate() { v |= (b as u64) << (8 * k); } h = (h ^ v).wrapping_mul(0x9E3779B97F4A7C15).rotate_left(23); }
+    h
 }
 
 fn encaje(dig: &[i64; N_FIRMA], mat: &[i64; N_FIRMA]) -> i64 {
@@ -350,10 +365,12 @@ impl<'a> Mundo<'a> {
     }
 
     fn ficha(&mut self, adn: Vec<u8>, esp: u32) -> Option<u32> {
-        if let Some(&i) = self.mapa.get(&adn) { return Some(i); }
+        let h = huella_adn(&adn);
+        if let Some(v) = self.mapa.get(&h) { for &i in v { if self.fichas[i as usize].adn == adn { return Some(i); } } }
         let fi = self.armar(&adn, esp)?;
         let i = match self.libres.pop() { Some(i) => { self.fichas[i as usize] = fi; i } None => { self.fichas.push(fi); self.fichas.len() as u32 - 1 } };
-        self.mapa.insert(adn, i);
+        self.mapa.entry(h).or_default().push(i);
+        drop(adn);
         Some(i)
     }
 
@@ -392,7 +409,9 @@ impl<'a> Mundo<'a> {
         fi.refs -= 1;
         if fi.refs == 0 {
             let adn = std::mem::take(&mut fi.adn);
-            self.mapa.remove(&adn);
+            vaciar_ficha(fi);
+            let h = huella_adn(&adn);
+            if let Some(v) = self.mapa.get_mut(&h) { v.retain(|&i| i != f); if v.is_empty() { self.mapa.remove(&h); } }
             self.libres.push(f);
         }
     }
@@ -1036,7 +1055,7 @@ impl<'a> Mundo<'a> {
             let vivo = refs > 0;
             let mut fi = m.armar(if vivo { &adn } else { &primera }, esp)?;
             fi.refs = refs;
-            if vivo { m.mapa.insert(adn, k as u32); } else { fi.adn = Vec::new(); }
+            if vivo { m.mapa.entry(huella_adn(&adn)).or_default().push(k as u32); } else { fi.adn = Vec::new(); vaciar_ficha(&mut fi); }
             m.fichas.push(fi);
         }
         for _ in 0..l.u()? { let v = l.u()? as u32; if !extinto { m.libres.push(v); } }

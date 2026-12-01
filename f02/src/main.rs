@@ -161,6 +161,7 @@ fn main() {
     if std::env::args().nth(2).as_deref() == Some("censo") { censo_azar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("comer") { comer(&q); return; }
+    if std::env::args().nth(2).as_deref() == Some("memoria") { memoria(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("guardar") { prueba_guardar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mundo") { prueba_mundo(&q); return; }
@@ -877,4 +878,27 @@ fn comer(q: &Quimica) {
         let fi = &m.fichas[f];
         println!("    genoma que más traga: {p} por mil de su ingreso; células {}, luz {}, digiere {}, intestino {}, buche {}, empuje {}, costo {}; ingreso luz/restos/tragar {:?}", fi.fen.celulas, fi.fen.capta_luz, fi.fen.digiere, fi.fen.intestino, fi.fen.buche, fi.fen.empuje, fi.fen.costo, fi.ing);
     }
+}
+
+fn rss() -> String { std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().filter(|l| l.starts_with("VmRSS") || l.starts_with("VmHWM")).map(|l| l.split_whitespace().nth(1).unwrap_or("0").parse::<u64>().unwrap_or(0) / 1024).map(|v| v.to_string()).collect::<Vec<_>>().join("/") }
+
+/// Cuánta memoria ocupa cada parte de un mundo guardado (estimación por tamaños de los datos).
+fn memoria(q: &Quimica) {
+    println!("al empezar (RSS/pico MB): {}", rss());
+    let ruta = std::env::args().nth(3).expect("falta la ruta del mundo guardado");
+    let datos = std::fs::read(&ruta).expect("no se pudo leer");
+    println!("archivo leído ({} MB): {}", datos.len() >> 20, rss());
+    let mut m = mundo::Mundo::cargar(q, &datos).expect("archivo dañado");
+    drop(datos);
+    println!("mundo cargado: {}", rss());
+    let (mut adn, mut cel, mut gr, mut sis, mut vivas) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for f in &m.fichas { if f.adn.is_empty() { continue; } vivas += 1; adn += f.adn.capacity(); cel += f.cuerpo.celulas.capacity() * 160 + f.cuerpo.pos.capacity() * 2 + f.cuerpo.tipo.capacity(); gr += f.cuerpo.grilla.capacity() * 2 + f.fen.expuesta.capacity(); sis += f.sis.tamano(); }
+    let sis_seres: usize = m.seres.iter().map(|s| s.sis.tamano()).sum();
+    println!("fichas con genoma {vivas} de {}: ADN {} MB, células {} MB, grillas {} MB, nervios {} MB", m.fichas.len(), adn >> 20, cel >> 20, gr >> 20, sis >> 20);
+    println!("seres {}: nervios propios {} MB", m.seres.len(), sis_seres >> 20);
+    let (n, b) = q.memo_info(); println!("memoria de plegado: {n} proteínas, {} MB", b >> 20);
+    let muertas: usize = m.fichas.iter().filter(|f| f.adn.is_empty()).map(|f| f.cuerpo.celulas.capacity() * 160 + f.cuerpo.grilla.capacity() * 2 + f.sis.tamano()).sum(); println!("fichas sin genoma (libres): {} MB", muertas >> 20);
+    q.memo_vaciar(); println!("tras vaciar la memoria de plegado: {}", rss());
+    for _ in 0..365 { m.un_dia(); }
+    println!("tras 1 año: {}", rss());
 }

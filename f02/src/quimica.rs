@@ -63,6 +63,9 @@ pub struct Proteina {
 }
 
 impl Quimica {
+    /// entradas y bytes aproximados de la memoria de plegado (para medir memoria)
+    pub fn memo_info(&self) -> (usize, usize) { let m = self.memoria.borrow(); (m.len(), m.iter().map(|(k, _)| k.capacity() + std::mem::size_of::<Proteina>() + 48).sum()) }
+    pub fn memo_vaciar(&self) { self.memoria.borrow_mut().clear(); self.memoria.borrow_mut().shrink_to_fit(); }
     pub fn generar(semilla: u64) -> Self {
         let mut r = Azar::nuevo(semilla);
         // Aminoácidos por familias: los que comparten las dos primeras bases del codón se parecen,

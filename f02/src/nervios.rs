@@ -23,7 +23,7 @@ fn rinde(p: i32, maximo: i64) -> i32 {
     (maximo * p as i64 / (p as i64 + 300)) as i32
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Nodo {
     sens: [i32; 4],
     /// -1 izquierda, 0 centro, 1 derecha
@@ -33,7 +33,7 @@ struct Nodo {
     plasticidad: i32,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Sistema {
     nodos: Vec<Nodo>,
     /// (de, a, peso heredado)
@@ -125,6 +125,8 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
 
 impl Sistema {
     pub fn conexiones(&self) -> usize { self.aristas.len() }
+    /// bytes aproximados que ocupa (para medir memoria)
+    pub fn tamano(&self) -> usize { self.nodos.capacity() * std::mem::size_of::<Nodo>() + self.aristas.capacity() * 8 + self.rapidas.capacity() + (self.act.capacity() + self.plastico.capacity() + self.previo.capacity()) * 4 + (self.borrador[0].capacity() + self.borrador[1].capacity()) * 8 }
     /// actividad de cada nodo en este instante (para guardar el mundo)
     pub fn actividad(&self) -> &[i32] { &self.act }
     /// repone actividad y aprendizaje al cargar un mundo guardado

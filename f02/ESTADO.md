@@ -1043,3 +1043,17 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   libres, y sin tope de memoria no corre. **Dato para el lanzamiento: F-02 (250–310 MB) cabe junto a
   F-01, pero casi sin margen.**
 - `mundo 6` por defecto sigue en ed3ef011….
+
+## N16: MENOS MEMORIA, MISMO MUNDO (2026-12-01)
+
+- Orden nueva `f02 36 memoria <mundo.f02>`: qué ocupa cada parte. Mundo de 410 años (kB_3), antes:
+  208 MB al cargar, 231 tras un año. ADN de genomas vivos 46 MB; el mapa de genomas guardaba **otra copia
+  entera de cada ADN** como llave (~47 MB); fichas de genomas sin seres conservaban cuerpo y nervios (25 MB);
+  memoria de plegado 10 MB; nervios por ser 3 MB.
+- Cambios: el mapa de genomas usa una huella de 64 bits (con lista y comparación del ADN si dos chocan);
+  las fichas libres sueltan cuerpo, nervios y superficie (nadie las lee hasta reusarse).
+- Resultado: 134 MB al cargar, 157 tras un año; `vivir` en ese mundo, pico 157 MB (antes 288–312).
+  Mundo recién creado: pico 188 MB (antes 254). Velocidad igual (mismo año y mismos números que el motor
+  anterior en 180 s, en paralelo). `mundo 6` ed3ef011…, `guardar` idéntico, materia exacta.
+- Servidor: la pasada de las 13:02 UTC usó aún el guion viejo (umbral 450) y no corrió con 392 MB libres;
+  la de las 13:32 usa umbral 340 y tope 320 (con el motor anterior, pico ~254): debería correr.
