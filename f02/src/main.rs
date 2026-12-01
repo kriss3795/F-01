@@ -155,6 +155,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    if std::env::args().nth(2).as_deref() == Some("tejidos") { prueba_tejidos(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("censo") { censo_azar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
@@ -668,6 +669,37 @@ fn mirar(q: &Quimica) {
         println!("  adultos de {nom}: {}; por célula: luz {}, digestión {}, gasto {}; coraza {}, toxina {}, empuje {}, anclaje {}, nervio {}, caras {}", v.len(),
             pr(&|f| f.capta_luz / f.celulas.max(1) as i64), pr(&|f| f.digiere / f.celulas.max(1) as i64), pr(&|f| f.costo / f.celulas.max(1) as i64), pr(&|f| f.coraza), pr(&|f| f.toxina), pr(&|f| f.empuje), pr(&|f| f.anclaje), pr(&|f| f.nervio), pr(&|f| f.caras as i64));
     }
+    if let Some(g) = clases[3].iter().find(|s| m.fichas[s.f as usize].fen.expuesta.iter().filter(|&&e| e == 0).count() >= 4) { let t: String = m.fichas[g.f as usize].adn.iter().map(|b| (b + b'0') as char).collect(); let _ = std::fs::write("/tmp/grande.adn", t); }
+    // tejidos: cuántas células interiores hay, qué hacen y cuán distintas son entre sí
+    for (k, nom) in ["1 célula", "2-3", "4-9", "10+"].iter().enumerate() {
+        let v = &clases[k]; if v.is_empty() { continue; }
+        let n = v.len() as i64;
+        let (mut inter, mut asf, mut tipos, mut cav, mut bol, mut dif, mut alto, mut ancho) = (0i64, 0i64, 0i64, 0, 0, 0i64, 0i64, 0i64);
+        let (mut f_in, mut f_ex, mut n_in, mut n_ex) = ([0i64; N_FUN], [0i64; N_FUN], 0i64, 0i64);
+        let mut hist = [0u32; 6];
+        for s in v.iter() {
+            let fi = &m.fichas[s.f as usize];
+            let (c, f) = (&fi.cuerpo, &fi.fen);
+            asf += f.asfixiadas as i64; tipos += c.tipos as i64; cav += (f.cavidades > 0) as i32; bol += (f.bolsillos > 0) as i32; alto += f.alto as i64; ancho += f.ancho as i64;
+            hist[c.tipos.min(5)] += 1;
+            for (j, cel) in c.celulas.iter().enumerate() {
+                let dentro = f.expuesta.get(j).map_or(false, |&e| e == 0);
+                if dentro { inter += 1; n_in += 1; for p in 0..N_FUN { f_in[p] += cel[p].max(0) as i64; } } else { n_ex += 1; for p in 0..N_FUN { f_ex[p] += cel[p].max(0) as i64; } }
+            }
+            // diferencia media entre la primera célula y las demás, en tanto por mil
+            if c.celulas.len() > 1 {
+                let a0 = &c.celulas[0];
+                let mut d = 0i64;
+                for cel in c.celulas.iter().skip(1) { let (mut x, mut t) = (0i64, 1i64); for p in 0..N_FUN { x += (a0[p] - cel[p]).abs() as i64; t += a0[p].abs() as i64 + cel[p].abs() as i64; } d += x * 1000 / t; }
+                dif += d / (c.celulas.len() as i64 - 1);
+            }
+        }
+        let top = |f: &[i64; N_FUN]| { let mut o: Vec<usize> = (0..N_FUN).collect(); o.sort_by_key(|&p| std::cmp::Reverse(f[p])); format!("{} ({}), {} ({}), {} ({})", NOMBRES_FUN[o[0]], f[o[0]], NOMBRES_FUN[o[1]], f[o[1]], NOMBRES_FUN[o[2]], f[o[2]]) };
+        for p in 0..N_FUN { f_in[p] /= n_in.max(1); f_ex[p] /= n_ex.max(1); }
+        println!("  TEJIDOS en adultos de {nom}: células interiores {} por mil; asfixiadas {} por mil; tejidos medios {} por mil (cuántos seres tienen 1,2,3,4,5+: {:?}); con cavidad {}; con bolsillo {}; alto x ancho medio {}x{} (décimas); diferencia media entre células de un mismo cuerpo {} por mil", inter * 1000 / (n_in + n_ex).max(1), asf * 1000 / (n_in + n_ex).max(1), tipos * 1000 / n, &hist[1..], cav, bol, alto * 10 / n, ancho * 10 / n, dif / n);
+        println!("      células exteriores hacen: {}", top(&f_ex));
+        if n_in > 0 { println!("      células interiores hacen: {}", top(&f_in)); }
+    }
     // ¿pueden los grandes tragarse a los de 1 célula?
     let mut r = Azar::nuevo(1);
     let grandes: Vec<&mundo::Ser> = clases[2].iter().chain(clases[3].iter()).copied().collect();
@@ -746,4 +778,44 @@ pub fn buscar_fundadores(q: &Quimica) -> Vec<Vec<u8>> {
     let texto: Vec<String> = v.iter().map(|a| a.iter().map(|b| (b + b'0') as char).collect()).collect();
     let _ = std::fs::write(&ruta, texto.join("\n"));
     v
+}
+
+/// ¿Puede el desarrollo hacer que las células de dentro sean distintas de las de fuera? Se toma un
+/// cuerpo grande del mundo y se selecciona SOLO por ese contraste, para saber si es alcanzable.
+fn prueba_tejidos(q: &Quimica) {
+    let adn0: Vec<u8> = std::fs::read_to_string("/tmp/grande.adn").expect("falta /tmp/grande.adn (correr mirar)").bytes().map(|b| b - b'0').collect();
+    let gens: usize = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(80);
+    let medir = |adn: &[u8]| -> (i64, usize, usize, usize) {
+        let c = cuerpo::desarrollar(&cuerpo::leer_genoma(q, adn));
+        if c.pos.len() < 8 { return (-1, 0, 0, 0); }
+        let f = fisiologia::analizar(&c, adn.len());
+        let (mut fi, mut fe, mut ni, mut ne) = ([0i64; N_FUN], [0i64; N_FUN], 0i64, 0i64);
+        for (j, cel) in c.celulas.iter().enumerate() {
+            if f.expuesta[j] == 0 { ni += 1; for p in 0..N_FUN { fi[p] += cel[p].max(0) as i64; } } else { ne += 1; for p in 0..N_FUN { fe[p] += cel[p].max(0) as i64; } }
+        }
+        if ni < 2 || ne < 2 { return (-1, c.tipos, c.pos.len(), ni as usize); }
+        let (mut d, mut t) = (0i64, 1i64);
+        for p in 0..N_FUN { let (a, b) = (fi[p] / ni, fe[p] / ne); d += (a - b).abs(); t += a + b; }
+        (d * 1000 / t, c.tipos, c.pos.len(), ni as usize)
+    };
+    let mut r = Azar::nuevo(11);
+    let mut pob: Vec<(Vec<u8>, (i64, usize, usize, usize))> = (0..120).map(|_| (adn0.clone(), medir(&adn0))).collect();
+    println!("\nTEJIDOS EN LABORATORIO: se selecciona solo por contraste entre células de dentro y de fuera");
+    for g in 0..=gens {
+        if g % (gens / 8).max(1) == 0 {
+            let ok: Vec<&(Vec<u8>, (i64, usize, usize, usize))> = pob.iter().filter(|p| p.1 .0 >= 0).collect();
+            let n = ok.len().max(1) as i64;
+            println!("  gen {g:>3}: contraste medio {} por mil, mejor {}; tejidos medios {} por mil, máximo {}; células {}; interiores {}", ok.iter().map(|p| p.1 .0).sum::<i64>() / n, ok.iter().map(|p| p.1 .0).max().unwrap_or(0), ok.iter().map(|p| p.1 .1 as i64 * 1000).sum::<i64>() / n, ok.iter().map(|p| p.1 .1).max().unwrap_or(0), ok.iter().map(|p| p.1 .2 as i64).sum::<i64>() / n, ok.iter().map(|p| p.1 .3 as i64).sum::<i64>() / n);
+        }
+        let mut nueva = Vec::with_capacity(120);
+        for _ in 0..120 {
+            let mut m = r.hasta(120) as usize;
+            for _ in 0..2 { let o = r.hasta(120) as usize; if pob[o].1 .0 > pob[m].1 .0 { m = o; } }
+            let mut adn = pob[m].0.clone();
+            herencia::mutar(&mut adn, &mut r, 0, 1000);
+            let v = medir(&adn);
+            nueva.push((adn, v));
+        }
+        pob = nueva;
+    }
 }

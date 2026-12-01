@@ -33,6 +33,10 @@ pub struct Fenotipo {
     pub capta_luz: i64,
     pub digiere: i64,
     pub costo: i64,
+    /// las partes del costo: por existir cada célula y cargar el genoma, por lo que fabrican, y por las caras al agua
+    pub costo_celulas: i64,
+    pub costo_fabricar: i64,
+    pub costo_caras: i64,
     pub empuje: i64,
     pub anclaje: i64,
     pub coraza: i64,
@@ -172,6 +176,8 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     let centro2 = (x0 + x1) as i32;
     for (k, cel) in c.celulas.iter().enumerate() {
         let p = |i: usize| cel[i].max(0) as i64;
+        f.costo_celulas += 15 + largo_adn as i64 / 600;
+        f.costo_fabricar += cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
         f.costo += 15 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
         if dist[k] > 8 {
             f.asfixiadas += 1;
@@ -196,6 +202,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         if lado < 0 { izq += peso } else if lado > 0 { der += peso }
     }
     f.costo += f.caras as i64 * 12;
+    f.costo_caras = f.caras as i64 * 12;
     f.coraza = coraza / f.superficie.max(1) as i64;
     f.expuesta = expuesta;
     f.simetria = (1000 - (izq - der).abs() * 1000 / (izq + der + 1)) as i32;

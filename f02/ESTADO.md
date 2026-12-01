@@ -625,6 +625,29 @@ Archivo guardado 28 MB; ~9.800 años del mundo por día real en esta máquina co
 SIGUIENTE: (a) tejidos y órganos (medir células interiores y qué hacen; por qué máximo 3
 tejidos); seguir /tmp/largo4 en segundo plano de cada tanda hasta 600 años.
 
+### N2a: tejidos — medido; el desarrollo PUEDE diferenciar, el mundo no lo premia
+Medido en el mundo del año 308 (`mirar`, sección TEJIDOS): los adultos de 10+ células tienen
+36% de células interiores, 2 tejidos casi todos (962 con 2, 134 con 3), 690 con bolsillo y 34
+con cavidad; pero las células de dentro hacen lo mismo que las de fuera (captar luz 397 contra
+463), lo que dentro no sirve. Diferencia media entre células de un mismo cuerpo: 17%.
+Prueba de laboratorio (`f02 36 tejidos 120`, parte de un cuerpo real de 18 células y selecciona
+SOLO por contraste dentro/fuera): contraste 77 -> 956 por mil en 120 generaciones, tejidos de
+2 a 4, cuerpos de hasta 216 células. O sea: es alcanzable por mutaciones; falta la ventaja.
+Hecho: el costo de vivir se separó en tres leyes (COSTO_CELULA, COSTO_FABRICAR, COSTO_CARA; con
+1000 da lo mismo que antes: suma de control idéntica). Formato v8 (lee también v7).
+F02_FORZAR_LEYES=1 permite, SOLO en experimentos, imponer leyes a un mundo ya evolucionado.
+Experimento desde el año 308, ~95 años más: control (xa) contra fabricar x5 y célula x0,3 (xb).
+Encarecer la fabricación NO diferencia los tejidos (dentro sigue captando luz: 342 control,
+447 variante). No es cuestión de costo.
+De paso, el control llegó al año 390: 5.406 seres, 16 especies vivas, 11,5 células de
+promedio, 200 seres con cavidad, sin alerta. La variante al 405: 6.781 seres, 20 especies.
+SIGUIENTE (N2b): dar a las células interiores una función que sirva de verdad y solo ahí:
+(1) digestión interna: lo tragado se digiere con las células que dan a bolsillos y cavidades
+(un intestino rinde mucho más que digerir por fuera) y lo que se puede tragar depende del
+tamaño del bolsillo; (2) sostén: crecer hacia arriba exige rigidez debajo (y la altura ya da
+luz); (3) reserva que permita pasar inviernos y glaciaciones. Medir cada una con `tejidos` en
+el mundo (contraste dentro/fuera) desde /tmp/largo4_308 con F02_FORZAR_LEYES.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

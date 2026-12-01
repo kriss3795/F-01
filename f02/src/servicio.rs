@@ -158,7 +158,16 @@ pub fn vivir(q: &Quimica) {
     let mut m = if principal.exists() || respaldo.exists() {
         let leer = |p: &Path| std::fs::read(p).ok().and_then(|d| Mundo::cargar(q, &d));
         match leer(&principal).or_else(|| { eprintln!("mundo.f02 no se pudo leer; se intenta el respaldo"); leer(&respaldo) }) {
-            Some(m) => { eprintln!("mundo retomado en el día {}", m.dia); m }
+            Some(mut m) => {
+                eprintln!("mundo retomado en el día {}", m.dia);
+                // SOLO PARA EXPERIMENTOS: cambiar leyes de un mundo ya creado (nunca en el mundo de verdad)
+                if std::env::var("F02_FORZAR_LEYES").is_ok() {
+                    let mut ley = m.leyes.clone();
+                    for (nombre, v) in ley.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
+                    if let Some(m2) = Mundo::cargar_con_leyes(q, &std::fs::read(&principal).unwrap_or_default(), ley) { eprintln!("EXPERIMENTO: leyes cambiadas a {:?}", m2.leyes); m = m2; }
+                }
+                m
+            }
             None => {
                 let _ = escribir(carpeta, "ALERTA.txt", "El mundo guardado no se puede leer. No se creó uno nuevo. Hace falta que Kriss decida.".as_bytes());
                 eprintln!("EL MUNDO GUARDADO NO SE PUEDE LEER. No se crea uno nuevo.");
