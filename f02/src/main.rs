@@ -160,6 +160,7 @@ fn main() {
     if std::env::args().nth(2).as_deref() == Some("tejidos") { prueba_tejidos(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("censo") { censo_azar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mirar") { mirar(&q); return; }
+    if std::env::args().nth(2).as_deref() == Some("comer") { comer(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("vivir") { servicio::vivir(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("guardar") { prueba_guardar(&q); return; }
     if std::env::args().nth(2).as_deref() == Some("mundo") { prueba_mundo(&q); return; }
@@ -823,5 +824,41 @@ fn prueba_tejidos(q: &Quimica) {
             nueva.push((adn, v));
         }
         pob = nueva;
+    }
+}
+
+/// De qué vive cada quien: corre 30 días un mundo guardado y cuenta de dónde sale la energía, por profundidad.
+fn comer(q: &Quimica) {
+    let ruta = std::env::args().nth(3).expect("falta la ruta del mundo guardado");
+    let mut m = mundo::Mundo::cargar(q, &std::fs::read(&ruta).expect("no se pudo leer")).expect("archivo dañado");
+    let dias = 30i64;
+    let antes = m.cuenta.tragados;
+    for _ in 0..dias { m.un_dia(); }
+    println!("DE QUÉ VIVEN (año {}, {} seres, {} días medidos; tragados en esos días: {})", m.dia / mundo::DIAS_ANO, m.seres.len(), dias, m.cuenta.tragados - antes);
+    let (w, h) = (m.w, m.h);
+    for (k, nom) in ["tierra", "mar somero (0 a -150)", "mar medio (-150 a -350)", "mar hondo (bajo -350)"].iter().enumerate() {
+        let f = m.franja[k];
+        let lugares = (0..w * h).filter(|&c| m.franja_de(c) == k).count() as i64;
+        let restos: i64 = (0..w * h).filter(|&c| m.franja_de(c) == k).map(|c| m.restos_energia(c)).sum();
+        let luz: i64 = (0..w * h).filter(|&c| m.franja_de(c) == k).map(|c| m.luz_c(c)).sum::<i64>() / lugares.max(1);
+        let sd = f[3].max(1);
+        println!("  {nom}: {lugares} lugares, luz media {luz}; seres {}; células medias {} (décimas); por ser y día: luz {}, restos {}, tragar {}, gasto {}; restos sin comer por lugar {}", f[3] / dias, f[4] * 10 / sd, f[0] / sd, f[1] / sd, f[2] / sd, f[5] / sd, restos / lugares.max(1));
+    }
+    let (mut come50, mut traga50, mut traga10, mut con) = (0, 0, 0, 0);
+    let mut mejores: Vec<(i64, usize)> = Vec::new();
+    for s in &m.seres {
+        let fi = &m.fichas[s.f as usize]; let t = fi.ing[0] + fi.ing[1] + fi.ing[2];
+        if t <= 0 { continue; }
+        con += 1;
+        if (fi.ing[1] + fi.ing[2]) * 2 > t { come50 += 1; }
+        if fi.ing[2] * 2 > t { traga50 += 1; }
+        if fi.ing[2] * 10 > t { traga10 += 1; }
+        mejores.push((fi.ing[2] * 1000 / t, s.f as usize));
+    }
+    println!("  de {con} seres con ingreso medido: sacan más de la mitad de comer (restos + tragar) {come50}; más de la mitad de tragar {traga50}; más de un décimo de tragar {traga10}");
+    mejores.sort(); mejores.dedup(); mejores.reverse();
+    for &(p, f) in mejores.iter().take(5) {
+        let fi = &m.fichas[f];
+        println!("    genoma que más traga: {p} por mil de su ingreso; células {}, luz {}, digiere {}, intestino {}, buche {}, empuje {}, costo {}; ingreso luz/restos/tragar {:?}", fi.fen.celulas, fi.fen.capta_luz, fi.fen.digiere, fi.fen.intestino, fi.fen.buche, fi.fen.empuje, fi.fen.costo, fi.ing);
     }
 }

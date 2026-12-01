@@ -738,3 +738,24 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
 - Siguiente causa a atacar: el 85–90% de la energía viene de la luz; mientras nadie viva de comer, el
   interior no tiene oficio propio. N3 = que comer sea un modo de vida (medir primero: energía por zona
   y profundidad, cuánto rinde un tragado frente a un día de luz, cuántos encuentros hay).
+
+## N3 (parte 1): DE QUÉ VIVEN, Y CUERPOS MÁS RICOS EN ENERGÍA (2026-12-01)
+
+- Orden nueva `f02 36 comer <mundo.f02>`: corre 30 días y dice, por franja de profundidad, cuánta energía
+  sale de luz, restos y tragar, y cuántos seres sacan más de la mitad de comer (medición, no se guarda).
+- Medido (h2000 año 286; yctl 670; xa 635, sin tendencia con el tiempo): por ser y día, luz 1.000–2.000,
+  restos ~30, tragar ~20, gasto 800–1.200. En el mar hondo la luz (385) no paga el gasto (889) y aun así
+  comer da solo ~115. Menos del 1% vive de comer. Sí existen genomas con 85% del ingreso tragando, pero
+  conservan toda su captación de luz (mixótrofos).
+- Cuello: **la comida es pobre.** Un cuerpo guarda 300 por célula y gasta ~80 por célula al día: comerse a
+  alguien entero son ~4 días de gasto. No falta química ni encuentros.
+- Prueba (ley E_CELULA, ya existente; copia de h2000 con F02_FORZAR_LEYES, ~90–130 años):
+  - 300 (control, año 377): 51 de 4.613 comen >50%; 9 tragan >50%; 32 especies; 9,1 células.
+  - 900 (año 391): 90 de 3.900; 19 tragan >50%; 25 especies; 8,7 células; hondo: comer 210 vs luz 430.
+  - 1800 (año 419): 222 de 3.381 (6,6%); 24 tragan >50%; 15 especies; 6,1 células; hondo: comer 271 vs luz 229
+    (**el mar hondo ya vive más de comer que de luz**).
+  Señal clara y monótona, con costo en especies y tamaño a 1800 (parte puede ser el golpe del cambio).
+- Arranque con 900: bien en 2 semillas (año 12: 5.398 y 11.084 seres).
+- En curso, creados desde cero: /tmp/e900 y /tmp/e1800 (año 60). Comparar con /tmp/h2000 al año ~285
+  (`comer` y `mirar`) antes de adoptar.
+- Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.

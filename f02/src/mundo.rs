@@ -103,6 +103,8 @@ pub struct Ficha {
     pub tope_e: i64,
     /// energía que cabe además en el tejido de reserva (ley RESERVA) y altura que el cuerpo sostiene (ley SOSTEN)
     pub extra_e: i64,
+    /// medición, no se guarda: energía que los seres de este genoma han sacado de luz, restos y tragar
+    pub ing: [i64; 3],
     pub alto_ef: usize,
     /// cuántas células de cría puede criar antes de soltarla: depende de dónde llevarla (cavidades,
     /// bolsillos, o pegada a su superficie si es pegajoso) y de su tejido de reserva para alimentarla. En milésimas de célula: 1000 = la suelta como una sola célula
@@ -228,6 +230,9 @@ pub struct Mundo<'a> {
     pub diag: [[u64; 4]; 4],
     /// medición, no se guarda: energía ganada de la luz, de restos y de tragar a otros
     pub energia: [i64; 3],
+    /// medición, no se guarda: por franja de profundidad (tierra, somero, medio, hondo): energía de luz, de restos,
+    /// de tragar, seres·día, células·día y gasto
+    pub franja: [[i64; 6]; 4],
     /// medición, no se guarda: muertes del linaje del segundo ser inicial por hambre, edad, ataque y tragado
     pub causas2: [u64; 4],
     /// medición, no se guarda: energía que entró a restos por muertes y la que se deshizo sin que nadie la comiera
@@ -269,7 +274,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -348,7 +353,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 3], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
         Some(fi)
     }
 
@@ -425,6 +430,7 @@ impl<'a> Mundo<'a> {
     }
 
     /// altura de un lugar sobre el nivel del mar de hoy
+    pub fn franja_de(&self, c: usize) -> usize { let a = self.altura(c); if a >= 0 { 0 } else if a >= -150 { 1 } else if a >= -350 { 2 } else { 3 } }
     pub fn altura(&self, c: usize) -> i64 { self.alt[c] as i64 - self.perillas.mar }
 
     pub fn luz_c(&self, c: usize) -> i64 {
@@ -616,6 +622,7 @@ impl<'a> Mundo<'a> {
                         let veneno = self.fichas[fv].fen.toxina * self.seres[v].frac / 1000;
                         ac[i].gana += botin - veneno;
                         self.energia[2] += botin;
+                        { let ci = self.seres[i].y as usize * w + self.seres[i].x as usize; let fr = self.franja_de(ci); self.franja[fr][2] += botin; self.fichas[f].ing[2] += botin; }
                         let falta = self.falta(i);
                         for e in 0..N_ELEM {
                             let t = falta[e].min(self.restos[cv][e] / 2);
@@ -681,6 +688,9 @@ impl<'a> Mundo<'a> {
             let sombra: i64 = (1..=LADO).map(|a| if a >= alto_ef { capta[c2][a] } else { capta[c2][a] / 4 }).sum();
             let de_luz = fen.capta_luz * frac / 1000 * self.luz_c(c2) / 1000 * self.leyes.luz_lugar / (self.leyes.luz_lugar + sombra) * self.leyes.luz_rinde / 1000;
             self.energia[0] += de_luz;
+            let fr = self.franja_de(c2);
+            self.franja[fr][0] += de_luz; self.franja[fr][3] += 1; self.franja[fr][4] += fen.celulas as i64 * frac / 1000;
+            let ing_luz = de_luz; let mut ing_restos = 0i64;
             let mut gana = ac[i].gana + de_luz;
             if fen.digiere > 0 && self.restos_e[c2] > 0 {
                 let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.restos_firma[c2]) * 2).min(1000);
@@ -688,6 +698,7 @@ impl<'a> Mundo<'a> {
                 self.restos_e[c2] -= come;
                 gana += come;
                 self.energia[1] += come;
+                self.franja[fr][1] += come; ing_restos = come;
                 // con la energía vienen los átomos que le faltan
                 let falta = self.falta(i);
                 for e in 0..N_ELEM {
@@ -703,9 +714,12 @@ impl<'a> Mundo<'a> {
             let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0) + seco;
             let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 * self.leyes.costo_vida / 1000 + ac[i].gasto * frac / 1000;
             let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
+            self.franja[fr][5] += gasto;
+            let (tope_extra, _) = (fi.extra_e, 0);
+            self.fichas[f].ing[0] += ing_luz; self.fichas[f].ing[1] += ing_restos;
             {
                 let s = &mut self.seres[i];
-                s.e = (s.e + gana - gasto).min(tope + fi.extra_e * frac / 1000);
+                s.e = (s.e + gana - gasto).min(tope + tope_extra * frac / 1000);
                 s.premio = (s.e - e0).clamp(-1000, 1000) as i32;
                 s.edad += 1;
                 s.suelta = ac[i].suelta;
@@ -926,7 +940,7 @@ impl<'a> Mundo<'a> {
         if !(7..=11).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
