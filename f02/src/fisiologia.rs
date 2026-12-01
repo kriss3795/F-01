@@ -45,6 +45,10 @@ pub struct Fenotipo {
     pub anclaje: i64,
     pub coraza: i64,
     pub toxina: i64,
+    /// canales en la superficie: lo que permite sacarle sustancia a otro cuerpo vivo sin matarlo
+    pub chupa: i64,
+    /// reconocimiento de lo ajeno en la superficie (media por célula expuesta): defensa contra quien se pega a chupar
+    pub defensa: i64,
     pub pinchos: i64,
     pub reserva: i64,
     /// rigidez de todo el cuerpo, con tope por célula: lo que puede sostener altura
@@ -198,6 +202,8 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
             f.digiere += tope(p(F_ROMPE), 1600, 600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
             coraza += p(F_RIGIDEZ);
             f.toxina += p(F_TOXINA);
+            f.chupa += tope(p(35), 1000, 1000);
+            f.defensa += p(32);
             for s in 0..4 { f.sentidos[s] += p(4 + s); }
             let propios = VEC.iter().filter(|(dx, dy)| en(x as i32 + dx, y as i32 + dy) && c.grilla[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize] != 0).count();
             if propios <= 1 { f.pinchos += p(F_RIGIDEZ); }
@@ -214,6 +220,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     f.costo += f.caras as i64 * 12;
     f.costo_caras = f.caras as i64 * 12;
     f.coraza = coraza / f.superficie.max(1) as i64;
+    f.defensa /= f.superficie.max(1) as i64;
     f.expuesta = expuesta;
     f.buche = f.cavidades + (0..n).filter(|&i| c.grilla[i] == 0 && fuera[i] && vecinos_cuerpo(i) >= 3).count();
     f.simetria = (1000 - (izq - der).abs() * 1000 / (izq + der + 1)) as i32;

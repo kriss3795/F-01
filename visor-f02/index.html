@@ -94,7 +94,7 @@ function pintarCifras() {
   const c = [
     [e.seres, "seres vivos"], [e.especies_vivas, "especies vivas"], [e.grupos, "grupos mayores"],
     [e.celulas_promedio, "células por ser"], [e.se_desplazan, "se desplazan solos"], [e.en_tierra, "viven en tierra"],
-    [e.nacidos, "nacidos desde el origen"], [e.de_dos_padres, "nacidos de dos padres"], [e.tragados, "tragados por otro ser"],
+    [e.nacidos, "nacidos desde el origen"], [e.de_dos_padres, "nacidos por fusión de dos crías"], [e.tragados, "tragados por otro ser"],
   ];
   document.getElementById("cifras").innerHTML = c.map(([n, t]) => '<div class="cifra"><b>' + miles(n) + "</b><span>" + t + "</span></div>").join("");
 }

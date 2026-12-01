@@ -63,17 +63,21 @@ pub struct Leyes {
     /// cuánto cuesta moverse (milésimas; 1000 = como antes). Si moverse es caro, la luz no alcanza para
     /// pagar una vida activa y quien se mueve tiene que ganárselo comiendo
     pub mover: i64,
+    /// chupar: 0 = no existe. Si no, un ser con canales en su superficie le saca energía a un cuerpo vivo más
+    /// grande del mismo lugar sin matarlo (milésimas de lo que sus canales dan); lo frenan la coraza y el
+    /// reconocimiento de lo ajeno del anfitrión. La energía pasa de uno a otro: no se crea ni se pierde
+    pub chupar: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar)]
     }
 }
 
@@ -107,7 +111,7 @@ pub struct Ficha {
     /// energía que cabe además en el tejido de reserva (ley RESERVA) y altura que el cuerpo sostiene (ley SOSTEN)
     pub extra_e: i64,
     /// medición, no se guarda: energía que los seres de este genoma han sacado de luz, restos y tragar
-    pub ing: [i64; 3],
+    pub ing: [i64; 4],
     pub alto_ef: usize,
     /// cuántas células de cría puede criar antes de soltarla: depende de dónde llevarla (cavidades,
     /// bolsillos, o pegada a su superficie si es pegajoso) y de su tejido de reserva para alimentarla. En milésimas de célula: 1000 = la suelta como una sola célula
@@ -238,6 +242,8 @@ pub struct Mundo<'a> {
     pub franja: [[i64; 6]; 4],
     /// medición, no se guarda: veces que alguien eligió pareja, candidatos que tenía, y veces en que las notas diferían
     pub eleccion: [u64; 3],
+    /// medición, no se guarda: veces que alguien chupó a otro, energía pasada, y energía perdida por los anfitriones
+    pub chupado: [i64; 2],
     /// medición, no se guarda: muertes del linaje del segundo ser inicial por hambre, edad, ataque y tragado
     pub causas2: [u64; 4],
     /// medición, no se guarda: energía que entró a restos por muertes y la que se deshizo sin que nadie la comiera
@@ -283,7 +289,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -362,7 +368,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 3], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 4], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn, cuerpo, fen, rep, sis, refs: 0 };
         Some(fi)
     }
 
@@ -596,6 +602,23 @@ impl<'a> Mundo<'a> {
                     if dano > 0 {
                         self.seres[v].e -= dano;
                         if self.seres[v].e < 0 { self.morir(v); self.cuenta.muertos_ataque += 1; if self.fichas[fv].esp == 1 { self.causas2[2] += 1; } }
+                    }
+                }
+            }
+            // 4a. chupar: con canales en la superficie se le saca energía a un cuerpo vivo más grande, sin matarlo
+            if self.leyes.chupar > 0 && self.fichas[f].fen.chupa > 0 && self.ocup[c2].len() > 1 {
+                let v = self.ocup[c2][self.r.hasta(self.ocup[c2].len() as u32) as usize] as usize;
+                let fv = self.seres[v].f as usize;
+                if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y
+                    && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac > self.fichas[f].fen.celulas as i64 * frac
+                    && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo) {
+                    let d = (350 + encaje(&self.fichas[f].cuerpo.firma_digestiva, &self.fichas[fv].cuerpo.firma_material) * 2).min(1000);
+                    let saca = (self.fichas[f].fen.chupa * frac / 1000 * d / 1000 * self.leyes.chupar / 1000 - self.fichas[fv].fen.coraza / 4 - self.fichas[fv].fen.defensa / 4).min(self.seres[v].e / 10);
+                    if saca > 0 {
+                        self.seres[v].e -= saca;
+                        ac[i].gana += saca;
+                        self.fichas[f].ing[3] += saca;
+                        self.chupado[0] += 1; self.chupado[1] += saca;
                     }
                 }
             }
@@ -893,7 +916,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(12); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(13); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -950,10 +973,10 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if !(7..=12).contains(&version) { return None; }
+        if !(7..=13).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
@@ -966,7 +989,8 @@ impl<'a> Mundo<'a> {
         if version < 10 { m.leyes.sosten = 0; m.leyes.reserva = 0; }
         if version < 11 { m.leyes.holgura = 2000; }
         if version < 12 { m.leyes.mover = 1000; }
-        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, _ => usize::MAX };
+        if version < 13 { m.leyes.chupar = 0; }
+        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;

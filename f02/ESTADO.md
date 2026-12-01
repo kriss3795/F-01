@@ -824,3 +824,24 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
   **La señal principal sube con preferencia y decae sin ella (−13% y −41% frente al control).** Eso es
   selección sexual actuando sobre señales; no cambia población ni especies en 75–90 años.
 - Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
+
+## N6: PARÁSITOS (ley CHUPAR, adoptada) (2026-12-01)
+
+- Bitácora y visor: ya muestran las dos vías de sexo con nombre claro (concebidos con células de otro
+  adulto; fusión de dos crías).
+- Inventario de interacciones que existían: tragar, atacar (toxina/pinchos), veneno al ser tragado, sombra,
+  olor y presión, pegarse (solo para fundir crías), crianza. **No existía** ninguna vía para vivir de otro
+  sin matarlo, ni simbiosis, ni objetos (lo único que queda en el mundo son restos).
+- Ley nueva CHUPAR (formato versión 13, lee 7–12; mundos viejos quedan en 0): un ser con canales en su
+  superficie (función 35) le saca energía a un cuerpo vivo MÁS GRANDE del mismo lugar, sin matarlo; lo
+  frenan la coraza y el reconocimiento de lo ajeno (función 32) del anfitrión; nunca a los suyos; máximo un
+  décimo de la energía del anfitrión por vez. La energía pasa de uno a otro (no se crea). Sin etiquetas:
+  el resultado sale de los fenotipos.
+- Prueba desde copia de h2000 (año 285 → 350), control c0 al año 330: 4.644 seres, 30 especies:
+  - CHUPAR=1000: 4.544 seres, 29 especies; 0 seres viven >50% de chupar; 195 sacan >10%.
+  - CHUPAR=3000: 4.887 seres, 31 especies; **32 seres viven más de la mitad de chupar a otros**; 877 sacan
+    >10%; 11,8 M de energía pasada en 30 días (~80 por ser y día). Sin daño al mundo.
+- Arranque con 3000: bien en 2 semillas, materia exacta. **Adoptada por defecto CHUPAR=3000.**
+- Nuevo md5 de `mundo 6` por defecto: 87ac5c84… (antes 7dc757d9…). `guardar` idéntico, materia exacta.
+- Falta en este tema: ver si los parásitos persisten y se especializan a largo plazo y si los anfitriones
+  responden (más defensa); simbiosis y objetos siguen sin existir.

@@ -86,7 +86,7 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     let _ = writeln!(b, "BITÁCORA DE F-02\nAño {ano}, día {dia} (día {} desde el origen)\n", m.dia);
     let _ = writeln!(b, "SERES VIVOS: {} ({adultos} adultos), {} células en promedio\nESPECIES VIVAS: {} de {} que han existido; GRUPOS: {}", m.seres.len(), celulas / n, vivas.len(), m.especies.len(), m.grupos.len());
     let _ = writeln!(b, "SE DESPLAZAN POR SU PROPIO EMPUJE: {moviles}; EN TIERRA: {tierra}");
-    let _ = writeln!(b, "DESDE EL ORIGEN: {} nacidos ({} de dos padres); muertos: {} de hambre, {} de edad, {} tragados por otro, {} atacados, {} por eventos", c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_ataque, c.muertos_evento);
+    let _ = writeln!(b, "DESDE EL ORIGEN: {} nacidos ({} concebidos con células reproductoras de otro adulto; {} más por fusión de dos crías); muertos: {} de hambre, {} de edad, {} tragados por otro, {} atacados, {} por eventos", c.nacidos, c.apareados, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_ataque, c.muertos_evento);
     let _ = writeln!(b, "VELOCIDAD: {:.1} años del mundo por día real\n\nSUCESOS DEL PLANETA", anos_por_dia_real);
     for (_, e) in &m.eventos { let _ = writeln!(b, "  {e}"); }
     let _ = writeln!(b, "\nÉXITO POR TAMAÑO (medido desde la última vez que se retomó el mundo)");

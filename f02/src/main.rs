@@ -851,9 +851,11 @@ fn comer(q: &Quimica) {
         println!("  {nom}: {lugares} lugares, luz media {luz}; seres {}; células medias {} (décimas); por ser y día: luz {}, restos {}, tragar {}, gasto {}; restos sin comer por lugar {}", f[3] / dias, f[4] * 10 / sd, f[0] / sd, f[1] / sd, f[2] / sd, f[5] / sd, restos / lugares.max(1));
     }
     let (mut come50, mut traga50, mut traga10, mut con) = (0, 0, 0, 0);
+    let (mut chupa50, mut chupa10) = (0, 0);
     let mut mejores: Vec<(i64, usize)> = Vec::new();
     for s in &m.seres {
-        let fi = &m.fichas[s.f as usize]; let t = fi.ing[0] + fi.ing[1] + fi.ing[2];
+        let fi = &m.fichas[s.f as usize]; let t = fi.ing[0] + fi.ing[1] + fi.ing[2] + fi.ing[3];
+        if fi.ing[3] * 2 > t { chupa50 += 1; } if fi.ing[3] * 10 > t { chupa10 += 1; }
         if t <= 0 { continue; }
         con += 1;
         if (fi.ing[1] + fi.ing[2]) * 2 > t { come50 += 1; }
@@ -862,6 +864,7 @@ fn comer(q: &Quimica) {
         mejores.push((fi.ing[2] * 1000 / t, s.f as usize));
     }
     println!("  de {con} seres con ingreso medido: sacan más de la mitad de comer (restos + tragar) {come50}; más de la mitad de tragar {traga50}; más de un décimo de tragar {traga10}");
+    println!("  chupar: {} veces, energía pasada {}; seres que sacan más de la mitad de chupar a otros {}; más de un décimo {}", m.chupado[0], m.chupado[1], chupa50, chupa10);
     mejores.sort(); mejores.dedup(); mejores.reverse();
     for &(p, f) in mejores.iter().take(5) {
         let fi = &m.fichas[f];
