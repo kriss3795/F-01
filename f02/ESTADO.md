@@ -977,3 +977,16 @@ células) y /tmp/kB_3 (semilla 3, año 410: 4.312 seres, 21 de 89, 17 grupos, 7,
 
 Pendientes declarados: tejidos interiores distintos; vivir de comer; nervio rápido y aprendizaje;
 simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto de CONSTANTES.md.
+
+## N13 (parte 1): EL TEJIDO CONDUCTOR SÍ IMPORTA (2026-12-01)
+
+- Medido con `comer` (línea "nervios"): seres con células conductoras y conexiones rápidas: kB_3 2.572 y
+  2.558 de 4.284; ref2 5.830 y 4.270 de 8.483; c0 4.644 y 4.633 de 4.726. El tejido conductor es común.
+- Bandera F02_SIN_CONDUCCION=1 ahora también en `vivir` (al cargar así, el estado nervioso parte de cero).
+- Pares desde copia (control / sin conducción; seres, especies, se desplazan):
+  - h2000, año 330: 4.644 / 30 / 4.231 contra 2.622 / 14 / 2.145 (−44% de seres, la mitad de especies).
+  - kB_3, año 450: 4.204 / 21 / 3.768 contra 3.824 / 28 / 3.123 (−9% de seres, especies no bajan).
+- Lectura: en el mundo donde casi todos tienen nervio rápido, quitarlo es grave; donde lo tiene el 60%,
+  el efecto es chico. Falta separar "velocidad" de "tener conexión" (la bandera quita la vía rápida, no
+  la vuelve lenta) y repetir con más tandas. Preliminar pero a favor.
+- Pendiente de esta tarea: verificar `mundo 6` md5 y `guardar` tras el cambio en la carga.

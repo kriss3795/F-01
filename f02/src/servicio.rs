@@ -156,6 +156,8 @@ pub fn vivir(q: &Quimica) {
     let carpeta = std::env::args().nth(3).unwrap_or_else(|| "mundo".to_string());
     let limite: Option<u64> = std::env::args().nth(4).and_then(|s| s.parse().ok());
     let carpeta = Path::new(&carpeta);
+    // SOLO PARA EXPERIMENTOS: sin tejido conductor rápido (hay que fijarlo antes de armar los cuerpos)
+    if std::env::var("F02_SIN_CONDUCCION").is_ok() { crate::nervios::SIN_CONDUCCION.store(true, std::sync::atomic::Ordering::Relaxed); }
     std::fs::create_dir_all(carpeta).expect("no se pudo crear la carpeta");
     let (principal, respaldo) = (carpeta.join("mundo.f02"), carpeta.join("mundo.ant"));
     // un solo proceso por mundo: dos escribiendo la misma carpeta lo arruinarían. El cerrojo guarda el

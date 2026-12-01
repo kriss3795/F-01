@@ -102,7 +102,7 @@ pub struct Ficha {
     pub cuerpo: Cuerpo,
     pub fen: Fenotipo,
     pub rep: Reproduccion,
-    sis: Sistema,
+    pub sis: Sistema,
     refs: u32,
     pub genes: usize,
     pub esp: u32,
@@ -180,7 +180,7 @@ pub struct Ser {
     /// cuánto ha crecido, de 0 a 1000 (1000 = adulto)
     pub frac: i64,
     pub edad: u32,
-    sis: Sistema,
+    pub sis: Sistema,
     cria: Option<u32>,
     avance: i64,
     premio: i32,
@@ -1039,7 +1039,7 @@ impl<'a> Mundo<'a> {
             let mut act = Vec::new(); for _ in 0..l.u()? { act.push(l.i()? as i32); }
             let mut pl = Vec::new(); for _ in 0..l.u()? { pl.push(l.i()? as i32); }
             let mut sis = m.fichas.get(f as usize)?.sis.clone();
-            if !sis.reponer(&act, &pl) { return None; }
+            if !sis.reponer(&act, &pl) && !crate::nervios::SIN_CONDUCCION.load(std::sync::atomic::Ordering::Relaxed) { return None; } // en el experimento sin conducción el sistema cambia de forma: se parte de cero
             m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido, rapidez, crias: 0 });
         }
         for _ in 0..l.u()? {

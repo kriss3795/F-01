@@ -48,7 +48,7 @@ pub struct Sistema {
     /// espacio de trabajo reutilizado en cada instante (no es estado: no se guarda)
     borrador: [Vec<i64>; 2],
     previo: Vec<i32>,
-    hay_rapidas: bool,
+    pub hay_rapidas: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
