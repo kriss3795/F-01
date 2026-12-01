@@ -48,17 +48,20 @@ pub struct Leyes {
     pub costo_celula: i64,
     pub costo_fabricar: i64,
     pub costo_cara: i64,
+    /// digestión interna, en tanto por mil (0 = apagada, como antes): lo tragado se aprovecha según el
+    /// intestino (células que dan a bolsillos y cavidades) y solo cabe lo que entra en el buche
+    pub intestino: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino)]
     }
 }
 
@@ -579,6 +582,8 @@ impl<'a> Mundo<'a> {
                 let fv = self.seres[v].f as usize;
                 // solo se atrapa a quien sigue en el mismo lugar: irse a tiempo es escapar
                 if v != i && self.seres[v].vivo && self.seres[v].x == self.seres[i].x && self.seres[v].y == self.seres[i].y && self.fichas[fv].fen.celulas as i64 * self.seres[v].frac * self.leyes.tragar_tamano / 1000 <= mis_celulas
+                    // con digestión interna, solo cabe lo que entra en el buche (sin buche, apenas una célula)
+                    && (self.leyes.intestino == 0 || self.fichas[fv].fen.celulas as i64 * self.seres[v].frac <= (1 + 2 * fen.buche as i64) * 1000)
                     // no se traga a quien reconoce como de los suyos
                     && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo)
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {
@@ -590,6 +595,8 @@ impl<'a> Mundo<'a> {
                         self.morir(v);
                         self.cuenta.tragados += 1;
                         if self.fichas[fv].esp == 1 { self.causas2[3] += 1; }
+                        // con digestión interna, lo tragado rinde según el intestino: sin él se aprovecha un quinto
+                        let botin = if self.leyes.intestino > 0 { botin * (200 + self.fichas[f].fen.intestino * frac / 1000 * self.leyes.intestino / 1000).min(1500) / 1000 } else { botin };
                         let botin = botin.min(self.restos_e[cv]);
                         self.restos_e[cv] -= botin;
                         // tragarse a un ser venenoso hace daño: la defensa química existe, pero fabricar veneno cuesta
@@ -845,7 +852,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(8); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(9); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -902,7 +909,7 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if version != 7 && version != 8 { return None; }
+        if !(7..=9).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
@@ -912,7 +919,7 @@ impl<'a> Mundo<'a> {
         m.perillas = Perillas { luz: l.i()?, calor: l.i()?, eventos: l.u()? as u32, mutacion: l.i()?, mar: l.i()? };
         m.actos_hechos = l.u()?;
         // la versión 7 no traía las tres leyes del costo: quedan en su valor por defecto
-        let cuantas = if version == 7 { 15 } else { usize::MAX };
+        let cuantas = match version { 7 => 15, 8 => 18, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;

@@ -33,6 +33,10 @@ pub struct Fenotipo {
     pub capta_luz: i64,
     pub digiere: i64,
     pub costo: i64,
+    /// intestino: cuánto rompen moléculas las células que dan a un bolsillo o a una cavidad cerrada
+    pub intestino: i64,
+    /// buche: cuántos huecos de bolsillo y de cavidad tiene para meter lo que traga
+    pub buche: usize,
     /// las partes del costo: por existir cada célula y cargar el genoma, por lo que fabrican, y por las caras al agua
     pub costo_celulas: i64,
     pub costo_fabricar: i64,
@@ -184,6 +188,9 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
             continue;
         }
         let (x, y) = c.pos[k];
+        // ¿da a una cavidad cerrada? (un hueco vecino al que no se llega desde fuera)
+        let a_cavidad = VEC.iter().any(|(dx, dy)| { let (nx, ny) = (x as i32 + dx, y as i32 + dy); en(nx, ny) && c.grilla[ny as usize * LADO + nx as usize] == 0 && !fuera[ny as usize * LADO + nx as usize] });
+        if expuesta[k] == 2 || a_cavidad { f.intestino += tope(p(F_ROMPE), 1600, 600); }
         if expuesta[k] > 0 {
             f.capta_luz += tope(p(F_LUZ), 600, 1000);
             f.digiere += tope(p(F_ROMPE), 1600, 600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
@@ -205,6 +212,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
     f.costo_caras = f.caras as i64 * 12;
     f.coraza = coraza / f.superficie.max(1) as i64;
     f.expuesta = expuesta;
+    f.buche = f.cavidades + (0..n).filter(|&i| c.grilla[i] == 0 && fuera[i] && vecinos_cuerpo(i) >= 3).count();
     f.simetria = (1000 - (izq - der).abs() * 1000 / (izq + der + 1)) as i32;
     f
 }

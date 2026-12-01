@@ -648,6 +648,22 @@ tamaño del bolsillo; (2) sostén: crecer hacia arriba exige rigidez debajo (y l
 luz); (3) reserva que permita pasar inviernos y glaciaciones. Medir cada una con `tejidos` en
 el mundo (contraste dentro/fuera) desde /tmp/largo4_308 con F02_FORZAR_LEYES.
 
+### N2b (parte 1): INTESTINO — adoptado; el mundo responde formando bolsillos digestivos
+fisiologia: `intestino` = cuánto rompen moléculas las células que dan a un bolsillo o a una
+cavidad cerrada; `buche` = huecos de bolsillo y de cavidad. Ley INTESTINO (por mil): lo tragado
+rinde (200 + intestino) por mil, con tope 1500, y solo cabe una presa de hasta (1 + 2 x buche)
+células. Digerir restos por fuera sigue igual. Formato v9 (lee v7 y v8).
+Experimento desde el año 308, 112 años, control (xa) contra INTESTINO 1000 (xc), adultos de
+10+ células: intestino medio 239 -> 710; con bolsillo 53% -> 90%; con intestino 58% -> 93%;
+buche 0,5 -> 0,9; especies vivas 21 -> 31; digestión media por ser 156 -> 296.
+Las células interiores aún hacen casi lo mismo que las exteriores (siguen captando luz).
+Arranque con la ley encendida, 2 mundos a 12 años: 4.353 -> 5.934 y 4.508 -> 6.050; materia
+exacta. ADOPTADA POR DEFECTO: INTESTINO 0 -> 1000. Guardar/retomar idéntico; determinismo OK.
+Control xa (leyes anteriores) al año 480: 6.703 seres, 21 especies vivas, sin alerta.
+OJO al escribir comandos: usar `grep "^  año "` (con `grep "año "` se cuelan los hitos).
+SIGUIENTE (N2c): sostén (altura exige rigidez debajo) y reserva (tope de energía según tejido
+de reserva); seguir xa hasta el año 600 y xc; mirar si las células de dentro se diferencian.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

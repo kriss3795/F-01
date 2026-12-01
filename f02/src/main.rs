@@ -697,6 +697,7 @@ fn mirar(q: &Quimica) {
         let top = |f: &[i64; N_FUN]| { let mut o: Vec<usize> = (0..N_FUN).collect(); o.sort_by_key(|&p| std::cmp::Reverse(f[p])); format!("{} ({}), {} ({}), {} ({})", NOMBRES_FUN[o[0]], f[o[0]], NOMBRES_FUN[o[1]], f[o[1]], NOMBRES_FUN[o[2]], f[o[2]]) };
         for p in 0..N_FUN { f_in[p] /= n_in.max(1); f_ex[p] /= n_ex.max(1); }
         println!("  TEJIDOS en adultos de {nom}: células interiores {} por mil; asfixiadas {} por mil; tejidos medios {} por mil (cuántos seres tienen 1,2,3,4,5+: {:?}); con cavidad {}; con bolsillo {}; alto x ancho medio {}x{} (décimas); diferencia media entre células de un mismo cuerpo {} por mil", inter * 1000 / (n_in + n_ex).max(1), asf * 1000 / (n_in + n_ex).max(1), tipos * 1000 / n, &hist[1..], cav, bol, alto * 10 / n, ancho * 10 / n, dif / n);
+        println!("      intestino medio {}; buche medio {} (décimas); con intestino {} de {}", v.iter().map(|s| m.fichas[s.f as usize].fen.intestino).sum::<i64>() / n, v.iter().map(|s| m.fichas[s.f as usize].fen.buche as i64 * 10).sum::<i64>() / n, v.iter().filter(|s| m.fichas[s.f as usize].fen.intestino > 100).count(), n);
         println!("      células exteriores hacen: {}", top(&f_ex));
         if n_in > 0 { println!("      células interiores hacen: {}", top(&f_in)); }
     }
