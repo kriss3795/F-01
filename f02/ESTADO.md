@@ -869,3 +869,21 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
   Alternativa sin estado ya presente: CHUPAR con signo (el chico cede en vez de sacar) no tiene quién la
   seleccione sin beneficio a cambio. Queda como pendiente declarado, no a medias.
 - Siguiente: crear /tmp/ref2 desde cero con TODAS las leyes por defecto de hoy (v14) y llevarlo a 300+.
+
+## N8: VISOR CON PERILLAS, CAPAS, HISTORIA Y APP; CERROJO (2026-12-01)
+
+- visor-f02/ (sin publicar): pestaña "Perillas" (valores actuales, qué hace cada una, texto listo para
+  perillas.txt con botón Copiar; dice claro que el visor no las cambia), capas del mapa (seres, luz,
+  conchas), gráfico "La marcha del mundo" desde historia.csv, aviso "sin conexión; se muestra lo último"
+  sin vaciar la pantalla, manifest.json + sw.js + icono.svg para instalar como app. Probado con servidor
+  local y navegador de prueba a tamaño de teléfono: todo carga, sin errores de script.
+- servicio: mapa.json lleva `concha` (0–9 por lugar), estado.json lleva `con_otro` (concebidos con otro
+  adulto); `vivir` acepta F02_SEMILLA_MUNDO al crear (pruebas).
+- **Error mío detectado y cerrado:** lancé dos procesos `vivir` sobre la misma carpeta (ref2/ref3) y los
+  mundos quedaron inservibles. Ahora `vivir` pone un `cerrojo` con el número de proceso y un segundo
+  proceso sobre la misma carpeta se niega a arrancar (probado); si el proceso dueño ya no existe, el
+  cerrojo viejo no estorba. Importa para el servidor real.
+- Mundos de referencia recreados limpios con leyes v14: /tmp/ref2 (semilla 36) y /tmp/ref3 (semilla 2).
+  Año 40: 6.912 seres/6 especies y 6.711/3. Seguir hasta 300 y comparar especies con h2000 (17 al año 135,
+  31 al 285) para resolver la sospecha de que CHUPAR frena la especiación.
+- Verificado: `mundo 6` ed3ef011… (sin cambio), `guardar` idéntico.

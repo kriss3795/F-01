@@ -49,8 +49,8 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     let n = m.seres.len().max(1) as u64;
     // estado.json
     let c = &m.cuenta;
-    let estado = format!("{{\"mundo\":\"F-02\",\"dia_total\":{},\"ano\":{ano},\"dia\":{dia},\"seres\":{},\"adultos\":{adultos},\"genomas\":{},\"especies_vivas\":{},\"especies_total\":{},\"grupos\":{},\"celulas_promedio\":{},\"se_desplazan\":{moviles},\"en_tierra\":{tierra},\"nacidos\":{},\"de_dos_padres\":{},\"muertos_hambre\":{},\"muertos_edad\":{},\"tragados\":{},\"muertos_evento\":{},\"anos_por_dia_real\":{:.1},\"perillas\":{{\"luz\":{},\"calor\":{},\"eventos\":{},\"mutacion\":{},\"mar\":{}}},\"actos_hechos\":{}}}",
-        m.dia, m.seres.len(), m.fichas.iter().filter(|f| !f.adn.is_empty()).count(), vivas.len(), m.especies.len(), m.grupos.len(), celulas / n, c.nacidos, c.de_dos_padres, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_evento, anos_por_dia_real, m.perillas.luz, m.perillas.calor, m.perillas.eventos, m.perillas.mutacion, m.perillas.mar, m.actos_hechos);
+    let estado = format!("{{\"mundo\":\"F-02\",\"dia_total\":{},\"ano\":{ano},\"dia\":{dia},\"seres\":{},\"adultos\":{adultos},\"genomas\":{},\"especies_vivas\":{},\"especies_total\":{},\"grupos\":{},\"celulas_promedio\":{},\"se_desplazan\":{moviles},\"en_tierra\":{tierra},\"nacidos\":{},\"de_dos_padres\":{},\"con_otro\":{},\"muertos_hambre\":{},\"muertos_edad\":{},\"tragados\":{},\"muertos_evento\":{},\"anos_por_dia_real\":{:.1},\"perillas\":{{\"luz\":{},\"calor\":{},\"eventos\":{},\"mutacion\":{},\"mar\":{}}},\"actos_hechos\":{}}}",
+        m.dia, m.seres.len(), m.fichas.iter().filter(|f| !f.adn.is_empty()).count(), vivas.len(), m.especies.len(), m.grupos.len(), celulas / n, c.nacidos, c.de_dos_padres, c.apareados, c.muertos_hambre, c.muertos_edad, c.tragados, c.muertos_evento, anos_por_dia_real, m.perillas.luz, m.perillas.calor, m.perillas.eventos, m.perillas.mutacion, m.perillas.mar, m.actos_hechos);
     escribir(carpeta, "estado.json", estado.as_bytes())?;
     // arbol.json
     let mut a = String::from("{\"grupos\":[");
@@ -68,7 +68,10 @@ pub fn exportar(m: &Mundo, carpeta: &Path, anos_por_dia_real: f64) -> std::io::R
     let alt: Vec<String> = (0..m.w * m.h).map(|c| m.altura(c).to_string()).collect();
     let pb: Vec<String> = pob.iter().map(|v| v.to_string()).collect();
     let luz: Vec<String> = (0..m.w * m.h).map(|c| m.luz_c(c).to_string()).collect();
-    escribir(carpeta, "mapa.json", format!("{{\"w\":{},\"h\":{},\"dia\":{},\"altura\":[{}],\"seres\":[{}],\"luz\":[{}]}}", m.w, m.h, m.dia, alt.join(","), pb.join(","), luz.join(",")).as_bytes())?;
+    // conchas por lugar, en escala 0 a 9 (9 = la cantidad de la ley CONCHA o más)
+    let tope_concha = (m.leyes.concha.max(1)) as u64;
+    let con: Vec<String> = (0..m.w * m.h).map(|c| (m.concha[c].iter().sum::<u64>() * 9 / tope_concha).min(9).to_string()).collect();
+    escribir(carpeta, "mapa.json", format!("{{\"w\":{},\"h\":{},\"dia\":{},\"altura\":[{}],\"seres\":[{}],\"luz\":[{}],\"concha\":[{}]}}", m.w, m.h, m.dia, alt.join(","), pb.join(","), luz.join(","), con.join(",")).as_bytes())?;
     // cuerpos.json: una muestra de seres con su cuerpo real, célula por célula
     let mut cu = String::from("[");
     let salto = (m.seres.len() / 60).max(1);
@@ -155,6 +158,18 @@ pub fn vivir(q: &Quimica) {
     let carpeta = Path::new(&carpeta);
     std::fs::create_dir_all(carpeta).expect("no se pudo crear la carpeta");
     let (principal, respaldo) = (carpeta.join("mundo.f02"), carpeta.join("mundo.ant"));
+    // un solo proceso por mundo: dos escribiendo la misma carpeta lo arruinarían. El cerrojo guarda el
+    // número del proceso; si ese proceso ya no existe (corte de luz, reinicio), el cerrojo viejo no estorba.
+    let cerrojo = carpeta.join("cerrojo");
+    if let Ok(t) = std::fs::read_to_string(&cerrojo) {
+        if let Ok(pid) = t.trim().parse::<u32>() {
+            if pid != std::process::id() && Path::new(&format!("/proc/{pid}")).exists() {
+                eprintln!("YA HAY OTRO PROCESO (número {pid}) HACIENDO VIVIR ESTE MUNDO. Este no arranca.");
+                return;
+            }
+        }
+    }
+    let _ = std::fs::write(&cerrojo, std::process::id().to_string());
     let mut m = if principal.exists() || respaldo.exists() {
         let leer = |p: &Path| std::fs::read(p).ok().and_then(|d| Mundo::cargar(q, &d));
         match leer(&principal).or_else(|| { eprintln!("mundo.f02 no se pudo leer; se intenta el respaldo"); leer(&respaldo) }) {
@@ -185,7 +200,9 @@ pub fn vivir(q: &Quimica) {
         // las leyes se fijan una sola vez, al crear el mundo, y quedan guardadas en él
         let mut leyes = Leyes::default();
         for (nombre, v) in leyes.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
-        let m = Mundo::nuevo(q, q.semilla, 48, 24, &fund, 400, leyes);
+        // por defecto la semilla del mundo es la de la química; para pruebas se puede pedir otro mundo
+        let semilla_mundo: u64 = std::env::var("F02_SEMILLA_MUNDO").ok().and_then(|v| v.parse().ok()).unwrap_or(q.semilla);
+        let m = Mundo::nuevo(q, semilla_mundo, 48, 24, &fund, 400, leyes);
         guardar_mundo(&m, carpeta).expect("no se pudo guardar el mundo recién creado");
         let _ = escribir(carpeta, "nacimiento.txt", format!("F-02 nació con {} seres de {} especies iniciales. Semilla {}. Leyes: {:?}\n", m.seres.len(), fund.len(), q.semilla, m.leyes).as_bytes());
         eprintln!("mundo creado");
