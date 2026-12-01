@@ -611,6 +611,20 @@ Sin alerta de materia. Población estable 7-9 mil; 11 especies; el tamaño medio
 Lote nervios (20 años): con conducción 19, 17, 18, 20 % llega a adulto; sin conducción 20, 21.
 Sigue sin ventaja.
 
+### N1i: HITO — 308 años sin decaer con las leyes nuevas
+/tmp/largo4, año:seres:especies:células x10 -> 195:10949:11:55, 220:11226:9:56, 240:11656:9:57,
+260:12746:9:54, 280:11275:10:58, 305:6780:7:87. Sin alerta de materia.
+Año 308: 7.186 seres, 7 especies vivas de 19, 8 grupos, 8 células de promedio (4.974 seres de
+4-9 células y 2.035 de 10 o más; el mayor de la muestra, 81), hasta 3 tejidos, 6.847 se
+desplazan, 2.565 en tierra, 126.101 crías de dos padres, 3,2 millones de tragados.
+Éxito por tamaño: 4-9 células 1,17 crías por nacido; 10+ 0,86; 1 célula 0,18.
+A VIGILAR: entre el año 280 y el 305 la población bajó de 11.275 a 6.780 mientras el tamaño
+medio subió de 5,8 a 8,7 (menos seres, más grandes; puede ser normal). Suelo libre mínimo 196
+por mil (la materia se va quedando en cuerpos y restos): seguir la corrida a 600+.
+Archivo guardado 28 MB; ~9.800 años del mundo por día real en esta máquina con 7.000 seres.
+SIGUIENTE: (a) tejidos y órganos (medir células interiores y qué hacen; por qué máximo 3
+tejidos); seguir /tmp/largo4 en segundo plano de cada tanda hasta 600 años.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
