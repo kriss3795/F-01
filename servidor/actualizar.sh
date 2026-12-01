@@ -66,9 +66,6 @@ if [ -e servidor/DIA1 ] && [ "$ID_REPO" != "$ID_SERV" ]; then
 fi
 asegurar_cronista || true
 
-# PRUEBA ÚNICA DE F-02 (autorizada por Kriss): mide en este servidor sin tocar F-01; corre una sola vez
-[ -f servidor/f02prueba/prueba.sh ] && bash servidor/f02prueba/prueba.sh || true
-
 # el registro del motor no debe llenar el disco
 if [ -f $BASE/datos/motor.log ] && [ $(stat -c%s $BASE/datos/motor.log) -gt 50000000 ]; then
   tail -c 5000000 $BASE/datos/motor.log > $BASE/datos/motor.log.tmp && cat $BASE/datos/motor.log.tmp > $BASE/datos/motor.log && rm $BASE/datos/motor.log.tmp

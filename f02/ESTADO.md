@@ -1085,3 +1085,10 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   aquí** (~600 años por día real). La máquina gratis tiene CPU compartida y F-01 usa parte.
 - Mundo idéntico: sin comprobar (no terminó). Se repite solo con `mundo 2` (huella esperada 28916a56…)
   en la pasada de ~15:32 UTC; informe en f02prueba_huella.txt.
+- 15:34 UTC: **mundo idéntico en el servidor**: huella de `mundo 2` 28916a56… igual a la de aquí, materia
+  exacta. Tardó 274 s (aquí 9 s): con prioridad mínima y F-01 andando, ~30 veces más lento.
+  F-01 siguió "active" (125 → 123 MB). Prueba retirada del repo (actualizar.sh vuelve a como estaba).
+- Kriss (1-dic): al lanzar F-02 se elimina F-01 (se archiva con su crónica); está dispuesto a esperar
+  semanas o meses. Consecuencia: el mundo correrá decenas de miles de años, muy por encima de lo probado
+  (~800). Antes de lanzar: un mundo aquí a 3.000–4.000 años vigilando extinción, materia, memoria, tamaño
+  del archivo y de bitácora/árbol.
