@@ -775,3 +775,18 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
   guarda ~800 por célula (300 + reserva) y gasta ~16.000 por célula en su vida: eficiencia ~5%, así que
   un 1–5% de comedores es lo que la energía permite. Subir eso exige cambiar el balance entero, no una ley.
 - Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
+
+## N4 (parte 1): SENTIR Y DECIDIR SÍ DA VENTAJA (2026-12-01)
+
+- Las pruebas anteriores solo apagaban el tejido conductor. Ahora, banderas de prueba en `vivir` (no se
+  guardan): F02_CIEGO=1 (actúan pero todos los sentidos valen cero) y F02_SIN_CONDUCTA=1 (nadie actúa).
+- Desde copia de h2000 (año 285), mismos años que el control c0:
+  - control, año 375: 4.776 seres, 32 especies, 9,9 células, energía media 4.363, se desplazan 4.363.
+  - ciegos, año 375: 3.016 seres (−37%), 21 especies (14 al año 410), 11,2 células, se desplazan 2.386.
+  - inmóviles, año 375: 5.246 seres, 23 especies, 8,0 células, energía media 1.846 (menos de la mitad).
+- Confirmado en otro mundo (copia de yctl, año 665 → ~715–755): control 4.139 seres y 25 especies;
+  ciegos 2.434 (−41%) y 16 especies.
+- **Conclusión: percibir y moverse según lo percibido vale ~40% de la población y un tercio de las
+  especies.** Lo que sigue sin demostrarse es la ventaja del tejido conductor (nervio rápido) frente a la
+  señal química lenta, y que aprender sirva.
+- Verificado por defecto: `mundo 6` 7dc757d9…, `guardar` idéntico.
