@@ -1117,3 +1117,8 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   adulto 35% de los nacimientos (bajó desde 66–89%); casi nadie vive de comer (13); nervio rápido en
   81%; lo aprendido llega a 64% de lo heredado; cuerpos 10+ con 2 tejidos, intestino en 80%; interior
   aún capta luz (541 contra 785 fuera). Velocidad aquí con un proceso: ~8–9 años por minuto.
+- Año ~1.321: el entorno de trabajo se reinició y mató el proceso; al retomar, el cerrojo del proceso
+  muerto no estorbó y el mundo siguió del último guardado (prueba real de corte).
+- **Año 1.581**: 4.587 seres, 35 especies vivas de 379, 8 células medias (subiendo). Pico de memoria
+  187 MB (baja: especies extintas sueltan su genoma), archivo 28 MB (bajó de 37), árbol 98 KB,
+  bitácora 103 KB. Sin ALERTA.
