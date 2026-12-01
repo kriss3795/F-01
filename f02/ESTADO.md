@@ -1129,3 +1129,14 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   intestino en 83%, 2 tejidos, contraste 148‰, 16‰ de células asfixiadas (antes 0: cuerpos ya gruesos).
   Nervios: tejido conductor en casi todos (3.150 de 3.158), 78 conexiones medias (34 en el 1.000).
   Parásitos 362 (11%). Sexo con otro adulto 49%. Vivir de comer sigue en ~0,5%. Sin ALERTA.
+- **Año ~3.000 (meta cumplida)**: 3.953–4.171 seres, 27–29 especies vivas de 731, **193 grupos
+  mayores**, 10 células medias, 3.526 se desplazan, 2.583 en tierra. Población estable en ~3.500–4.500
+  desde el año 1.800. Pico de memoria 177 MB (bajando con el tiempo), archivo 26 MB, árbol 193 KB,
+  bitácora 186 KB (crecen ~65 KB cada 1.000 años: en 100.000 años serían ~6 MB; aceptable, revisar si
+  el visor los carga lento). Sin ALERTA, materia exacta en cada guardado. Velocidad ~8–9 años/min.
+  Biología: cuerpos 10+ = 658 adultos (antes 285 en el 1.000), cavidad en 53%, bolsillo en 80%, intestino
+  en 83%; 27‰ de células asfixiadas. Nervios: conductor en 97%, 110 conexiones medias (34 → 78 → 110).
+  Lo aprendido llega a 1,2 veces lo heredado. Parásitos 12%. Sexo con otro adulto 59%. Vivir de comer
+  sigue en ~0,3%. **Primer indicio de tejido interior distinto:** dentro de los cuerpos grandes, aguantar
+  el frío pesa más que fuera (320 contra 281); el grupo Plocheca (año 2.990) tiene "tejido interior de
+  aguanta el frío" y tejido exterior de captar luz. Captar luz sigue presente dentro (605 contra 828).
