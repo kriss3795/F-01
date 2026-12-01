@@ -1005,3 +1005,23 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
 - Veredicto: **quitar el tejido conductor cuesta entre 9% y 44% de la población en tres mundos.** Hacerlo
   lento sin quitarlo termina costando casi lo mismo a los 90 años: lo que vale es la velocidad.
   Nervio rápido pasa a PASA. Aprendizaje sigue sin ventaja.
+
+## N14: LEY REPARTO (transporte interno) — NO DA TEJIDOS DISTINTOS (2026-12-01)
+
+- Medido (cuerpos 10+): células a distancia de reparto 0 / 1-3 (llegan por transporte) / 4-7 / 8+:
+  kB_3 776 / 217 / 5 / 0 ‰ (el transporte ya es común dentro y fuera, ~140 en ambos);
+  ref2 753 / 17 / 219 / 10 ‰ (el interior casi no transporta). Las células interiores ya no captan luz
+  útil (solo cuentan las expuestas); lo que aportan es empuje, reserva, rigidez, nervio y anclaje.
+- Ley nueva REPARTO (formato v15, lee 7–14; por defecto 0 = como antes): lo que aporta una célula de
+  dentro se multiplica por R/(R + distancia); cada paso cuesta 4, o 1 con transporte.
+- Prueba desde copia de ref2 (año 325):
+  - REPARTO=2: a los 30 años, interior con transporte 14→72‰, tejidos 2,06→2,28, contraste 137→156‰
+    (señal), pero a los 70 años se esfumó (22‰ contra 10; tejidos 2,06 contra 2,03; contraste 158 contra
+    160) y quedaron 20 especies contra 26.
+  - REPARTO=4: sin efecto.
+- Veredicto: **no se adopta**. Cuarta ley probada para tejidos distintos sin éxito (sostén, reserva,
+  holgura, reparto). Lectura: la célula interior que capta luz no paga por ello porque fabricar pesa
+  poco en el costo (N2d), y ninguna de estas leyes cambia eso. Lo único que funcionó fue el intestino,
+  que da un beneficio grande y directo. Próximo intento posible: que fabricar una función que la célula no
+  puede usar cueste de verdad (costo de fabricar por célula interior con captación de luz), barrido.
+- `mundo 6` por defecto sigue en ed3ef011….

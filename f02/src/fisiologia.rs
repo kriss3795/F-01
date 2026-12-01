@@ -53,6 +53,8 @@ pub struct Fenotipo {
     pub reserva: i64,
     /// rigidez de todo el cuerpo, con tope por célula: lo que puede sostener altura
     pub aguante: i64,
+    /// células por distancia de reparto a la superficie: 0, 1 a 3 (con transporte), 4 a 7, 8 o más
+    pub por_dist: [u32; 4],
     pub nervio: i64,
     pub sentidos: [i64; 4],
     /// ancho y alto del cuerpo, y cuán simétrico es de izquierda a derecha (0 a 1000)
@@ -87,6 +89,10 @@ impl Fenotipo {
 const VEC: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
 /// Rendimiento con tope: una célula tiene un tamaño finito, y doblar una proteína no dobla lo que rinde.
+/// Ley REPARTO del mundo (0 = apagada): distancia de reparto a la que una célula interior rinde la mitad.
+/// El mundo la fija antes de analizar cuerpos.
+pub static REPARTO: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
 fn tope(p: i64, maximo: i64, mitad: i64) -> i64 {
     maximo * p / (p + mitad)
 }
@@ -189,6 +195,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         f.costo_celulas += 15 + largo_adn as i64 / 600;
         f.costo_fabricar += cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
         f.costo += 15 + largo_adn as i64 / 600 + cel.iter().map(|v| v.abs() as i64).sum::<i64>() / 200;
+        f.por_dist[match dist[k] { 0 => 0, 1..=3 => 1, 4..=7 => 2, _ => 3 }] += 1;
         if dist[k] > 8 {
             f.asfixiadas += 1;
             continue;
@@ -208,11 +215,14 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
             let propios = VEC.iter().filter(|(dx, dy)| en(x as i32 + dx, y as i32 + dy) && c.grilla[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize] != 0).count();
             if propios <= 1 { f.pinchos += p(F_RIGIDEZ); }
         }
-        f.empuje += tope(p(F_CONTRAE), 3000, 1000);
-        f.reserva += p(F_ALMACENA);
-        f.aguante += tope(p(F_RIGIDEZ), 1000, 1000);
-        f.nervio += p(F_NERVIO);
-        if y as usize == LADO - 1 { f.anclaje += p(F_ADHIERE) * 2; }
+        // lo que una célula de dentro aporta depende de que le llegue alimento: lejos y sin transporte, rinde menos
+        let r = REPARTO.load(std::sync::atomic::Ordering::Relaxed);
+        let llega = |v: i64| if r > 0 && dist[k] > 0 { v * r / (r + dist[k] as i64) } else { v };
+        f.empuje += llega(tope(p(F_CONTRAE), 3000, 1000));
+        f.reserva += llega(p(F_ALMACENA));
+        f.aguante += llega(tope(p(F_RIGIDEZ), 1000, 1000));
+        f.nervio += llega(p(F_NERVIO));
+        if y as usize == LADO - 1 { f.anclaje += llega(p(F_ADHIERE) * 2); }
         let lado = 2 * x as i32 - centro2;
         let peso = cel.iter().map(|v| v.abs() as i64).sum::<i64>();
         if lado < 0 { izq += peso } else if lado > 0 { der += peso }
