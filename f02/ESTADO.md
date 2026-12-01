@@ -723,3 +723,18 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
   especies; h900 3,7 células y 6 especies, 11.696 seres (crece más lento). Falta llegar a 300–400 años y
   comparar con `mirar`.
 - Verificado con valores por defecto: `mundo 6` = 7dc757d9… (sin cambio), `guardar` idéntico.
+
+## N2e: HOLGURA 900 contra control, desde cero (2026-12-01)
+
+- /tmp/h2000 (control, año 285): 4.523 seres, 31 especies, 9,8 células medias. Cuerpos 10+: **2,9 tejidos
+  medios** (1.332 de 1.447 seres con 3 tejidos), contraste entre células 239‰, interior/exterior en captar
+  luz 485/548; en el interior aparece "transporta sustancias" (117). Aguante 561, reserva 730.
+  Nota: este mundo nació ya con INTESTINO y va mejor que xc a edad parecida (xc: 2 tejidos, 159‰).
+- /tmp/h900 (año 260): 4.304 seres, 16 especies, 9,2 células. 2,8 tejidos, contraste 255‰, interior/exterior
+  276/401 (algo más de contraste), pero todo rinde menos, intestino 320 (la mitad), aguante 55, crece más
+  lento y con menos especies.
+- Veredicto: HOLGURA 900 no da un salto y cuesta diversidad. NO se adopta (queda en 2000).
+- Lo que sí se ve: con el tiempo y con intestino desde el origen, los tejidos aumentan solos (2 → 3).
+- Siguiente causa a atacar: el 85–90% de la energía viene de la luz; mientras nadie viva de comer, el
+  interior no tiene oficio propio. N3 = que comer sea un modo de vida (medir primero: energía por zona
+  y profundidad, cuánto rinde un tragado frente a un día de luz, cuántos encuentros hay).
