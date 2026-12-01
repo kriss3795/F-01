@@ -1122,3 +1122,10 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
 - **Año 1.581**: 4.587 seres, 35 especies vivas de 379, 8 células medias (subiendo). Pico de memoria
   187 MB (baja: especies extintas sueltan su genoma), archivo 28 MB (bajó de 37), árbol 98 KB,
   bitácora 103 KB. Sin ALERTA.
+- **Año ~2.120**: 3.460 seres, 30 especies vivas de 527, **134 grupos mayores** (41 en el año 1.000),
+  9 células medias (5 en el año 1.000). La baja de población (de ~5.000 a ~3.400 desde el año 1.500) es
+  por cuerpos más grandes: la materia de un adulto medio pasó de 0,66 a 1,09 millones de átomos; la masa
+  viva total se mantiene. Cuerpos 10+: 504 adultos (285 en el 1.000), cavidad en 205, bolsillo en 397,
+  intestino en 83%, 2 tejidos, contraste 148‰, 16‰ de células asfixiadas (antes 0: cuerpos ya gruesos).
+  Nervios: tejido conductor en casi todos (3.150 de 3.158), 78 conexiones medias (34 en el 1.000).
+  Parásitos 362 (11%). Sexo con otro adulto 49%. Vivir de comer sigue en ~0,5%. Sin ALERTA.
