@@ -887,3 +887,23 @@ Desde copia de h2000 (año 285); control c0: año 330 → 4.644 seres, 30 especi
   Año 40: 6.912 seres/6 especies y 6.711/3. Seguir hasta 300 y comparar especies con h2000 (17 al año 135,
   31 al 285) para resolver la sospecha de que CHUPAR frena la especiación.
 - Verificado: `mundo 6` ed3ef011… (sin cambio), `guardar` idéntico.
+
+## N9: REFERENCIAS Y LISTA DE CONSTANTES (2026-12-01)
+
+- Nuevo documento `f02/CONSTANTES.md`: todas las constantes que no son ley, por tema, con origen (medida /
+  diseño / a ojo) y riesgo; y las 10 de mayor riesgo para barrer en el chequeo final. No se cambió ninguna.
+- Mundos desde cero, misma química, a edad parecida (seres / especies / células medias):
+  - h2000 (sin CHUPAR ni CONCHA), año 135: 5.235 / 17 / 9,3
+  - ref5 (CONCHA, CHUPAR=0), año 135: 9.359 / 16 / 5,6
+  - ref4 (CONCHA, CHUPAR=1500), año 145: 10.748 / 10 / 2,7
+  - ref2 (CONCHA, CHUPAR=3000 = por defecto), año 150: 6.705 / 17 / 4,9
+  - ref3 (por defecto, otra semilla de mundo), año 125: 11.415 / 13 / 2,4
+  - ref (CHUPAR=3000 sin CONCHA), año 150: 5.024 / 7 / 6,8
+- Lectura honesta: el orden no es monótono (1500 sale peor que 3000), así que **la diferencia entre
+  corridas es más grande que el efecto de las leyes**. No hay evidencia de que CHUPAR frene las especies
+  (ref2 tiene 17 como h2000). Sí hay una señal a vigilar: todos los mundos con CONCHA crecen de tamaño más
+  lento que h2000 (5,6 / 4,9 / 2,7 / 2,4 contra 9,3). Puede ser azar (h2000 es una sola corrida) o que el
+  refugio quita presión para ser grande (ser grande protegía de ser tragado).
+- Falta para decidir: réplicas. Protocolo propuesto: 3 semillas de mundo × {CONCHA 0, CONCHA 2M} hasta el
+  año 150, mirando células medias y especies; son ~36 tandas de 5 min. Mientras tanto se dejan los valores.
+- `mundo 6` por defecto sigue en ed3ef011… (no se tocó la simulación).
