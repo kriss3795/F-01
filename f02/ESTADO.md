@@ -683,3 +683,27 @@ de F-01, y todo lo que Kriss pidió. Informarle el resultado del chequeo antes d
   interactúen, lo cual debería aparecer con evolución. Verificarlo en la etapa 9.
 - La caché de proteínas por gen (para no recalcular al nacer) aún no existe; hará falta para la velocidad.
 - Las 18 lecciones de F-01 están listadas en el documento de diseño.
+
+## N2c: 600 AÑOS, SOSTÉN Y RESERVA (2026-12-01)
+
+- **Hito: los dos mundos largos pasaron el año 600 sin ALERTA.** Control (/tmp/xa, leyes viejas): año 635,
+  6.253 seres, 27 especies. Con intestino (/tmp/xc): año 625, 5.033 seres, 26 especies. El de antes de la
+  ley MEZCLA se extinguía en el 573.
+- Corrección: un mundo guardado con versión anterior conserva sus leyes (las nuevas quedan apagadas al cargar).
+- Medido antes de cambiar (xc, año 625, cuerpos de 10+): alto medio 4,0; aguante (rigidez) 305; reserva 344,
+  que aporta ~170 de un tope de 6.462. No existe tejido rígido ni de reserva. 29% de las muertes son de hambre.
+- Leyes nuevas, **apagadas por defecto** (formato versión 10, lee 7–9):
+  - SOSTEN: alto que da sombra = min(alto, 2 + aguante/SOSTEN).
+  - RESERVA: el tejido de reserva guarda energía aparte (no retrasa crecer ni criar).
+- Prueba desde copia de xc (F02_FORZAR_LEYES=1), contra control al año 665:
+  - SOSTEN=300 (hasta año 715): aguante 333 → 471 (+40%); forma, tejidos y contraste dentro/fuera sin cambio.
+  - RESERVA=8000 (hasta año 705): reserva 361 → 402; energía media sube (7.612 vs 5.241) pero la proporción
+    de muertes por hambre no baja (30,5% vs 28,2%).
+  - Veredicto: señal débil en sostén, ninguna en reserva. NO se adoptan. Las células de dentro siguen
+    haciendo lo mismo que las de fuera (captar luz).
+- Verificado: materia exacta, `mundo 6` determinista, `guardar` idéntico byte a byte.
+- Lectura: el laboratorio (`tejidos`) logra el contraste en 120 generaciones con selección directa; en el mundo
+  la presión es indirecta y débil. Siguiente: medir por qué una célula interior que capta luz no paga
+  (¿capta_luz solo cuenta expuestas? sí) y sin embargo se mantiene: costo de fabricar lo inútil demasiado
+  bajo frente a la interferencia. Probar ley de "función inútil cuesta" localizada (interior que fabrica
+  captación paga y no rinde) con barrido, y mundos de prueba más largos (200+ años por variante).

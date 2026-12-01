@@ -47,6 +47,8 @@ pub struct Fenotipo {
     pub toxina: i64,
     pub pinchos: i64,
     pub reserva: i64,
+    /// rigidez de todo el cuerpo, con tope por célula: lo que puede sostener altura
+    pub aguante: i64,
     pub nervio: i64,
     pub sentidos: [i64; 4],
     /// ancho y alto del cuerpo, y cuán simétrico es de izquierda a derecha (0 a 1000)
@@ -202,6 +204,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         }
         f.empuje += tope(p(F_CONTRAE), 3000, 1000);
         f.reserva += p(F_ALMACENA);
+        f.aguante += tope(p(F_RIGIDEZ), 1000, 1000);
         f.nervio += p(F_NERVIO);
         if y as usize == LADO - 1 { f.anclaje += p(F_ADHIERE) * 2; }
         let lado = 2 * x as i32 - centro2;
