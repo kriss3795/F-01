@@ -872,6 +872,8 @@ fn comer(q: &Quimica) {
       let sen = m.seres.iter().filter(|s| m.fichas[s.f as usize].sis.sensores > 0).count(); let efe = m.seres.iter().filter(|s| m.fichas[s.f as usize].sis.efectoras > 0).count();
       let con: usize = m.seres.iter().map(|s| m.fichas[s.f as usize].sis.conexiones()).sum::<usize>() / n;
       println!("  nervios: de {n} seres, con células sensoras {sen}, efectoras {efe}, con células conductoras {cond}, con conexiones rápidas {rap}; conexiones medias {con}"); }
+    { let mut con = 0; let (mut ap, mut he, mut mx, mut viejos) = (0i64, 0i64, 0i64, 0); for s in &m.seres { let (p, a, h) = s.sis.aprendizaje(); if p { con += 1; } if s.edad > 50 && h > 0 { viejos += 1; ap += a; he += h; mx = mx.max(a * 1000 / h); } }
+      println!("  aprender: seres con nodos que aprenden {con} de {}; en {viejos} seres de más de 50 días, lo aprendido es {} por mil de lo heredado (máximo {} por mil)", m.seres.len(), ap * 1000 / he.max(1), mx); }
     println!("  chupar: {} veces, energía pasada {}; seres que sacan más de la mitad de chupar a otros {}; más de un décimo {}", m.chupado[0], m.chupado[1], chupa50, chupa10);
     mejores.sort(); mejores.dedup(); mejores.reverse();
     for &(p, f) in mejores.iter().take(5) {

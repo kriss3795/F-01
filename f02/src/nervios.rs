@@ -125,6 +125,8 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
 
 impl Sistema {
     pub fn conexiones(&self) -> usize { self.aristas.len() }
+    /// para medir: (¿tiene nodos que aprenden?, suma de |lo aprendido| en pesos, suma de |pesos heredados|)
+    pub fn aprendizaje(&self) -> (bool, i64, i64) { (self.nodos.iter().any(|n| n.plasticidad > 0), self.plastico.iter().map(|&p| (p as i64).abs() / 1000).sum(), self.aristas.iter().map(|a| (a.2 as i64).abs()).sum()) }
     /// bytes aproximados que ocupa (para medir memoria)
     pub fn tamano(&self) -> usize { self.nodos.capacity() * std::mem::size_of::<Nodo>() + self.aristas.capacity() * 8 + self.rapidas.capacity() + (self.act.capacity() + self.plastico.capacity() + self.previo.capacity()) * 4 + (self.borrador[0].capacity() + self.borrador[1].capacity()) * 8 }
     /// actividad de cada nodo en este instante (para guardar el mundo)

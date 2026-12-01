@@ -1057,3 +1057,21 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   anterior en 180 s, en paralelo). `mundo 6` ed3ef011…, `guardar` idéntico, materia exacta.
 - Servidor: la pasada de las 13:02 UTC usó aún el guion viejo (umbral 450) y no corrió con 392 MB libres;
   la de las 13:32 usa umbral 340 y tope 320 (con el motor anterior, pico ~254): debería correr.
+
+## N17: APRENDIZAJE — SE USA MUCHO, SIRVE POCO (2026-12-01)
+
+- Medido con `comer` (línea "aprender"): tienen nodos que aprenden 2.013 de 4.284 (kB_3) y 2.943 de 4.029
+  (ref2). En seres de más de 50 días, lo aprendido equivale a 16% y 41% de los pesos heredados. O sea:
+  aprenden bastante, pero lo que aprenden no les da ventaja (N5: apagarlo no cambiaba nada).
+- Error mío corregido: con F02_FORZAR_LEYES, las marcas de prueba (ciego, sin aprender, sin preferencia,
+  crianza) se perdían porque el mundo se rearma al cambiar leyes. Ahora se ponen después. Las pruebas de
+  N4–N5 no usaban FORZAR, así que siguen valiendo; la primera corrida de esta prueba salió repetida por
+  ese error y se rehízo.
+- Ley nueva PARCHES (formato v17, lee 7–16; por defecto 0): nubes en bloques de 6×6 lugares que cambian
+  la luz ±PARCHES‰ cada 20 días, sin regla heredable.
+- Par desde copia de kB_3 (año 410), los dos con PARCHES=600; seres / especies:
+  con aprendizaje 470 → 4.612 / 18; 490 → 4.407 / 17; 500 → 4.779 / 17.
+  sin aprendizaje 470 → 4.050 / 20; 490 → 3.777 / 23; 500 → 4.703 / 25.
+  Con nubes, aprender da entre 2% y 14% más seres, pero menos especies. Señal débil, no concluyente.
+- No se adopta PARCHES. El aprendizaje queda como PARCIAL: existe y se usa, ventaja chica solo en un
+  ambiente cambiante. `mundo 6` por defecto sigue en ed3ef011….

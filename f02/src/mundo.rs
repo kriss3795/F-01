@@ -78,17 +78,21 @@ pub struct Leyes {
     /// inútil: 0 = como antes. Si no, a una célula de dentro le cuesta más fabricar maquinaria que solo sirve en
     /// la superficie: su costo de fabricar sube en esta cantidad (milésimas) por toda su maquinaria así
     pub inutil: i64,
+    /// parches: 0 = no hay. Si no, el cielo tiene nubes que cambian de lugar cada 20 días sin aviso: en
+    /// bloques de 6×6 lugares la luz sube o baja hasta esta cantidad (milésimas). Lo que sirvió ayer en un
+    /// lugar puede no servir mañana: se puede aprender en vida, no heredar
+    pub parches: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0, parches: 0 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar), ("CONCHA", &mut self.concha), ("REPARTO", &mut self.reparto), ("INUTIL", &mut self.inutil)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar), ("CONCHA", &mut self.concha), ("REPARTO", &mut self.reparto), ("INUTIL", &mut self.inutil), ("PARCHES", &mut self.parches)]
     }
 }
 
@@ -484,6 +488,14 @@ impl<'a> Mundo<'a> {
 
     pub fn luz_c(&self, c: usize) -> i64 {
         let mut l = self.luz(c / self.w) * self.perillas.luz / 1000;
+        if self.leyes.parches > 0 {
+            // nubes: cada bloque de 6×6 lugares cambia de luz cada 20 días, sin regla que se pueda heredar
+            let (bx, by, epoca) = ((c % self.w) as u64 / 6, (c / self.w) as u64 / 6, self.dia / 20);
+            let mut z = bx.wrapping_mul(0x9E3779B97F4A7C15) ^ by.wrapping_mul(0xC2B2AE3D27D4EB4F) ^ epoca.wrapping_mul(0x165667B19E3779F9);
+            z ^= z >> 31; z = z.wrapping_mul(0xBF58476D1CE4E5B9); z ^= z >> 29;
+            let p = self.leyes.parches.clamp(0, 1000);
+            l = l * (1000 - p + (z % (2 * p as u64 + 1)) as i64) / 1000;
+        }
         let a = self.altura(c);
         // el agua apaga la luz con la profundidad: abajo de unos 500 casi no llega nada
         if a < 0 { l = l * self.leyes.oscuridad / (self.leyes.oscuridad + a * a); }
@@ -955,7 +967,7 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(16); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(17); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
@@ -1012,7 +1024,7 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if !(7..=16).contains(&version) { return None; }
+        if !(7..=17).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
             fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
@@ -1032,7 +1044,8 @@ impl<'a> Mundo<'a> {
         if version < 14 { m.leyes.concha = 0; }
         if version < 15 { m.leyes.reparto = 0; }
         if version < 16 { m.leyes.inutil = 0; }
-        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, _ => usize::MAX };
+        if version < 17 { m.leyes.parches = 0; }
+        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, 16 => 27, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;

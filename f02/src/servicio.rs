@@ -182,17 +182,18 @@ pub fn vivir(q: &Quimica) {
             Some(mut m) => {
                 eprintln!("mundo retomado en el día {}", m.dia);
                 // SOLO PARA EXPERIMENTOS: cambiar leyes de un mundo ya creado (nunca en el mundo de verdad)
-                // SOLO PARA EXPERIMENTOS: apagar la conducta o los sentidos
-                m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
-                m.ciego = std::env::var("F02_CIEGO").is_ok();
-                m.sin_aprender = std::env::var("F02_SIN_APRENDER").is_ok();
-                m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
-                m.crianza_forzada = std::env::var("F02_CRIANZA").ok().and_then(|v| v.parse().ok());
                 if std::env::var("F02_FORZAR_LEYES").is_ok() {
                     let mut ley = m.leyes.clone();
                     for (nombre, v) in ley.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
                     if let Some(m2) = Mundo::cargar_con_leyes(q, &std::fs::read(&principal).unwrap_or_default(), ley) { eprintln!("EXPERIMENTO: leyes cambiadas a {:?}", m2.leyes); m = m2; }
                 }
+                // SOLO PARA EXPERIMENTOS: apagar la conducta, los sentidos, el aprendizaje o la preferencia
+                // (después de cambiar leyes, que rearma el mundo y perdería estas marcas)
+                m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
+                m.ciego = std::env::var("F02_CIEGO").is_ok();
+                m.sin_aprender = std::env::var("F02_SIN_APRENDER").is_ok();
+                m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
+                m.crianza_forzada = std::env::var("F02_CRIANZA").ok().and_then(|v| v.parse().ok());
                 m
             }
             None => {
