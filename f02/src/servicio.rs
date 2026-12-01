@@ -163,7 +163,10 @@ pub fn vivir(q: &Quimica) {
     let cerrojo = carpeta.join("cerrojo");
     if let Ok(t) = std::fs::read_to_string(&cerrojo) {
         if let Ok(pid) = t.trim().parse::<u32>() {
-            if pid != std::process::id() && Path::new(&format!("/proc/{pid}")).exists() {
+            // vivo de verdad = su línea de órdenes existe y es un `vivir` (un proceso muerto sin recoger la tiene vacía,
+            // y un número reutilizado por otro programa no cuenta)
+            let orden = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+            if pid != std::process::id() && orden.windows(5).any(|w| w == b"vivir") {
                 eprintln!("YA HAY OTRO PROCESO (número {pid}) HACIENDO VIVIR ESTE MUNDO. Este no arranca.");
                 return;
             }

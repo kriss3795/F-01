@@ -919,3 +919,37 @@ Pares desde cero, misma semilla de mundo, CHUPAR por defecto; A = CONCHA 0, B = 
 - Dato útil para el chequeo final: el momento en que los cuerpos empiezan a crecer varía mucho entre
   mundos (a los 120 años, entre 2,8 y 9 células). Para juzgar una ley por tamaño hacen falta pares con la
   misma semilla, nunca corridas sueltas.
+
+## CHEQUEO FINAL — PARTE 1: MECÁNICA (2026-12-01, leyes por defecto v14)
+
+1. Compila sin avisos — **PASA** (0 warnings).
+2. Determinismo: `mundo 6` dos veces en paralelo, md5 iguales (ed3ef011…) — **PASA**.
+3. Guardar y retomar idéntico byte a byte; archivo dañado en 1 bit y archivo cortado se rechazan — **PASA**.
+4. Materia exacta año por año, con conchas, en 5 semillas de mundo (36, 1, 2, 7, 8) — **PASA**.
+5. Energía: revisadas todas las líneas que suman o restan energía. Entra solo por la luz (y la del caldo y
+   los fundadores al crear). Comer restos, tragar y chupar son traspasos con tope en lo que hay. Salidas
+   declaradas: gasto, tope de energía, daño de ataque, veneno, restos que se deshacen. — **PASA con nota:**
+   si un ser muere con energía negativa esa deuda se borra (creación mínima, acotada por un día de gasto).
+6. Servicio:
+   - corte brusco (`kill -9`) 6 veces y retomar: nunca se corrompe; se pierde a lo más el tramo desde el
+     último guardado (guarda cada 300 s) — **PASA**.
+   - archivo principal dañado → usa el respaldo y sigue — **PASA**.
+   - principal y respaldo dañados → ALERTA.txt, se detiene, NO crea mundo nuevo, no pisa el archivo — **PASA**.
+   - cerrojo: segundo proceso sobre la misma carpeta se niega — **FALLABA en un caso, ARREGLADO**: un proceso
+     muerto sin recoger (zombi) seguía contando como vivo y el mundo no arrancaba tras un corte. Ahora se
+     mira la línea de órdenes del proceso (tiene que ser un `vivir`). Probado 3 veces: se niega con otro
+     vivo y arranca al instante tras matar al dueño.
+   - perillas.txt: luz 1000→800 aplicada; acto meteorito hecho una sola vez (475 muertos) y escrito en la
+     crónica como ACTO DE KRISS; línea mala avisada en perillas_avisos.txt sin detener — **PASA**.
+   - F02_LEY_* al retomar un mundo existente se ignoran (CHUPAR siguió activo) — **PASA**.
+7. Compatibilidad: mundos guardados v7/v8 (xa) y v9 (xc) cargan y conservan sus leyes (sin chupar ni
+   conchas) — **PASA**.
+8. Exportes: estado, mapa, cuerpos y árbol son JSON válidos; visor, service worker y manifest sin errores
+   de sintaxis — **PASA**.
+9. Rendimiento en esta máquina (2 procesos en paralelo): ~9 años/min al año 20, ~7 al 150, ~10 al 375 y al
+   750. Memoria máxima: 254 MB (mundo joven), 312 MB (año 375), 288 MB (año 790): no crece con la edad.
+   **PASA aquí; SIN MEDIR en el servidor** (e2-micro: 1 GB compartido con F-01 y CPU más lenta). Es la
+   única prueba de mecánica que falta y necesita el sí de Kriss.
+
+Recuento parte 1: 9 grupos, todos pasan; 1 falla encontrada y arreglada (cerrojo con zombi); 1 nota
+(deuda de energía al morir); 1 pendiente externo (medir en el servidor).
