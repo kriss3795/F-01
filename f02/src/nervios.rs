@@ -45,6 +45,10 @@ pub struct Sistema {
     pub sensores: usize,
     pub conductoras: usize,
     pub efectoras: usize,
+    /// espacio de trabajo reutilizado en cada instante (no es estado: no se guarda)
+    borrador: [Vec<i64>; 2],
+    previo: Vec<i32>,
+    hay_rapidas: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -113,7 +117,8 @@ pub fn construir(c: &Cuerpo, expuesta: &[u8]) -> Sistema {
         }
     }
     let (n, m) = (nodos.len(), aristas.len());
-    Sistema { nodos, aristas, rapidas, act: vec![0; n], plastico: vec![0; m], sensores, conductoras, efectoras }
+    let hay_rapidas = rapidas.iter().any(|&r| r);
+    Sistema { nodos, aristas, rapidas, act: vec![0; n], plastico: vec![0; m], sensores, conductoras, efectoras, borrador: [vec![0; n], vec![0; n]], previo: vec![0; n], hay_rapidas }
 }
 
 impl Sistema {
@@ -131,7 +136,9 @@ impl Sistema {
     /// `recompensa`: cómo le fue desde el instante anterior (energía ganada o perdida), de -1000 a 1000.
     pub fn paso(&mut self, estimulo: &[[i32; 2]; 4], recompensa: i32) -> Salidas {
         let n = self.nodos.len();
-        let mut entra = vec![0i64; n];
+        let mut entra = std::mem::take(&mut self.borrador[0]);
+        let mut total = std::mem::take(&mut self.borrador[1]);
+        let mut previo = std::mem::take(&mut self.previo);
         for (k, nd) in self.nodos.iter().enumerate() {
             let mut e = nd.marcapasos as i64;
             for s in 0..4 {
@@ -146,14 +153,14 @@ impl Sistema {
         for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
             if !self.rapidas[i] { entra[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000; }
         }
-        let previo = self.act.clone();
+        previo.copy_from_slice(&self.act);
         for k in 0..n {
             self.act[k] = ((previo[k] as i64 + entra[k].clamp(-1000, 1000)) / 2) as i32;
         }
         // señales conducidas: lo que la célula conductora hace AHORA, y alcanzan a dar dos relevos
-        if self.rapidas.iter().any(|&r| r) {
+        if self.hay_rapidas {
             for _ in 0..2 {
-                let mut total = entra.clone();
+                total.copy_from_slice(&entra);
                 for (i, &(a, b, w)) in self.aristas.iter().enumerate() {
                     if self.rapidas[i] { total[b as usize] += (w + self.plastico[i] / 1000) as i64 * self.act[a as usize] as i64 / 1000; }
                 }
@@ -198,6 +205,8 @@ impl Sistema {
             }
         }
         // descoordinadas rinden la mitad; bien coordinadas, todo
+        self.borrador = [entra, total];
+        self.previo = previo;
         s.empuje[0] = s.empuje[0] * (500 + coherencia / 2) / 1000;
         s.empuje[1] = s.empuje[1] * (500 + coherencia / 2) / 1000;
         s

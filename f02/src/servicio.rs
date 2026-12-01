@@ -210,6 +210,6 @@ pub fn vivir(q: &Quimica) {
             std::process::exit(3);
         }
         if fin || ultimo_guard.elapsed().as_secs() >= 300 { if let Err(e) = guardar_mundo(&m, carpeta) { eprintln!("no se pudo guardar: {e}"); } ultimo_guard = std::time::Instant::now(); }
-        if fin { eprintln!("detenido en el día {} por límite de tiempo", m.dia); return; }
+        if fin { eprintln!("detenido en el día {} por límite de tiempo; tiempos: leer {:.1} desarrollar {:.1} analizar {:.1} | conducta {:.1} caza {:.1} lugares {:.1} resto del día {:.1} (el resto incluye leer y desarrollar)", m.dia, m.reloj[0].as_secs_f64(), m.reloj[1].as_secs_f64(), m.reloj[2].as_secs_f64(), m.reloj_dia[0].as_secs_f64(), m.reloj_dia[1].as_secs_f64(), m.reloj_dia[2].as_secs_f64(), m.reloj_dia[3].as_secs_f64()); return; }
     }
 }

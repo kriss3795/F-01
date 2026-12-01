@@ -122,13 +122,18 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
                     campos[s][pos[c].1 as usize * LADO + pos[c].0 as usize] += expr[c][j as usize] / 3;
                 }
             }
-            // un campo vacío sigue vacío: no hace falta difundirlo
-            if campos[s].iter().all(|&v| v == 0) { continue; }
+            // un campo vacío sigue vacío, y lejos de donde hay señal todo sigue en cero: solo se recorre
+            // el rectángulo donde hay algo, más un borde. Mismas cuentas, muchas menos.
+            let (mut x0, mut x1, mut y0, mut y1) = (LADO, 0usize, LADO, 0usize);
+            for y in 0..LADO { for x in 0..LADO { if campos[s][y * LADO + x] != 0 { x0 = x0.min(x); x1 = x1.max(x); y0 = y0.min(y); y1 = y1.max(y); } } }
+            if x0 > x1 { continue; }
             for _ in 0..2 {
-                tmp.copy_from_slice(&campos[s]);
+                let (ax, bx, ay, by) = (x0.saturating_sub(1), (x1 + 1).min(LADO - 1), y0.saturating_sub(1), (y1 + 1).min(LADO - 1));
+                let (cx, dx, cy, dy) = (ax.saturating_sub(1), (bx + 1).min(LADO - 1), ay.saturating_sub(1), (by + 1).min(LADO - 1));
+                for y in cy..=dy { tmp[y * LADO + cx..=y * LADO + dx].copy_from_slice(&campos[s][y * LADO + cx..=y * LADO + dx]); }
                 let v = &tmp;
-                for y in 0..LADO {
-                    for x in 0..LADO {
+                for y in ay..=by {
+                    for x in ax..=bx {
                         let i = y * LADO + x;
                         let mut suma = v[i] * 4;
                         if x + 1 < LADO { suma += v[i + 1]; }
@@ -138,6 +143,7 @@ pub fn desarrollar(g: &Genoma) -> Cuerpo {
                         campos[s][i] = suma / 8 * 7 / 8;
                     }
                 }
+                x0 = ax; x1 = bx; y0 = ay; y1 = by;
             }
         }
         // 2. cada célula actualiza sus genes según sus propios interruptores, las señales que le

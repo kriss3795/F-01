@@ -193,6 +193,8 @@ pub struct Mundo<'a> {
     pub cuenta: Cuenta,
     /// tiempo gastado en leer genomas, desarrollar cuerpos y analizarlos (solo para medir)
     pub reloj: [std::time::Duration; 3],
+    /// tiempo en conducta, caza, lugares y el resto del día (solo para medir)
+    pub reloj_dia: [std::time::Duration; 4],
     /// altura de cada lugar: negativa es profundidad bajo el agua, positiva es tierra
     pub alt: Vec<i16>,
     hielo_hasta: u64,
@@ -247,7 +249,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -481,7 +483,7 @@ impl<'a> Mundo<'a> {
     }
 
     /// Un instante: cada ser siente, decide y se mueve.
-    fn instante_conducta(&mut self, n0: usize, masa: &[i64], ac: &mut [Conducta]) {
+    fn instante_conducta(&mut self, n0: usize, masa: &[i64], ac: &mut [Conducta], luz: &[i32], temp: &[i32]) {
         let w = self.w;
         for i in 0..n0 {
             if !self.seres[i].vivo { continue; }
@@ -494,12 +496,12 @@ impl<'a> Mundo<'a> {
                 let (ix, iy) = self.vecina(x, y, rumbo + 3);
                 let (dx, dy) = self.vecina(x, y, rumbo + 1);
                 let (ci, cd) = (iy * w + ix, dy * w + dx);
-                let est = [[self.luz_c(ci).min(1600) as i32 * 5 / 8, self.luz_c(cd).min(1600) as i32 * 5 / 8],
+                let est = [[luz[ci], luz[cd]],
                     // olor: materia muerta y seres vivos del lugar vecino
                     [(self.restos_e[ci] / 4 + self.ocup[ci].len() as i64 * 60).clamp(0, 1000) as i32, (self.restos_e[cd] / 4 + self.ocup[cd].len() as i64 * 60).clamp(0, 1000) as i32],
                     // presión: materia viva del lugar vecino (y la mitad de la del propio) comparada con el propio tamaño
                     { let yo = self.fichas[f].fen.celulas as i64 * frac / 1000 + 1; let p = |k: usize| ((masa[k] + masa[c] / 2) * 40 / yo).clamp(0, 1000) as i32; [p(ci), p(cd)] },
-                    [self.temp_c(ci).clamp(0, 1000) as i32, self.temp_c(cd).clamp(0, 1000) as i32]];
+                    [temp[ci], temp[cd]]];
                 let premio = self.seres[i].premio;
                 sal = self.seres[i].sis.paso(&est, premio);
                 self.cuenta.pasos += 1;
@@ -611,13 +613,22 @@ impl<'a> Mundo<'a> {
         // el día tiene varios instantes de conducta: en cada uno todos sienten, deciden y se mueven, y
         // después se caza entre los que quedaron en el mismo lugar. Reaccionar a tiempo es escapar.
         let mut ac = vec![Conducta::default(); n0];
+        // la luz y la temperatura de cada lugar no cambian dentro del día: se calculan una vez
+        let luz_hoy: Vec<i32> = (0..w * h).map(|c| self.luz_c(c).min(1600) as i32 * 5 / 8).collect();
+        let temp_hoy: Vec<i32> = (0..w * h).map(|c| self.temp_c(c).clamp(0, 1000) as i32).collect();
         for _ in 0..INSTANTES {
+            let t0 = std::time::Instant::now();
             let masa = self.lugares(n0);
-            self.instante_conducta(n0, &masa, &mut ac);
+            let t1 = std::time::Instant::now();
+            self.instante_conducta(n0, &masa, &mut ac, &luz_hoy, &temp_hoy);
+            let t2 = std::time::Instant::now();
             self.lugares(n0);
+            let t3 = std::time::Instant::now();
             self.instante_caza(n0, &mut ac);
+            self.reloj_dia[0] += t2 - t1; self.reloj_dia[1] += t3.elapsed(); self.reloj_dia[2] += (t1 - t0) + (t3 - t2);
         }
         self.lugares(n0);
+        let t_resto = std::time::Instant::now();
         for i in 0..n0 {
             if !self.seres[i].vivo { continue; }
             let f = self.seres[i].f as usize;
@@ -815,6 +826,7 @@ impl<'a> Mundo<'a> {
             self.restos_cuenta[1] += pierde;
             for k in 0..N_FIRMA { self.restos_firma[c][k] -= self.restos_firma[c][k] / 1000 * desh + self.restos_firma[c][k] % 1000 * desh / 1000; }
         }
+        self.reloj_dia[3] += t_resto.elapsed();
         self.dia += 1;
         if self.dia % DIAS_ANO == 0 { self.eventos_del_ano(); }
         if self.dia % (5 * DIAS_ANO) == 0 { self.censo(); }
@@ -874,7 +886,7 @@ impl<'a> Mundo<'a> {
         if l.u()? != 7 { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
