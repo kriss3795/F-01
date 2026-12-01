@@ -570,6 +570,14 @@ la baja de población, tamaño, tejidos, especies y el linaje comedor; (2) lote 
 conducción en 4 mundos; (3) decidir con datos si se insiste en comedores puros (más mundo
 oscuro: fosas más grandes) o se acepta un mundo de mixtos.
 
+### DECISIÓN DE KRISS (30 nov 2026, 22:04): "Hay q lograr corregir todo"
+No hay punto de corte: se sigue hasta resolver tamaño/órganos, comedores, nervios, selección
+sexual, cuidado de crías visible, parásitos/simbiosis/objetos, visor y chequeo final. No
+preguntarle de nuevo si se corta. Kriss dijo que estaba perdido con tantos informes: informar
+SOLO en hitos (algo resuelto de verdad o un obstáculo que exija su decisión), en pocas líneas,
+con una lista fija de "resuelto / falta". Seguir encadenando trabajo sin esperar respuesta.
+Método obligatorio: leyes explícitas + barrido + controles + varias semillas; nada a ojo.
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten
