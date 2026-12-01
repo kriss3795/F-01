@@ -466,6 +466,39 @@ BARRIDO sistemático (muchos mundos cortos por combinación) midiendo a la vez t
 % de energía por comer, desplazamiento, vida en lo hondo, nervio medio y supervivencia; elegir
 la zona donde conviven varios modos de vida y recién ahí medir nervios con y sin conducción.
 
+### N1c: leyes explícitas y primer barrido — infraestructura hecha; NINGUNA zona cumple aún
+Leyes (struct Leyes en mundo.rs, 13 números de la física del mundo): se guardan con el mundo
+(formato versión 5) y en la prueba `mundo` se cambian con F02_LEY_<NOMBRE>=valor. Con los
+valores por defecto el resultado es idéntico al anterior (misma suma de control).
+/tmp/barrido.sh "LEY=valor" ... -- semillas  -> una línea por corrida en /tmp/barrido.csv.
+Criterio fijado ANTES de mirar: (a) tamaño medio >= 5 células, (b) >= 15% de la energía por
+comer o seres que vivan más de comer que de la luz, (c) desplazamiento, (d) población estable.
+Barrido 1 (15 años, semillas 36 y 37; columnas: seres, células, desplazados, % luz/restos/tragar):
+- base:                 2917/1841 seres; 2/3 células; 2150/524 despl.; 89/7/3 y 89/6/3
+- E_CELULA 100:         1238/1477; 5/4; 153/267; 89/6/3 y 92/4/2
+- E_CELULA 600:         725/2030; 3/2; 19/407; 84/8/7 y 91/5/2
+- COMER_RINDE 2500:     1371/1535; 4/4; 3/112; 82/3/13 y 81/3/15
+- COMER_RINDE 5000:     1852/1361; 3/3; 679/181; 84/2/13 y 80/2/16
+- LUZ_RINDE 600:        EXTINCIÓN en ambos
+- LUZ_LUGAR 1000:       EXTINCIÓN en ambos
+- TRAGAR_TAMANO 1500:   1289/610; 4/4; 17/0; 88/6/5 y 86/7/6
+- TRAGAR_TAMANO 6000:   4731/4595; 2/3; 783/961; 94/5/0 y 93/5/0
+- TOMA_DIAS 5:          2493/3338; 3/2; 392/1772; 82/10/7 y 89/6/4
+- MORT_BASE 400:        2881/2908; 3/3; 369/655; 87/8/4 y 85/8/5
+- E 100 + COMER 5000:   1658/1161; 5/4; 153/172; 89/1/8 y 87/1/10
+- lo anterior + TRAGAR 1500: 1119/946; 5/5; 38/171; 87/1/10 y 90/1/7
+Lectura franca: ninguna combinación cumple (a) y (b) a la vez. Nadie vive más de comer que de
+la luz en ningún caso. El tamaño se mueve entre 2 y 5; comer llega a 15-18% solo quintuplicando
+su rendimiento. Menos luz extingue al ser inicial (RIESGO: el fundador vive al límite).
+Límites del método: 15 años muestran ecología, no evolución lenta (pasar a vivir de comer
+puede tardar cientos de años); 2 semillas por punto es poco.
+SIGUIENTE (N1d): (1) barrer con horizontes largos usando `vivir` con leyes (añadir lectura de
+leyes al crear el mundo en servicio) en trozos; (2) atacar la causa de fondo de que nadie sea
+comedor: el ser inicial casi no tiene función digestiva y cada célula solo rinde si da al
+exterior; evaluar sembrar DOS seres iniciales hallados al azar (uno que viva de la luz y otro
+que viva de comer), lo que es legítimo (no se diseñan) y fue idea del diseño original ("junto
+a él, seres aún más simples que viven de la luz y de la materia muerta").
+
 ## Falta (en este orden)
 
 9. Buscar el ser inicial: no diseñarlo a mano, sino elegir entre genomas al azar los que resulten

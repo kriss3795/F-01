@@ -480,6 +480,8 @@ fn prueba_mundo(q: &Quimica) {
     let mut m = mundo::Mundo::nuevo(q, semilla_mundo, 48, 24, &f.adn, 300);
     m.ritmo_eventos = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     m.exigencia_cruce = std::env::args().nth(6).and_then(|s| s.parse().ok()).unwrap_or(6);
+    for (nombre, v) in m.leyes.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } }
+    if m.leyes != mundo::Leyes::default() { println!("  LEYES CAMBIADAS PARA ESTA PRUEBA: {:?}", m.leyes); }
     m.sin_conducta = std::env::var("F02_SIN_CONDUCTA").is_ok();
     m.sin_preferencia = std::env::var("F02_SIN_PREFERENCIA").is_ok();
     m.crianza_forzada = std::env::var("F02_CRIANZA").ok().and_then(|v| v.parse().ok());
