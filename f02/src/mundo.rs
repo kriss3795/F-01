@@ -95,7 +95,7 @@ pub struct Leyes {
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0, parches: 0, estorbo: 0, simbiosis: 0 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0, parches: 0, estorbo: 0, simbiosis: 1000 }
     }
 }
 

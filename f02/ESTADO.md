@@ -1188,3 +1188,10 @@ estorban.
     10.537 / 20 / 33). Año 455: solo 53 pegados; cuerpos de 1–2 células.
   Un par a favor, uno en contra; en el par en contra casi no hay pegados, así que la causa probable es la
   divergencia propia de cada mundo. Tercer par en curso (semilla 5: s5c / sz5).
+  - semilla 5: año 150 → 3.733 / 17 / 75 (control 12.422 / 21 / 27); año 200 → 4.061 / 23 / 71 (control
+    13.774 / 26 / 24). Con simbiosis, cuerpos tres veces más grandes y algo menos de especies.
+- Veredicto: los tres pares divergen en direcciones distintas (más especies; menos y cuerpos chicos;
+  cuerpos grandes), como cualquier cambio en un mundo nuevo; ninguno daña el mundo, el arranque aguanta y
+  la simbiosis existe de verdad (1% a 11% de los seres pegados, dando y chupando). **SIMBIOSIS=1000 se
+  adopta por defecto.** Nuevo md5 de `mundo 6`: d6834a8b… (antes ed3ef011…). `guardar` idéntico, materia
+  exacta.
