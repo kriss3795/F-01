@@ -635,11 +635,11 @@ fn prueba_guardar(q: &Quimica) {
     let anos: u64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(12);
     let fund = buscar_fundadores(q);
     let correr = |m: &mut mundo::Mundo, a: u64| { for _ in 0..a * mundo::DIAS_ANO { m.un_dia(); } };
-    let mut a = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, mundo::Leyes::default());
+    let mut a = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, { let mut l = mundo::Leyes::default(); for (nombre, v) in l.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } } l });
     a.ritmo_eventos = 10;
     correr(&mut a, anos);
     let fin_a = a.guardar();
-    let mut b = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, mundo::Leyes::default());
+    let mut b = mundo::Mundo::nuevo(q, 36, 48, 24, &fund, 400, { let mut l = mundo::Leyes::default(); for (nombre, v) in l.campos() { if let Some(x) = std::env::var(format!("F02_LEY_{nombre}")).ok().and_then(|t| t.parse().ok()) { *v = x; } } l });
     b.ritmo_eventos = 10;
     correr(&mut b, anos / 2);
     let medio = b.guardar();
@@ -874,6 +874,9 @@ fn comer(q: &Quimica) {
       println!("  nervios: de {n} seres, con células sensoras {sen}, efectoras {efe}, con células conductoras {cond}, con conexiones rápidas {rap}; conexiones medias {con}"); }
     { let mut con = 0; let (mut ap, mut he, mut mx, mut viejos) = (0i64, 0i64, 0i64, 0); for s in &m.seres { let (p, a, h) = s.sis.aprendizaje(); if p { con += 1; } if s.edad > 50 && h > 0 { viejos += 1; ap += a; he += h; mx = mx.max(a * 1000 / h); } }
       println!("  aprender: seres con nodos que aprenden {con} de {}; en {viejos} seres de más de 50 días, lo aprendido es {} por mil de lo heredado (máximo {} por mil)", m.seres.len(), ap * 1000 / he.max(1), mx); }
+    { let peg: Vec<&mundo::Ser> = m.seres.iter().filter(|s| s.pegado != 0).collect(); let dan = peg.iter().filter(|s| m.fichas[s.f as usize].fen.secrecion > 0).count(); let chupan = peg.iter().filter(|s| m.fichas[s.f as usize].fen.chupa > 0).count();
+      let mut anf = std::collections::HashSet::new(); for s in &peg { anf.insert(s.pegado); }
+      println!("  simbiosis: pegados ahora {} (anfitriones {}), de ellos secretan {} y tienen canales {}; en {} días: pegado-días {}, energía dada al anfitrión {}, chupada al anfitrión {}", peg.len(), anf.len(), dan, chupan, dias, m.simb[0], m.simb[1], m.simb[2]); }
     println!("  chupar: {} veces, energía pasada {}; seres que sacan más de la mitad de chupar a otros {}; más de un décimo {}", m.chupado[0], m.chupado[1], chupa50, chupa10);
     mejores.sort(); mejores.dedup(); mejores.reverse();
     for &(p, f) in mejores.iter().take(5) {

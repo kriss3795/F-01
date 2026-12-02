@@ -47,6 +47,8 @@ pub struct Fenotipo {
     pub toxina: i64,
     /// canales en la superficie: lo que permite sacarle sustancia a otro cuerpo vivo sin matarlo
     pub chupa: i64,
+    /// lo que sus células de superficie sueltan hacia afuera (secreción): lo que un huésped pegado puede dar
+    pub secrecion: i64,
     /// reconocimiento de lo ajeno en la superficie (media por célula expuesta): defensa contra quien se pega a chupar
     pub defensa: i64,
     pub pinchos: i64,
@@ -220,6 +222,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
             coraza += p(F_RIGIDEZ);
             f.toxina += p(F_TOXINA);
             f.chupa += tope(p(35), 1000, 1000);
+            f.secrecion += tope(p(F_SECRETA), 1000, 1000);
             f.defensa += p(32);
             for s in 0..4 { f.sentidos[s] += p(4 + s); }
             let propios = VEC.iter().filter(|(dx, dy)| en(x as i32 + dx, y as i32 + dy) && c.grilla[(y as i32 + dy) as usize * LADO + (x as i32 + dx) as usize] != 0).count();

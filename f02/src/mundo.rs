@@ -86,17 +86,22 @@ pub struct Leyes {
     /// que se contrae y se desplaza no puede a la vez tenderse quieto al sol. Con empuje por célula igual a
     /// esta cantidad, capta la mitad
     pub estorbo: i64,
+    /// simbiosis: 0 = nadie se pega a nadie. Si no, un ser chico y pegajoso puede quedar pegado a uno grande
+    /// del mismo lugar (de otro linaje): viaja con él y, mientras está pegado, nadie puede tragárselo. Lo que
+    /// pase entre los dos sale de sus cuerpos: si el chico secreta, le da energía al grande (milésimas de
+    /// su secreción por día, con esta ley); si tiene canales, le chupa. Se suelta al crecer o si el grande muere
+    pub simbiosis: i64,
 }
 
 impl Default for Leyes {
     fn default() -> Self {
-        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0, parches: 0, estorbo: 0 }
+        Leyes { e_celula: 300, luz_rinde: 1500, comer_rinde: 4000, costo_vida: 1000, luz_lugar: 3000, oscuridad: 62_500, resbala: 100, deshace: 20, tragar_tamano: 3000, barrido: 6000, mort_base: 150, mort_edad: 2, toma_dias: 15, caldo: 60000, mezcla: 20, costo_celula: 1000, costo_fabricar: 1000, costo_cara: 1000, intestino: 1000, sosten: 0, reserva: 0, holgura: 2000, mover: 1000, chupar: 3000, concha: 2_000_000, reparto: 0, inutil: 0, parches: 0, estorbo: 0, simbiosis: 0 }
     }
 }
 
 impl Leyes {
     pub fn campos(&mut self) -> Vec<(&'static str, &mut i64)> {
-        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar), ("CONCHA", &mut self.concha), ("REPARTO", &mut self.reparto), ("INUTIL", &mut self.inutil), ("PARCHES", &mut self.parches), ("ESTORBO", &mut self.estorbo)]
+        vec![("E_CELULA", &mut self.e_celula), ("LUZ_RINDE", &mut self.luz_rinde), ("COMER_RINDE", &mut self.comer_rinde), ("COSTO_VIDA", &mut self.costo_vida), ("LUZ_LUGAR", &mut self.luz_lugar), ("OSCURIDAD", &mut self.oscuridad), ("RESBALA", &mut self.resbala), ("DESHACE", &mut self.deshace), ("TRAGAR_TAMANO", &mut self.tragar_tamano), ("BARRIDO", &mut self.barrido), ("MORT_BASE", &mut self.mort_base), ("MORT_EDAD", &mut self.mort_edad), ("TOMA_DIAS", &mut self.toma_dias), ("CALDO", &mut self.caldo), ("MEZCLA", &mut self.mezcla), ("COSTO_CELULA", &mut self.costo_celula), ("COSTO_FABRICAR", &mut self.costo_fabricar), ("COSTO_CARA", &mut self.costo_cara), ("INTESTINO", &mut self.intestino), ("SOSTEN", &mut self.sosten), ("RESERVA", &mut self.reserva), ("HOLGURA", &mut self.holgura), ("MOVER", &mut self.mover), ("CHUPAR", &mut self.chupar), ("CONCHA", &mut self.concha), ("REPARTO", &mut self.reparto), ("INUTIL", &mut self.inutil), ("PARCHES", &mut self.parches), ("ESTORBO", &mut self.estorbo), ("SIMBIOSIS", &mut self.simbiosis)]
     }
 }
 
@@ -207,6 +212,10 @@ pub struct Ser {
     pub rapidez: i64,
     /// crías que ha soltado (solo para medir; no se guarda)
     pub crias: u32,
+    /// número propio, que no cambia aunque la lista de seres se reordene
+    pub id: u64,
+    /// número del ser al que va pegado (0 = libre)
+    pub pegado: u64,
 }
 
 #[derive(Default, Clone, Debug)]
@@ -283,6 +292,10 @@ pub struct Mundo<'a> {
     pub crianza_forzada: Option<u64>,
     /// número del último acto de Kriss ya cumplido (para no repetirlo al retomar)
     pub actos_hechos: u64,
+    /// siguiente número de ser
+    pub prox_id: u64,
+    /// medición, no se guarda: pegados, energía dada y energía chupada por pegados
+    pub simb: [i64; 3],
     pub eventos: Vec<(u64, String)>,
     pub especies: Vec<Especie>,
     /// de 16 tramos sondeados, cuántos deben coincidir para que dos genomas puedan cruzarse (6; se sube solo para probar)
@@ -325,7 +338,7 @@ impl<'a> Mundo<'a> {
     /// la luz; los demás, si los hay, de comer. Cada uno funda su propia especie.
     pub fn nuevo(q: &'a Quimica, semilla: u64, w: usize, h: usize, fundadores: &[Vec<u8>], cuantos: usize, leyes: Leyes) -> Self {
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar::nuevo(semilla), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![-150; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, prox_id: 1, simb: [0; 3], eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.leyes = leyes;
         // relieve: unas cuantas elevaciones y fosas al azar sobre un fondo marino
         for _ in 0..14 {
@@ -429,7 +442,8 @@ impl<'a> Mundo<'a> {
         let sis = self.fichas[f as usize].sis.clone();
         let rumbo = self.r.hasta(4) as u8;
         let k = self.seres.len();
-        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true, recorrido: 0, rapidez: 0, crias: 0 });
+        self.seres.push(Ser { f, x: x as u16, y: y as u16, rumbo, e, stock: [0; N_ELEM], at, frac: 0, edad: 0, sis, cria: None, avance: 0, premio: 0, suelta: false, vivo: true, recorrido: 0, rapidez: 0, crias: 0, id: self.prox_id, pegado: 0 });
+        self.prox_id += 1;
         self.medir(k);
     }
 
@@ -547,6 +561,61 @@ impl<'a> Mundo<'a> {
         for c in 0..self.w * self.h { for e in 0..N_ELEM { t[e] += self.suelo[c][e] as u128 + self.restos[c][e] as u128 + self.concha[c][e] as u128; } }
         for s in &self.seres { for e in 0..N_ELEM { t[e] += s.at[e] as u128 + s.stock[e] as u128; } }
         t
+    }
+
+    /// (huésped, anfitrión) de los pegados cuyo anfitrión sigue en la lista; suelta a los demás
+    fn pares_pegados(&mut self) -> Vec<(usize, usize)> {
+        let mut idx: HashMap<u64, usize> = HashMap::new();
+        for s in self.seres.iter() { if s.pegado == 0 { continue; } idx.insert(s.pegado, usize::MAX); }
+        if idx.is_empty() { return Vec::new(); }
+        for (i, s) in self.seres.iter().enumerate() { if let Some(v) = idx.get_mut(&s.id) { *v = i; } }
+        let mut pares = Vec::new();
+        for g in 0..self.seres.len() {
+            let p = self.seres[g].pegado;
+            if p == 0 { continue; }
+            match idx.get(&p) { Some(&a) if a != usize::MAX && self.seres[a].vivo => { let (x, y) = (self.seres[a].x, self.seres[a].y); self.seres[g].x = x; self.seres[g].y = y; pares.push((g, a)); } _ => { self.seres[g].pegado = 0; } }
+        }
+        pares
+    }
+
+    fn pegado_a_salvo(&self, v: usize) -> bool {
+        let (x, y, p) = (self.seres[v].x, self.seres[v].y, self.seres[v].pegado);
+        let c = y as usize * self.w + x as usize;
+        self.ocup[c].iter().any(|&o| { let s = &self.seres[o as usize]; s.id == p && s.vivo })
+    }
+
+    /// Una vez al día: lo que se pasan los pegados, quién se suelta y quién se pega.
+    fn simbiosis_dia(&mut self, n0: usize, pares: &[(usize, usize)]) {
+        let ley = self.leyes.simbiosis;
+        for &(g, a) in pares {
+            if !self.seres[g].vivo || !self.seres[a].vivo { self.seres[g].pegado = 0; continue; }
+            let (fg, fa) = (self.seres[g].f as usize, self.seres[a].f as usize);
+            // dar: lo que su superficie secreta va al anfitrión (le cuesta al huésped)
+            let da = (self.fichas[fg].fen.secrecion * self.seres[g].frac / 1000 * ley / 1000).min(self.seres[g].e.max(0) / 10);
+            if da > 0 { self.seres[g].e -= da; self.seres[a].e += da; self.simb[1] += da; }
+            // chupar: con canales le saca al anfitrión, frenado por su coraza y su defensa
+            let saca = (self.fichas[fg].fen.chupa * self.seres[g].frac / 1000 * ley / 1000 - self.fichas[fa].fen.coraza / 4 - self.fichas[fa].fen.defensa / 4).min(self.seres[a].e.max(0) / 10);
+            if saca > 0 { self.seres[a].e -= saca; self.seres[g].e += saca; self.simb[2] += saca; }
+            self.simb[0] += 1;
+            // se suelta si ya no es chico al lado de su anfitrión, y de vez en cuando sin más
+            let (mg, ma) = (self.fichas[fg].fen.celulas as i64 * self.seres[g].frac, self.fichas[fa].fen.celulas as i64 * self.seres[a].frac);
+            if mg * 2 > ma || self.r.prob(1, 200) { self.seres[g].pegado = 0; }
+        }
+        // pegarse: un ser libre, chico y pegajoso se adhiere a uno grande del mismo lugar que no es de los suyos
+        for i in 0..n0 {
+            if !self.seres[i].vivo || self.seres[i].pegado != 0 { continue; }
+            let fi = self.seres[i].f as usize;
+            let pega = self.fichas[fi].pega.clamp(0, 1000) as u32;
+            if pega == 0 || !self.r.prob(pega / 4, 1000) { continue; }
+            let c = self.seres[i].y as usize * self.w + self.seres[i].x as usize;
+            if self.ocup[c].len() < 2 { continue; }
+            let v = self.ocup[c][self.r.hasta(self.ocup[c].len() as u32) as usize] as usize;
+            if v == i || !self.seres[v].vivo || self.seres[v].pegado != 0 { continue; }
+            let fv = self.seres[v].f as usize;
+            let (mi, mv) = (self.fichas[fi].fen.celulas as i64 * self.seres[i].frac, self.fichas[fv].fen.celulas as i64 * self.seres[v].frac);
+            if mi * 2 > mv || es_propio(&self.fichas[fi].cuerpo, &self.fichas[fv].cuerpo) { continue; }
+            self.seres[i].pegado = self.seres[v].id;
+        }
     }
 
     fn morir(&mut self, i: usize) {
@@ -690,6 +759,8 @@ impl<'a> Mundo<'a> {
                     && (self.leyes.intestino == 0 || self.fichas[fv].fen.celulas as i64 * self.seres[v].frac <= (1 + 2 * fen.buche as i64) * 1000)
                     // entre conchas hay donde esconderse
                     && (self.leyes.concha == 0 || { let cc: u64 = self.concha[c2].iter().sum(); cc == 0 || !self.r.prob(cc.min(1 << 30) as u32, (cc.min(1 << 30) as u32).saturating_add(self.leyes.concha.clamp(1, 1 << 30) as u32)) })
+                    // quien va pegado a un anfitrión vivo del mismo lugar está a salvo
+                    && !(self.seres[v].pegado != 0 && self.pegado_a_salvo(v))
                     // no se traga a quien reconoce como de los suyos
                     && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo)
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {
@@ -732,6 +803,8 @@ impl<'a> Mundo<'a> {
             capta[c][self.fichas[s.f as usize].alto_ef.min(LADO)] += fe.capta_luz * s.frac / 1000;
         }
         let n0 = self.seres.len();
+        // huéspedes: quien va pegado a otro está donde está su anfitrión; si el anfitrión ya no está, queda libre
+        let pares: Vec<(usize, usize)> = if self.leyes.simbiosis > 0 { self.pares_pegados() } else { Vec::new() };
         let mut nacen: Vec<(u32, usize, usize, i64, [u64; N_ELEM])> = Vec::new();
         // el día tiene varios instantes de conducta: en cada uno todos sienten, deciden y se mueven, y
         // después se caza entre los que quedaron en el mismo lugar. Reaccionar a tiempo es escapar.
@@ -744,6 +817,7 @@ impl<'a> Mundo<'a> {
             let masa = self.lugares(n0);
             let t1 = std::time::Instant::now();
             self.instante_conducta(n0, &masa, &mut ac, &luz_hoy, &temp_hoy);
+            for &(g, a) in &pares { if self.seres[g].vivo && self.seres[a].vivo { let (x, y) = (self.seres[a].x, self.seres[a].y); let s = &mut self.seres[g]; s.x = x; s.y = y; s.rapidez = 0; } }
             let t2 = std::time::Instant::now();
             self.lugares(n0);
             let t3 = std::time::Instant::now();
@@ -751,6 +825,7 @@ impl<'a> Mundo<'a> {
             self.reloj_dia[0] += t2 - t1; self.reloj_dia[1] += t3.elapsed(); self.reloj_dia[2] += (t1 - t0) + (t3 - t2);
         }
         self.lugares(n0);
+        if self.leyes.simbiosis > 0 { self.simbiosis_dia(n0, &pares); }
         let t_resto = std::time::Instant::now();
         for i in 0..n0 {
             if !self.seres[i].vivo { continue; }
@@ -972,11 +1047,11 @@ impl<'a> Mundo<'a> {
     pub fn guardar(&self) -> Vec<u8> {
         let mut o = Escritor(Vec::new());
         o.0.extend_from_slice(b"F02MUNDO");
-        o.u(19); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
+        o.u(20); o.u(self.w as u64); o.u(self.h as u64); o.u(self.dia); o.u(self.r.0);
         o.u(self.hielo_hasta); o.u(self.polvo_hasta); o.i(self.polvo_en.0); o.i(self.polvo_en.1);
         o.u(self.ritmo_eventos as u64); o.u(self.exigencia_cruce as u64);
         let p = &self.perillas;
-        o.i(p.luz); o.i(p.calor); o.u(p.eventos as u64); o.i(p.mutacion); o.i(p.mar); o.u(self.actos_hechos);
+        o.i(p.luz); o.i(p.calor); o.u(p.eventos as u64); o.i(p.mutacion); o.i(p.mar); o.u(self.actos_hechos); o.u(self.prox_id);
         let mut ley = self.leyes.clone();
         for (_, v) in ley.campos() { o.i(*v); }
         let c = &self.cuenta;
@@ -997,6 +1072,7 @@ impl<'a> Mundo<'a> {
             for e in 0..N_ELEM { o.u(s.stock[e]); o.u(s.at[e]); }
             o.u(s.sis.actividad().len() as u64); for &v in s.sis.actividad() { o.i(v as i64); }
             o.u(s.sis.plastico.len() as u64); for &v in &s.sis.plastico { o.i(v as i64); }
+            o.u(s.id); o.u(s.pegado);
         }
         o.u(self.especies.len() as u64);
         for e in &self.especies {
@@ -1030,15 +1106,16 @@ impl<'a> Mundo<'a> {
         if u64::from_le_bytes(cola.try_into().ok()?) != huella(cuerpo) { return None; }
         let mut l = Lector { d: cuerpo, p: 8 };
         let version = l.u()?;
-        if !(7..=19).contains(&version) { return None; }
+        if !(7..=20).contains(&version) { return None; }
         let (w, h) = (l.u()? as usize, l.u()? as usize);
         let mut m = Mundo { q, w, h, suelo: vec![[0; N_ELEM]; w * h], restos: vec![[0; N_ELEM]; w * h], concha: vec![[0; N_ELEM]; w * h], restos_e: vec![0; w * h], restos_firma: vec![[0; N_FIRMA]; w * h],
-            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
+            fichas: Vec::new(), libres: Vec::new(), mapa: HashMap::new(), seres: Vec::new(), r: Azar(0), dia: 0, cuenta: Cuenta::default(), franja: [[0; 6]; 4], eleccion: [0; 3], chupado: [0; 2], reloj: Default::default(), reloj_dia: Default::default(), alt: vec![0; w * h], hielo_hasta: 0, polvo_hasta: 0, polvo_en: (0, 0), ritmo_eventos: 1, perillas: Perillas::default(), leyes: Leyes::default(), diag: [[0; 4]; 4], energia: [0; 3], causas2: [0; 4], restos_cuenta: [0; 2], sin_conducta: false, ciego: false, sin_aprender: false, sin_preferencia: false, crianza_forzada: None, actos_hechos: 0, prox_id: 1, simb: [0; 3], eventos: Vec::new(), especies: Vec::new(), exigencia_cruce: 6, grupos: Vec::new(), hitos: Vec::new(), vistos: Default::default(), ocup: vec![Vec::new(); w * h] };
         m.dia = l.u()?; m.r = Azar(l.u()?);
         m.hielo_hasta = l.u()?; m.polvo_hasta = l.u()?; m.polvo_en = (l.i()?, l.i()?);
         m.ritmo_eventos = l.u()? as u32; m.exigencia_cruce = l.u()? as usize;
         m.perillas = Perillas { luz: l.i()?, calor: l.i()?, eventos: l.u()? as u32, mutacion: l.i()?, mar: l.i()? };
         m.actos_hechos = l.u()?;
+        if version >= 20 { m.prox_id = l.u()?; }
         // la versión 7 no traía las tres leyes del costo: quedan en su valor por defecto
         // un mundo guardado con una versión anterior conserva las leyes con que nació: las que no
         // existían entonces quedan en el valor que equivale a "no existía"
@@ -1052,7 +1129,8 @@ impl<'a> Mundo<'a> {
         if version < 16 { m.leyes.inutil = 0; }
         if version < 17 { m.leyes.parches = 0; }
         if version < 19 { m.leyes.estorbo = 0; }
-        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, 16 => 27, 17 => 28, 18 => 28, _ => usize::MAX };
+        if version < 20 { m.leyes.simbiosis = 0; }
+        let cuantas = match version { 7 => 15, 8 => 18, 9 => 19, 10 => 21, 11 => 22, 12 => 23, 13 => 24, 14 => 25, 15 => 26, 16 => 27, 17 => 28, 18 => 28, 19 => 29, _ => usize::MAX };
         for (k, (_, v)) in m.leyes.campos().into_iter().enumerate() { if k < cuantas { *v = l.i()?; } }
         if let Some(ley) = impuestas { m.leyes = ley; }
         let c = &mut m.cuenta;
@@ -1091,8 +1169,10 @@ impl<'a> Mundo<'a> {
             let mut pl = Vec::new(); for _ in 0..l.u()? { pl.push(l.i()? as i32); }
             let mut sis = m.fichas.get(f as usize)?.sis.clone();
             if !sis.reponer(&act, &pl) && !crate::nervios::SIN_CONDUCCION.load(std::sync::atomic::Ordering::Relaxed) && !crate::nervios::CONDUCCION_LENTA.load(std::sync::atomic::Ordering::Relaxed) { return None; } // en el experimento sin conducción el sistema cambia de forma: se parte de cero
-            m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido, rapidez, crias: 0 });
+            let (id, pegado) = if version >= 20 { (l.u()?, l.u()?) } else { (m.seres.len() as u64 + 1, 0) };
+            m.seres.push(Ser { f, x, y, rumbo, e, stock, at, frac, edad, sis, cria, avance, premio, suelta, vivo: true, recorrido, rapidez, crias: 0, id, pegado });
         }
+        if version < 20 { m.prox_id = m.seres.len() as u64 + 1; }
         for _ in 0..l.u()? {
             let madre = match l.u()? { 0 => None, k => Some(k as u32 - 1) };
             let nace = l.u()?;
