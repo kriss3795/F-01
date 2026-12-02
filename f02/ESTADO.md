@@ -1163,3 +1163,21 @@ estorban.
   34 / 5.401, ESTORBO=300 5.206 / 17 / 42 / 953; año 200 control 9.274 / 21 / 32 / 5.480, ESTORBO
   5.828 / 29 / 53 / 1.985. Mezclado: más especies a veces, menos otras; siempre la mitad de población y
   casi sin movimiento. **No se adopta ESTORBO** (queda apagada, v19).
+
+## N20: SIMBIOSIS (ley SIMBIOSIS, formato v20) — Kriss eligió "simbiosis y constantes" antes de lanzar
+
+- Cada ser tiene ahora un número propio (`id`) y a quién va pegado (`pegado`), guardados (v20; los
+  mundos viejos reciben números al cargar). Ley SIMBIOSIS (0 = apagada): un ser libre, chico (menos de la
+  mitad) y pegajoso (adherencia + pegamento) puede pegarse a uno grande del mismo lugar que no es de su
+  linaje; viaja con él; mientras está pegado y su anfitrión vive en el mismo lugar, nadie lo traga. Cada
+  día, si secreta, le da energía al anfitrión (secreción × ley, hasta un décimo de la suya); si tiene
+  canales, le chupa (frenado por coraza y defensa). Se suelta al crecer a la mitad del anfitrión, si el
+  anfitrión muere, o 1 de cada 200 días. Nada más: si conviene dar o chupar lo decide la selección.
+- Verificado: por defecto `mundo 6` ed3ef011…; `guardar` idéntico con la ley apagada y encendida (2000);
+  arranque con SIMBIOSIS=1000 bien en semillas 1 y 2, materia exacta.
+- Prueba desde copia de kB_3 (año 410, ~250 años):
+  - 1000: año 665, 5.214 seres, 32 especies; pegados 58 (56 anfitriones); de ellos 43 secretan y 57
+    tienen canales; en 30 días dieron 135.304 y chuparon 204.704 (relación mixta, algo parásita).
+  - 4000: año 690, 3.725 seres, 26 especies; pegados 105; dieron 502.307, chuparon 845.160.
+  - Control (kB_3k) año 460: 4.309 / 18. El mundo no se daña.
+- En curso: desde cero con SIMBIOSIS=1000, semillas 3 y 4 (/tmp/sz3, /tmp/sz4), contra ec_c y s4c.
