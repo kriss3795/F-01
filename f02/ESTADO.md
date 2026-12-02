@@ -1159,3 +1159,7 @@ estorban.
 - Lectura sobre "vivir de comer": en cinco leyes distintas, la fracción que vive sobre todo de comer queda
   entre 0,2% y 1,3%. En la Tierra la biomasa animal es ~0,5% de la vegetal: el mundo reproduce eso. Lo que
   sí puede subir es la cantidad de especies cazadoras o parásitas, no su número de individuos.
+- Confirmación con semilla 4 (seres / especies / células×10 / se desplazan): año 150 control 8.951 / 22 /
+  34 / 5.401, ESTORBO=300 5.206 / 17 / 42 / 953; año 200 control 9.274 / 21 / 32 / 5.480, ESTORBO
+  5.828 / 29 / 53 / 1.985. Mezclado: más especies a veces, menos otras; siempre la mitad de población y
+  casi sin movimiento. **No se adopta ESTORBO** (queda apagada, v19).
