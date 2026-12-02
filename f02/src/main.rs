@@ -7,6 +7,7 @@ mod mundo;
 mod nervios;
 mod quimica;
 mod servicio;
+mod prueba;
 use azar::Azar;
 use quimica::*;
 
@@ -155,6 +156,7 @@ fn prueba_vida(q: &Quimica) {
 fn main() {
     let semilla: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(36);
     let q = Quimica::generar(semilla);
+    prueba::leer_entorno();
     // la holgura de la célula es ley del mundo: al crear uno nuevo, también los fundadores se buscan con ella
     if let Some(h) = std::env::var("F02_LEY_HOLGURA").ok().and_then(|t| t.parse::<i64>().ok()) { cuerpo::HOLGURA.store(h, std::sync::atomic::Ordering::Relaxed); }
     if std::env::args().nth(2).as_deref() == Some("tejidos") { prueba_tejidos(&q); return; }

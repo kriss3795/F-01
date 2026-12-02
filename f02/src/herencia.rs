@@ -175,7 +175,7 @@ pub fn reconocimiento(a: &Cuerpo, b: &Cuerpo) -> i32 {
 /// Un ser sin esas proteínas no distingue: se come también a sus parientes.
 pub fn es_propio(a: &Cuerpo, b: &Cuerpo) -> bool {
     let sin = |c: &Cuerpo| c.firma_reconoce.iter().all(|&v| v == 0);
-    !sin(a) && !sin(b) && reconocimiento(a, b) >= 700
+    !sin(a) && !sin(b) && reconocimiento(a, b) >= (crate::prueba::k(crate::prueba::RECONOCE, 700) as i32)
 }
 
 

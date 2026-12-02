@@ -217,7 +217,7 @@ pub fn analizar(c: &Cuerpo, largo_adn: usize) -> Fenotipo {
         let a_cavidad = VEC.iter().any(|(dx, dy)| { let (nx, ny) = (x as i32 + dx, y as i32 + dy); en(nx, ny) && c.grilla[ny as usize * LADO + nx as usize] == 0 && !fuera[ny as usize * LADO + nx as usize] });
         if expuesta[k] == 2 || a_cavidad { f.intestino += tope(p(F_ROMPE), 1600, 600); }
         if expuesta[k] > 0 {
-            f.capta_luz += tope(p(F_LUZ), 600, 1000);
+            f.capta_luz += tope(p(F_LUZ), crate::prueba::k(crate::prueba::LUZCAPTA, 600), 1000);
             f.digiere += tope(p(F_ROMPE), 1600, 600) * (1000 + tope(p(F_SECRETA), 1000, 1000)) / 1000 * expuesta[k] as i64 / 8;
             coraza += p(F_RIGIDEZ);
             f.toxina += p(F_TOXINA);

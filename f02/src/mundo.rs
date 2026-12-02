@@ -421,7 +421,7 @@ impl<'a> Mundo<'a> {
         let media = |i: usize| cuerpo.celulas.iter().map(|c| c[i].max(0) as i64).sum::<i64>() / n;
         let mut prop = cuerpo.atomos;
         for e in 0..N_ELEM { prop[e] /= n as u64; }
-        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + fen.costo * 8 + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 4], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn: Adn::nuevo(&adn), cuerpo, fen, rep, sis, refs: 0 };
+        let fi = Ficha { tol_frio: media(22), tol_calor: media(23), tol_seco: media(24) + media(21), pega: media(9) + media(38), crianza: 1000 + ((fen.cavidades * 2 + fen.bolsillos) as u64 * 1000 + (media(9) + media(38)).max(0) as u64 * 3).min(fen.reserva.max(0) as u64 * 10), pref: [media(4), media(4), media(3), media(5)], senal: rep.emite, tope_e: (if self.leyes.reserva > 0 { 0 } else { fen.reserva / 2 }) + crate::prueba::k(crate::prueba::TOPE, fen.costo * 8) + self.leyes.e_celula * 2, extra_e: fen.reserva * self.leyes.reserva / 1000, ing: [0; 4], alto_ef: if self.leyes.sosten > 0 { fen.alto.min(2 + (fen.aguante / self.leyes.sosten) as usize) } else { fen.alto }, prop, e_prop: fen.costo * 4 / n + 1, genes: g.genes.len(), esp, adn: Adn::nuevo(&adn), cuerpo, fen, rep, sis, refs: 0 };
         Some(fi)
     }
 
@@ -482,7 +482,7 @@ impl<'a> Mundo<'a> {
 
     pub fn luz(&self, y: usize) -> i64 {
         let (lat, sur, est) = self.clima(y);
-        (1600 - lat * 11 / 10 + sur * est * lat / 2500).max(0)
+        (1600 - crate::prueba::k(crate::prueba::CLIMA, lat * 11 / 10) + sur * est * lat / 2500).max(0)
     }
     /// luz que llega al fondo de un lugar: el agua profunda la apaga; el polvo de un impacto, también
     pub fn restos_energia(&self, c: usize) -> i64 { self.restos_e[c] }
@@ -530,7 +530,7 @@ impl<'a> Mundo<'a> {
     }
     pub fn temp(&self, y: usize) -> i64 {
         let (lat, sur, est) = self.clima(y);
-        800 - lat * 7 / 10 + sur * est * lat / 4000
+        800 - crate::prueba::k(crate::prueba::CLIMA, lat * 7 / 10) + sur * est * lat / 4000
     }
     /// latitud (0 en el ecuador, 1000 en el polo), hemisferio y estación (-1000 a 1000)
     fn clima(&self, y: usize) -> (i64, i64, i64) {
@@ -665,9 +665,9 @@ impl<'a> Mundo<'a> {
                 let (ci, cd) = (iy * w + ix, dy * w + dx);
                 let est = [[luz[ci], luz[cd]],
                     // olor: materia muerta y seres vivos del lugar vecino
-                    [(self.restos_e[ci] / 4 + self.ocup[ci].len() as i64 * 60).clamp(0, 1000) as i32, (self.restos_e[cd] / 4 + self.ocup[cd].len() as i64 * 60).clamp(0, 1000) as i32],
+                    [crate::prueba::k(crate::prueba::SENTIDOS, self.restos_e[ci] / 4 + self.ocup[ci].len() as i64 * 60).clamp(0, 1000) as i32, crate::prueba::k(crate::prueba::SENTIDOS, self.restos_e[cd] / 4 + self.ocup[cd].len() as i64 * 60).clamp(0, 1000) as i32],
                     // presión: materia viva del lugar vecino (y la mitad de la del propio) comparada con el propio tamaño
-                    { let yo = self.fichas[f].fen.celulas as i64 * frac / 1000 + 1; let p = |k: usize| ((masa[k] + masa[c] / 2) * 40 / yo).clamp(0, 1000) as i32; [p(ci), p(cd)] },
+                    { let yo = self.fichas[f].fen.celulas as i64 * frac / 1000 + 1; let p = |k: usize| crate::prueba::k(crate::prueba::SENTIDOS, (masa[k] + masa[c] / 2) * 40 / yo).clamp(0, 1000) as i32; [p(ci), p(cd)] },
                     [temp[ci], temp[cd]]];
                 let est = if self.ciego { [[0; 2]; 4] } else { est };
                 let premio = if self.sin_aprender { 0 } else { self.seres[i].premio };
@@ -873,8 +873,9 @@ impl<'a> Mundo<'a> {
             let fi = &self.fichas[f];
             let t = self.temp_c(c2);
             // fuera del agua hay que aguantar la sequedad
-            let seco = if self.altura(c2) >= 0 { (300 - fi.tol_seco / 4).max(0) } else { 0 };
-            let mal = (400 - t - fi.tol_frio / 4).max(0) + (t - 700 - fi.tol_calor / 4).max(0) + seco;
+            let seco = if self.altura(c2) >= 0 { (crate::prueba::k(crate::prueba::MALESTAR, 300) - fi.tol_seco / 4).max(0) } else { 0 };
+            let (frio, calor) = (crate::prueba::k(crate::prueba::MALESTAR, 400), 1100 - crate::prueba::k(crate::prueba::MALESTAR, 400));
+            let mal = (frio - t - fi.tol_frio / 4).max(0) + (t - calor - fi.tol_calor / 4).max(0) + seco;
             let gasto = (fi.fen.costo * frac / 1000).max(1) * (1000 + 2 * mal) / 1000 * self.leyes.costo_vida / 1000 + ac[i].gasto * frac / 1000;
             let tope = (fi.tope_e * frac / 1000).max(fi.e_prop * 2);
             self.franja[fr][5] += gasto;
@@ -894,7 +895,7 @@ impl<'a> Mundo<'a> {
             let falta = self.falta(i);
             // crecer cuesta la energía que queda guardada en cada célula nueva: solo crece si le alcanza
             let n_cel = self.fichas[f].fen.celulas as i64;
-            if frac >= 1000 || self.seres[i].e > tope / 4 + n_cel * self.leyes.e_celula / 10 {
+            if frac >= 1000 || self.seres[i].e > crate::prueba::k(crate::prueba::CRECER, tope / 4) + n_cel * self.leyes.e_celula / 10 {
                 for e in 0..N_ELEM {
                     let ritmo = self.seres[i].at[e] / self.leyes.toma_dias.max(1) as u64 + self.fichas[f].prop[e] / 4 + 1;
                     let t = falta[e].min(ritmo).min(self.suelo[c2][e] / 8);
@@ -907,7 +908,7 @@ impl<'a> Mundo<'a> {
                 }
             }
             // 7. reproducirse
-            if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > tope / 2 {
+            if frac >= 1000 && self.seres[i].cria.is_none() && self.seres[i].e > crate::prueba::k(crate::prueba::CRECER, tope / 2) {
                 let mut adn = self.fichas[f].adn.bases();
                 // si en el lugar hay adultos que están soltando células reproductoras y se reconocen con este,
                 // toma las de uno: el que mejor se percibe con los sentidos propios (color, luz, electricidad, sustancias)
@@ -917,7 +918,7 @@ impl<'a> Mundo<'a> {
                     let o = self.ocup[c2][k] as usize;
                     if o == i || !self.seres[o].vivo || !self.seres[o].suelta || self.seres[o].frac < 1000 || self.seres[o].x as usize != x || self.seres[o].y as usize != y { continue; }
                     let fo = self.seres[o].f as usize;
-                    if fo == f || reconocimiento(&self.fichas[f].cuerpo, &self.fichas[fo].cuerpo) < 500 { continue; }
+                    if fo == f || reconocimiento(&self.fichas[f].cuerpo, &self.fichas[fo].cuerpo) < (crate::prueba::k(crate::prueba::RECONOCE, 500) as i32) { continue; }
                     let nota = if self.sin_preferencia { 0 } else { (0..4).map(|q| self.fichas[f].pref[q] * self.fichas[fo].senal[q]).sum() };
                     cand += 1; nmin = nmin.min(nota); nmax = nmax.max(nota);
                     if mejor.map_or(true, |m| nota > m.0) { mejor = Some((nota, fo)); }
@@ -927,7 +928,7 @@ impl<'a> Mundo<'a> {
                     if let Some(h) = recombinar(&self.fichas[f].adn.bases(), &self.fichas[fo].adn.bases(), &mut self.r) { adn = h; self.cuenta.apareados += 1; }
                 }
                 let fid = self.fichas[f].rep.fidelidad;
-                let ritmo = self.perillas.mutacion.clamp(0, 10_000) as u64;
+                let ritmo = crate::prueba::k(crate::prueba::MUTACION, self.perillas.mutacion).clamp(0, 10_000) as u64;
                 mutar(&mut adn, &mut self.r, fid, ritmo);
                 let esp = self.fichas[f].esp;
                 match self.ficha(adn, esp) {
@@ -964,7 +965,7 @@ impl<'a> Mundo<'a> {
                 let (a, b) = (nacen[j].0 as usize, nacen[m].0 as usize);
                 if nacen[j].1 == nacen[m].1 && nacen[j].2 == nacen[m].2 && a != b
                     && self.r.prob(((self.fichas[a].pega + self.fichas[b].pega) / 4).clamp(0, 1000) as u32, 1000)
-                    && reconocimiento(&self.fichas[a].cuerpo, &self.fichas[b].cuerpo) >= 500 {
+                    && reconocimiento(&self.fichas[a].cuerpo, &self.fichas[b].cuerpo) >= (crate::prueba::k(crate::prueba::RECONOCE, 500) as i32) {
                     if let Some(h) = recombinar(&self.fichas[a].adn.bases(), &self.fichas[b].adn.bases(), &mut self.r) {
                         let esp = self.fichas[a].esp;
                         if let Some(z) = self.ficha(h, esp) {
@@ -1242,7 +1243,7 @@ impl<'a> Mundo<'a> {
 
     fn compatible(&self, f: usize, e: usize) -> bool {
         let (fi, es) = (&self.fichas[f], &self.especies[e]);
-        reconocimiento(&fi.cuerpo, &es.rep_cuerpo) >= 500 && cruzables(&fi.adn.bases(), &es.rep_adn.bases(), self.exigencia_cruce)
+        reconocimiento(&fi.cuerpo, &es.rep_cuerpo) >= (crate::prueba::k(crate::prueba::RECONOCE, 500) as i32) && cruzables(&fi.adn.bases(), &es.rep_adn.bases(), self.exigencia_cruce)
     }
 
     /// Cada cinco años: contar las especies, anotar las que se extinguieron y ver si de alguna se
