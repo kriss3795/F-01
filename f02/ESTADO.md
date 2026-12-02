@@ -1252,3 +1252,10 @@ estorban.
   como servicio 12:52:36 UTC (sha256 del motor 6091f233…). Visor http://34-136-66-193.sslip.io/f02/
   responde. Velocidad real medida: 315 días del mundo en 285 s ≈ 0,66 años por minuto ≈ 950 años por día
   real (en el año 5; bajará algo cuando haya más seres y más grandes). Sin ALERTA.
+
+## F-01 ELIMINADO Y VERCEL PARA F-02 (2 dic 2026, decisión de Kriss)
+
+- Kriss pidió eliminar F-01 por completo y que la app de Vercel muestre el mundo nuevo.
+- Repositorio: se borraron el motor de F-01, su cronista, sus servicios, sus actos divinos y su visor. `visor/` es ahora el visor de F-02 (manifest con start_url relativo, íconos PNG para instalarse). `motor/` conserva solo `vercel.json`, porque el proyecto de Vercel parte desde ahí.
+- Vercel: sirve el visor y reenvía los datos a `http://34-136-66-193.sslip.io/f02/`.
+- Servidor: `actualizar.sh` elimina F-01 una sola vez (marca `/opt/f02/F01_ELIMINADO`): detiene y borra sus servicios, borra todo `/opt/f01` salvo el repositorio y la carpeta web, y deja la web con solo `f02` y una redirección. No toca `/opt/f02`. Probado en una simulación con raíz falsa: el mundo de F-02 queda intacto.

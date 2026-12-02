@@ -2,12 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo sin dependencias",
-  "buildCommand": "V=visor; [ -d visor ] || V=../visor; rm -rf public; mkdir -p public; cp $V/*.html $V/*.png $V/*.webmanifest $V/sw.js public/",
+  "buildCommand": "V=visor; [ -d visor ] || V=../visor; rm -rf public; mkdir -p public; cp $V/* public/",
   "outputDirectory": "public",
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "http://34-136-66-193.sslip.io/$1"
+      "destination": "http://34-136-66-193.sslip.io/f02/$1"
     }
   ],
   "headers": [

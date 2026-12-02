@@ -1,9 +1,0 @@
-{
-  "name": "F-02",
-  "short_name": "F-02",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#0d1217",
-  "theme_color": "#0d1217",
-  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
-}
