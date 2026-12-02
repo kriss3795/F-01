@@ -1151,3 +1151,11 @@ Ninguna crea un modo de vida de comedores. Dato aparte: con luz más disputada h
 (29 contra 17), y con luz menos rendidora los cuerpos son más grandes (9,9 contra 6,4 células). No se
 adopta nada aquí. Siguiente: ley ESTORBO (ya escrita, formato v19, apagada): moverse y captar luz se
 estorban.
+- Ley ESTORBO desde cero, semilla 3 (control = ec_c). Año 290 (seres / especies / células×10 / se desplazan):
+  control 4.259 / 17 / 69 / 4.016; ESTORBO=1000: 4.346 / 19 / 77; **ESTORBO=300: 4.051 / 37 / 76 / 2.139**.
+  Vivir de comer sigue bajo (ESTORBO 1000, año 413: 39 de 4.311; ESTORBO 300, año 514: 18, y 11 de tragar).
+  No crea comedores, pero con ESTORBO=300 **hay el doble de especies**: se separan los que se mueven y los
+  que se quedan al sol (se desplaza la mitad, no casi todos). Confirmando con semilla 4 (s4c / s4e).
+- Lectura sobre "vivir de comer": en cinco leyes distintas, la fracción que vive sobre todo de comer queda
+  entre 0,2% y 1,3%. En la Tierra la biomasa animal es ~0,5% de la vegetal: el mundo reproduce eso. Lo que
+  sí puede subir es la cantidad de especies cazadoras o parásitas, no su número de individuos.
