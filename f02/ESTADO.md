@@ -1248,3 +1248,7 @@ estorban.
   cambio del repositorio solo copia el visor de F-02 y servidor/f02/perillas.txt (si existe).
 - Visor de F-02: http://34-136-66-193.sslip.io/f02/ (http: instalar como app necesita https; pendiente).
 - Ensayado aquí: el nacimiento tarda ~40 s con la caché; después el modo solo-retomar retoma bien.
+- **Lanzado**: F-01 archivado 12:47:10 UTC (motor y cronista detenidos, nada borrado); F-02 nació y quedó
+  como servicio 12:52:36 UTC (sha256 del motor 6091f233…). Visor http://34-136-66-193.sslip.io/f02/
+  responde. Velocidad real medida: 315 días del mundo en 285 s ≈ 0,66 años por minuto ≈ 950 años por día
+  real (en el año 5; bajará algo cuando haya más seres y más grandes). Sin ALERTA.
