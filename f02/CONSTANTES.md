@@ -79,3 +79,21 @@ Leyenda de origen: **M** = medida o barrida con control · **D** = decisión de 
 8. Aprendizaje (hoy sin efecto medible).
 9. Transporte interno y asfixia (hoy sin oficio).
 10. Olor y presión (lo que perciben los sentidos).
+
+## Prueba de sensibilidad (2 de diciembre de 2026)
+
+Cada constante de riesgo multiplicada por 0,75 y por 1,25 (orden de prueba `F02_K_<NOMBRE>`, sin efecto en
+el mundo de verdad), arranque de 12 años en las semillas de mundo 1 y 2. Base: 4.948 y 5.671 seres.
+
+- Captación de luz por célula: 4.472–4.652 (−25%) y 3.998–6.375 (+25%).
+- Tope de energía: 5.336–7.816 y 4.072–6.173.
+- Umbrales de crecer y criar: 5.123–6.568 y 4.014–5.225.
+- Luz y temperatura por latitud: 5.967–8.461 y 3.706–4.672 (la más sensible: polos más duros, menos seres).
+- Malestar por frío, calor y sequedad: 5.408–6.238 y 5.179–6.827.
+- Reconocimiento (cruzarse, fundirse, especie, propio): 4.120–5.692 y 4.840–5.267.
+- Olor y presión que perciben los sentidos: 5.234–6.219 y 3.586–4.742.
+- Ritmo de mutación: 3.650–5.509 y 5.318–5.885.
+
+Ninguna de las 32 variantes se extingue ni se queda sin especies o formas (21 a 53 formas, base 33–34): el
+arranque no depende de ningún número puesto a ojo en ±25%. Las diferencias son del mismo tamaño que las que
+hay entre una semilla de mundo y otra.

@@ -1195,3 +1195,8 @@ estorban.
   la simbiosis existe de verdad (1% a 11% de los seres pegados, dando y chupando). **SIMBIOSIS=1000 se
   adopta por defecto.** Nuevo md5 de `mundo 6`: d6834a8b… (antes ed3ef011…). `guardar` idéntico, materia
   exacta.
+
+## REVISIÓN DE CONSTANTES (2-dic)
+
+32 variantes (8 constantes de riesgo × ±25% × 2 semillas): todas arrancan sanas. Detalle en CONSTANTES.md.
+`mundo 6` por defecto sigue en d6834a8b… (los multiplicadores de prueba no cambian nada si no se piden).
