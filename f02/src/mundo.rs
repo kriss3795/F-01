@@ -218,6 +218,11 @@ pub struct Ser {
     pub pegado: u64,
 }
 
+impl Ser {
+    /// hacia dónde mira (solo para el visor: leerlo no cambia nada)
+    pub fn rumbo(&self) -> u8 { self.rumbo }
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct Cuenta {
     pub nacidos: u64,

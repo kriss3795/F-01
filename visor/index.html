@@ -1,314 +1,306 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>F-02</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>F-02 · El mundo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-192.png">
 <link rel="icon" href="icono.svg">
-<meta name="theme-color" content="#0d1217">
+<meta name="theme-color" content="#0b2747">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
-  :root { --fondo:#0d1217; --panel:#161d25; --linea:#28323d; --texto:#e8edf2; --suave:#9aa7b4; --acento:#6fd3a8; }
-  * { box-sizing: border-box; }
-  html, body { margin:0; background:var(--fondo); color:var(--texto);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:16px; line-height:1.45;
-    font-variant-numeric: tabular-nums; -webkit-text-size-adjust:100%; }
-  header { padding:14px 16px 8px; }
-  h1 { margin:0; font-size:22px; font-weight:650; }
-  #fecha { color:var(--suave); font-size:15px; margin-top:2px; }
-  #alerta { display:none; margin:8px 16px; padding:10px 12px; background:#4a1f1f; border:1px solid #a04848; border-radius:10px; }
-  nav { display:flex; gap:6px; padding:6px 12px; position:sticky; top:0; background:var(--fondo); z-index:5; border-bottom:1px solid var(--linea); overflow-x:auto; }
-  nav button { flex:1 0 auto; background:var(--panel); color:var(--texto); border:1px solid var(--linea); border-radius:999px; padding:9px 14px; font:inherit; }
-  nav button.activo { background:var(--acento); color:#06261a; border-color:var(--acento); font-weight:650; }
-  main { padding:12px 12px 40px; max-width:900px; margin:0 auto; }
-  section { display:none; } section.activa { display:block; }
-  .cifras { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:8px; margin-bottom:12px; }
-  .cifra { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:10px 12px; }
-  .cifra b { display:block; font-size:24px; font-weight:650; }
-  .cifra span { color:var(--suave); font-size:14px; }
-  canvas { display:block; width:100%; height:auto; border-radius:12px; background:#0a0f14; image-rendering:pixelated; }
-  .leyenda { color:var(--suave); font-size:14px; margin:8px 2px 0; }
-  .seres { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:10px; }
-  .ser { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:8px; }
-  .ser canvas { background:#0a0f14; aspect-ratio:1; }
-  .ser h3 { margin:8px 0 2px; font-size:16px; }
-  .ser p { margin:0; color:var(--suave); font-size:14px; }
-  .grupo { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:10px 12px; margin-bottom:10px; }
-  .grupo h3 { margin:0 0 2px; font-size:17px; }
-  .grupo .de { color:var(--suave); font-size:14px; margin-bottom:6px; }
-  .especie { border-top:1px solid var(--linea); padding:8px 0 4px; }
-  .especie b { font-size:16px; }
-  .especie small { color:var(--suave); font-size:14px; display:block; }
-  .extinta { color:var(--suave); }
-  pre { white-space:pre-wrap; word-break:break-word; background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:14px; line-height:1.5; }
-  .boton { background:var(--acento); color:#06261a; border:0; border-radius:10px; padding:11px 16px; font:inherit; font-weight:650; margin:0 8px 10px 0; }
-  .nota { color:var(--suave); font-size:14px; }
-  .capas { display:flex; gap:6px; margin:10px 0 6px; flex-wrap:wrap; }
-  .capas button { background:var(--panel); color:var(--texto); border:1px solid var(--linea); border-radius:999px; padding:7px 12px; font:inherit; font-size:14px; }
-  .capas button.activo { border-color:var(--acento); color:var(--acento); }
-  .perilla { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
-  .perilla b { font-size:20px; } .perilla h3 { margin:0; font-size:16px; } .perilla p { margin:2px 0 0; color:var(--suave); font-size:14px; }
-  .viejo { color:#f2b65a; }
-  h2 { font-size:17px; margin:18px 2px 8px; }
+/* Como el visor de F-01: un juego de exploración en pixel art; el mundo manda, la interfaz se aparta.
+   El mundo a pantalla completa, fecha arriba, minimapa arriba a la derecha, botones abajo, ficha deslizante. */
+:root{color-scheme:dark;--tinta:#f4f1e4;--marco:#0d1b33;--borde:#f4f1e4;--vida:#7dffb0;--oro:#ffd166}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b2a4a;color:var(--tinta);font:16px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;touch-action:none;user-select:none;-webkit-user-select:none}
+#juego{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.caja{background:var(--marco);border:2px solid var(--borde);border-radius:6px;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+#arriba{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));padding:5px 10px 6px;max-width:calc(100% - 136px);line-height:1.25}
+#arriba b{font-size:18px;font-weight:600;letter-spacing:1px;margin-right:6px}
+#fecha{font-size:14px;display:inline}
+#cuenta{font-size:13px;color:var(--vida)}
+#mini{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));width:116px;height:62px;padding:0;overflow:hidden}
+#mini canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+#lado{position:fixed;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+#abajo{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center}
+#abajo button{flex:1 1 0;padding:0 2px;font-size:13px;white-space:nowrap;overflow:hidden}
+#sombra{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(4,10,30,.38) 100%)}
+button{font:600 16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--marco);border:2px solid var(--borde);border-radius:6px;min-width:42px;min-height:42px;padding:0 10px;box-shadow:0 3px 0 rgba(0,0,0,.45);cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+button.on{background:#1f6f52}
+#ficha{position:fixed;left:8px;right:60px;bottom:calc(60px + env(safe-area-inset-bottom));padding:10px 12px;display:none;max-width:460px;margin:0 auto;max-height:52vh;overflow-y:auto;touch-action:pan-y}
+#ficha h3{margin:0 34px 2px 0;font-size:19px;font-weight:600;display:flex;align-items:center;gap:8px}
+#ficha h3 canvas{width:34px;height:34px;image-rendering:pixelated;background:#08101f;border:2px solid var(--borde)}
+#ficha p{margin:3px 0;font-size:15px}
+#ficha .hace{color:var(--oro)}
+#ficha .suave{color:#b9c6dd;font-size:14px}
+.barra{height:10px;border:2px solid var(--borde);margin:5px 0 4px;background:#08101f}
+.barra div{height:100%;background:var(--vida)}
+#cerrarFicha{position:absolute;right:6px;top:6px;min-width:34px;min-height:34px;padding:0;box-shadow:none}
+#aviso{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:8px 12px;font-size:15px;text-align:center;width:min(320px,calc(100% - 40px));display:none}
+#panel{position:fixed;inset:0;background:rgba(5,10,22,.86);display:none;padding:14px;overflow-y:auto;touch-action:pan-y}
+#panel .caja{max-width:520px;margin:0 auto;padding:12px 14px}
+#panel h2{margin:0 0 8px;font-size:22px}
+.ev{padding:9px 0;border-top:2px dotted #33456b}
+.ev small{color:#9fb3d9;font-size:14px}
+.ev p{margin:2px 0 0;font-size:15px;color:#e3e8f3;line-height:1.4}
+#carga{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:18px;background:#0b2a4a}
+a{color:var(--vida)}
+a.boton{display:inline-flex;align-items:center;min-height:46px;padding:0 12px;border:2px solid var(--borde);border-radius:6px;background:var(--marco);color:var(--tinta);text-decoration:none;font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.45);margin:0 6px 6px 0}
 </style>
 </head>
 <body>
-<header>
-  <h1>F-02</h1>
-  <div id="fecha">Cargando el mundo…</div>
-</header>
-<div id="alerta"></div>
-<nav>
-  <button data-v="mundo" class="activo">Mundo</button>
-  <button data-v="seres">Seres</button>
-  <button data-v="arbol">Árbol de la vida</button>
-  <button data-v="dios">Perillas</button>
-  <button data-v="bitacora">Bitácora</button>
-</nav>
-<main>
-  <section id="mundo" class="activa">
-    <div class="cifras" id="cifras"></div>
-    <div class="capas" id="capas">
-      <button data-c="seres" class="activo">Seres</button><button data-c="luz">Luz</button><button data-c="concha">Conchas</button>
-    </div>
-    <canvas id="mapa" width="480" height="240"></canvas>
-    <p class="leyenda" id="leyenda-mapa"></p>
-    <h2>La marcha del mundo</h2>
-    <canvas id="historia" width="900" height="300"></canvas>
-    <p class="leyenda" id="leyenda-historia"></p>
-  </section>
-  <section id="seres">
-    <p class="nota">Una muestra de seres vivos, dibujados con su cuerpo real: cada cuadro es una célula y cada color un tejido distinto. Abajo está el fondo donde se apoyan.</p>
-    <div class="seres" id="lista-seres"></div>
-  </section>
-  <section id="arbol">
-    <p class="nota" id="resumen-arbol"></p>
-    <div id="lista-arbol"></div>
-  </section>
-  <section id="dios">
-    <p class="nota">Solo tú mueves estas perillas. Esta pantalla las muestra; no las cambia. Para cambiarlas se escribe el archivo <b>perillas.txt</b> en la carpeta del mundo, en el servidor; el mundo lo lee cada 30 segundos.</p>
-    <div id="perillas"></div>
-    <h2>Texto para perillas.txt</h2>
-    <p class="nota">Estos son los valores de ahora. Cambia el número que quieras y guarda el archivo. Los actos (meteorito, erupción, glaciación, deshielo) se hacen una sola vez cada uno: sube el número del acto para hacer otro.</p>
-    <button class="boton" id="copiar-perillas">Copiar</button><span class="nota" id="copiado-perillas"></span>
-    <pre id="texto-perillas"></pre>
-  </section>
-  <section id="bitacora">
-    <button class="boton" id="copiar">Copiar todo</button>
-    <span class="nota" id="copiado"></span>
-    <pre id="texto">Cargando…</pre>
-  </section>
-</main>
+<canvas id="juego"></canvas>
+<div id="sombra"></div>
+<div id="arriba" class="caja"><b>F-02</b><span id="fecha">…</span><div id="cuenta"></div></div>
+<div id="mini" class="caja"><canvas id="minimapa" width="116" height="58" aria-label="Mapa del mundo. Toca para viajar."></canvas></div>
+<div id="lado">
+  <button id="mas" aria-label="Acercar">+</button>
+  <button id="menos" aria-label="Alejar">−</button>
+</div>
+<div id="aviso" class="caja"></div>
+<div id="ficha" class="caja"><button id="cerrarFicha" aria-label="Dejar de seguir">×</button><div id="fichaTxt"></div></div>
+<div id="abajo">
+  <button id="buscar">Buscar</button>
+  <button id="pausa">Pausa</button>
+  <button id="rapido">Rápido</button>
+  <button id="bitacora">Bitácora</button>
+  <button id="planeta">Mundo</button>
+</div>
+<div id="panel"><div class="caja"><h2>Bitácora</h2>
+  <p style="margin:0 0 8px;font-size:15px">Lo que ha pasado en el mundo. Nadie lo provocó.</p>
+  <p style="margin:0 0 6px"><a class="boton" href="datos.html#bitacora">Exportar bitácora completa</a><a class="boton" href="datos.html#arbol">Árbol de la vida</a><a class="boton" href="datos.html#mundo">Números</a><a class="boton" href="datos.html#dios">Perillas</a></p>
+  <div id="eventos"></div><button id="cerrarPanel" style="margin-top:10px">Cerrar</button></div></div>
+<div id="carga">Entrando al mundo…</div>
 <script>
+{
 "use strict";
-const COLORES = ["#6fd3a8", "#f2b65a", "#7fb0ff", "#ef7f8f", "#c79bff", "#e8e27a", "#7fe0e6", "#f29ad0", "#b8c2cc"];
-const datos = { estado: null, mapa: null, cuerpos: null, arbol: null, bitacora: "", cronica: "", historia: "" };
-let capa = "seres", ultimaVez = 0, fallos = 0;
-const miles = n => Number(n).toLocaleString("es-CL");
-
-async function traer(nombre, comoTexto) {
-  try {
-    const r = await fetch(nombre + "?v=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) return null;
-    return comoTexto ? await r.text() : await r.json();
-  } catch (e) { return null; }
-}
-
-function pintarCifras() {
-  const e = datos.estado; if (!e) return;
-  document.getElementById("fecha").textContent = "Año " + miles(e.ano) + ", día " + e.dia + " · " + miles(Math.round(e.anos_por_dia_real)) + " años del mundo por día real";
-  const c = [
-    [e.seres, "seres vivos"], [e.especies_vivas, "especies vivas"], [e.grupos, "grupos mayores"],
-    [e.celulas_promedio, "células por ser"], [e.se_desplazan, "se desplazan solos"], [e.en_tierra, "viven en tierra"],
-    [e.nacidos, "nacidos desde el origen"], [e.con_otro === undefined ? "–" : e.con_otro, "concebidos con otro adulto"], [e.de_dos_padres, "nacidos por fusión de dos crías"], [e.tragados, "tragados por otro ser"],
-  ];
-  document.getElementById("cifras").innerHTML = c.map(([n, t]) => '<div class="cifra"><b>' + (typeof n === "number" ? miles(n) : n) + "</b><span>" + t + "</span></div>").join("");
-}
-
-function colorAltura(a) {
-  if (a < 0) { const t = Math.min(1, -a / 800); return [Math.round(40 - 28 * t), Math.round(120 - 80 * t), Math.round(190 - 90 * t)]; }
-  const t = Math.min(1, a / 400); return [Math.round(196 - 110 * t), Math.round(178 - 40 * t), Math.round(120 - 60 * t)];
-}
-
-function pintarMapa() {
-  const m = datos.mapa; if (!m) return;
-  const lienzo = document.getElementById("mapa"), esc = 10;
-  if (lienzo.width !== m.w * esc) { lienzo.width = m.w * esc; lienzo.height = m.h * esc; }
-  const g = lienzo.getContext("2d");
-  const max = Math.max(1, ...m.seres), maxLuz = Math.max(1, ...(m.luz || [1]));
-  const hayConcha = Array.isArray(m.concha);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    const i = y * m.w + x, [r, v, a] = colorAltura(m.altura[i]);
-    g.fillStyle = "rgb(" + r + "," + v + "," + a + ")";
-    g.fillRect(x * esc, y * esc, esc, esc);
-    if (capa === "luz" && m.luz) {
-      g.fillStyle = "rgba(255,236,140," + (0.75 * m.luz[i] / maxLuz).toFixed(2) + ")";
-      g.fillRect(x * esc, y * esc, esc, esc);
-    } else if (capa === "concha" && hayConcha) {
-      const k = m.concha[i];
-      if (k > 0) { g.fillStyle = "rgba(245,240,225," + (0.15 + 0.085 * k).toFixed(2) + ")"; g.fillRect(x * esc + 1, y * esc + 1, esc - 2, esc - 2); }
-    } else {
-      const n = m.seres[i];
-      if (n > 0) {
-        g.fillStyle = "rgba(240,255,230," + (0.35 + 0.65 * Math.sqrt(n / max)).toFixed(2) + ")";
-        const lado = 3 + Math.round(5 * Math.sqrt(n / max));
-        g.fillRect(x * esc + (esc - lado) / 2, y * esc + (esc - lado) / 2, lado, lado);
-      }
-    }
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lienzo=$('juego'),ctx=lienzo.getContext('2d');
+const P=16; // lado de un lugar del mundo, en "células"
+let D=null,MW=0,MH=0,WU=0,HU=0,ALT=null,LUZ=null,LUZMAX=1,CON=null,TIERRA=null;
+let F=null,FO=[],NF=0,TAB=[],CU=[],MAPAS=[],IDX=new Map();
+let cam={x:0,y:0,z:4},GW=200,GH=400,PS=2;
+let tf=0,vel=1,pausa=false,seguir=-1,efectos=[],grupos=[],grupoI=0,ultimoF=-1,diaVivo=0,estado=null;
+let mezcla=null; // al llegar datos nuevos, cada ser se desliza desde donde estaba (nada salta ni se apaga)
+const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const C={m0:hex('#62d0e0'),m1:hex('#3fb2d6'),m2:hex('#2b93c8'),m3:hex('#1f77b3'),m4:hex('#175d99'),espuma:hex('#a8e6ea'),arena:hex('#ecd9a4'),t1:hex('#d1bd8c'),t2:hex('#b5a57f'),t3:hex('#918a76'),t4:hex('#c2bfb8'),noche:[8,14,40],concha:[240,233,214]};
+function hash(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
+function ruido(x,y){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return(a*(1-sx)+b*sx)*(1-sy)+(c*(1-sx)+d*sx)*sy}
+const lugar=(cx,cy)=>((cy<0?0:cy>=MH?MH-1:cy)*MW+((cx%MW)+MW)%MW);
+function bil(A,fx,fy){const x0=Math.floor(fx-0.5),y0=Math.floor(fy-0.5),dx=fx-0.5-x0,dy=fy-0.5-y0;const g=(x,y)=>A[lugar(x,y)];
+  return(g(x0,y0)*(1-dx)+g(x0+1,y0)*dx)*(1-dy)+(g(x0,y0+1)*(1-dx)+g(x0+1,y0+1)*dx)*dy}
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const mez=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+// El suelo sale de los datos del mundo: altura de cada lugar (bajo cero es mar), luz que recibe y conchas acumuladas.
+function colorTerreno(X,Y,z){
+  const u=(X+0.5)/z,v=(Y+0.5)/z;let fx=u/P,fy=v/P;
+  const cerca=z>=0.8,by=(BAYER[(X&3)+((Y&3)<<2)]+0.5)/16-0.5;
+  if(cerca){fx+=(ruido(u/9,v/9)-0.5)*0.45;fy+=(ruido(u/9+40,v/9+17)-0.5)*0.45}
+  const a=bil(ALT,fx,fy),L=bil(TIERRA,fx,fy);let c;
+  if(L+by*0.12>=0.5){const h=a+by*14;c=L+by*0.1<0.62?C.arena:h<90?C.t1:h<190?C.t2:h<300?C.t3:C.t4;
+    if(cerca){const p=hash(X>>1,Y>>1);if(p<0.012)c=mez(c,[60,55,50],0.35);else if(p>0.99)c=mez(c,[255,255,255],0.25)}}
+  else{const t=Math.max(0,-a)/560+by*0.04;c=L+by*0.1>0.4?C.m0:t<0.08?C.m0:t<0.22?C.m1:t<0.45?C.m2:t<0.7?C.m3:C.m4;
+    if(cerca&&L>0.33&&L+by*0.2<0.46)c=C.espuma}
+  if(CON){const k=CON[lugar(Math.floor(fx),Math.floor(fy))];if(k>0&&cerca&&hash(X,Y+7)<k*0.0025)c=mez(c,C.concha,0.85)}
+  const lz=bil(LUZ,fx,fy)/LUZMAX;return mez(c,C.noche,Math.max(0,0.42-lz*0.6))}
+const MG=28;let cache=document.createElement('canvas'),cctx=cache.getContext('2d'),cimg=null,cX=1e9,cY=0,cZ=0;
+function pintarTerreno(X0,Y0){
+  cache.width=GW+2*MG;cache.height=GH+2*MG;cimg=cctx.createImageData(cache.width,cache.height);
+  const d=cimg.data;let p=0;const z=cam.z,alto=Math.round(HU*z);
+  for(let j=0;j<cache.height;j++){const Y=Y0+j;for(let i=0;i<cache.width;i++){
+    const c=(Y<0||Y>=alto)?[7,12,28]:colorTerreno(X0+i,Y,z);d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;p+=4}}
+  cctx.putImageData(cimg,0,0);cX=X0;cY=Y0;cZ=z}
+// --- seres ---
+// Cada ser se dibuja con su cuerpo real, célula por célula: el color de cada célula son sus pigmentos
+// rojo, verde y azul. El lugar del mundo en que está cada día es real; dónde está dentro de ese lugar no lo
+// guarda el mundo, así que el visor le da un punto fijo (y a los que se desplazan, un vaivén).
+function colorCelula(c){const r=c[2],g=c[3],b=c[4],m=Math.max(r,g,b);if(m<12)return[214,220,212];
+  // el pigmento que más tiene manda el tono; cuanto más pigmento, más intenso
+  const k=Math.min(1,m/220);return[Math.round(225-(m-r)/m*150*k),Math.round(225-(m-g)/m*150*k),Math.round(225-(m-b)/m*150*k)]}
+function prepararCuerpo(cu){const cel=cu[4];let mx=0,my=0;for(const c of cel){mx+=c[0];my+=c[1]}mx/=cel.length||1;
+  let r=0,col=[0,0,0];const out=cel.map(c=>{const k=colorCelula(c);col[0]+=k[0];col[1]+=k[1];col[2]+=k[2];const lx=c[0]-mx,ly=c[1]-23;r=Math.max(r,Math.hypot(lx,ly+0.5));return{lx,ly,k,f:c[5]}});
+  const n=cel.length||1;return{esp:cu[0],luz:cu[1],dig:cu[2],mueve:cu[3]===1,cel:out,radio:Math.max(1,r+0.5),color:col.map(v=>v/n),n:cel.length}}
+const rgb=(c,k)=>'rgb('+Math.round(Math.min(255,c[0]*k))+','+Math.round(Math.min(255,c[1]*k))+','+Math.round(Math.min(255,c[2]*k))+')';
+function lee(p){return{x:F[p+2],y:F[p+3],r:F[p+4],m:F[p+5]}}
+function base(idx,x,y){const id=TAB[idx][0];return[(x+0.14+0.72*hash(id,11))*P,(y+0.14+0.72*hash(id,29))*P]}
+function posicion(idx,f,fr,t,prof){
+  const pa=MAPAS[f][idx];if(pa<0)return null;const a=lee(pa),cu=CU[TAB[idx][1]];let[x,y]=base(idx,a.x,a.y),ang=a.r*Math.PI/2,mov=(a.m&1)?1:0;
+  const g=(f+1<NF)?MAPAS[f+1][idx]:-1;
+  if(g>=0&&fr>0){const b=lee(g),[x2,y2]=base(idx,b.x,b.y);let dx=x2-x;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;x+=dx*fr;y+=(y2-y)*fr;
+    let da=b.r*Math.PI/2-ang;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;ang+=da*Math.min(1,fr*3);if(dx||y2!==y)mov=1}
+  // va pegado a otro: se dibuja junto a su huésped
+  const peg=TAB[idx][5];if(peg>=0&&(a.m&2)&&!prof){const h=posicion(peg,f,fr,t,1);if(h){const cu2=CU[TAB[peg][1]],w=hash(TAB[idx][0],3)*6.283,d=(cu2?cu2.radio:1)+cu.radio*0.7;return{x:h.x+Math.cos(w)*d,y:h.y+Math.sin(w)*d,ang:h.ang+w,m:a.m,mov:h.mov,pegado:true}}}
+  const id=TAB[idx][0],ph=hash(id,5)*6.283;
+  if(cu.mueve&&!prof){const sp=0.5+hash(id,7)*0.7,th=t*sp+ph,A=P*0.26,cd=Math.cos(ang-Math.PI/2),sd=Math.sin(ang-Math.PI/2);
+    const u=Math.cos(th)*A,w=Math.sin(th)*A*0.35;x+=cd*u-sd*w;y+=sd*u+cd*w;
+    const vu=-Math.sin(th),vw=Math.cos(th)*0.35;ang=Math.atan2(sd*vu+cd*vw,cd*vu-sd*vw)+Math.PI/2;mov=1}
+  else if(!prof)ang=Math.sin(t*0.8+ph)*0.09;
+  return{x:((x%WU)+WU)%WU,y,ang,m:a.m,mov}}
+function dibujarSer(sx,sy,e,cu,frac,z,t,gris,alfa){
+  const s=z*(0.55+0.45*Math.min(1,frac/1000));ctx.globalAlpha=alfa;
+  if(s<1.4||cu.n===0){ctx.fillStyle=gris?'#999':rgb(cu.color,1);const w=s<0.6?1:2;ctx.fillRect(Math.round(sx),Math.round(sy),w,w);ctx.globalAlpha=1;return}
+  const an=e.ang||0,cs=Math.cos(an),sn=Math.sin(an),w=Math.max(1,Math.round(s));
+  const pts=cu.cel.map(c=>{const lx=c.lx,ly=c.ly+cu.radio*0.5;return[sx+(lx*cs-ly*sn)*s,sy+(lx*sn+ly*cs)*s,c]});
+  const R=s*0.62;
+  ctx.fillStyle='rgba(0,22,48,.25)';for(const p of pts)disco(p[0]+1,p[1]+2,R);
+  for(const p of pts){const c=p[2],k=gris?[150,150,150]:c.k;
+    // las células que producen luz brillan; las que se contraen laten mientras el ser se mueve (lo hacen de verdad)
+    if(!gris&&c.f===36){ctx.fillStyle='rgba(200,255,245,.25)';disco(p[0],p[1],R*1.8)}
+    const lat=(!gris&&c.f===2&&e.mov)?0.9+0.1*Math.sin(t*8+c.lx):1;
+    ctx.fillStyle=rgb(k,0.6*lat);disco(p[0],p[1],R)}
+  for(const p of pts){const c=p[2],k=gris?[150,150,150]:c.k,lat=(!gris&&c.f===2&&e.mov)?0.9+0.1*Math.sin(t*8+c.lx):1;
+    ctx.fillStyle=rgb(k,lat);disco(p[0],p[1],Math.max(0.5,R-1));
+    if(R>=3){ctx.fillStyle=rgb(k.map(v=>Math.min(255,v+60)),1);disco(p[0]-R*0.3,p[1]-R*0.3,Math.max(0.5,R*0.22))}
   }
-  const textos = { seres: "Azul: mar (más oscuro, más hondo). Arena: tierra. Puntos claros: dónde hay seres; más grande, más seres.",
-    luz: "Amarillo: cuánta luz llega al fondo de cada lugar.",
-    concha: hayConcha ? "Blanco: conchas, la parte dura de los muertos que queda en el lugar y sirve de refugio." : "Este mundo todavía no informa conchas." };
-  document.getElementById("leyenda-mapa").textContent = textos[capa];
+  ctx.globalAlpha=1}
+function disco(x,y,r){x=Math.round(x);y=Math.round(y);if(r<1){ctx.fillRect(x,y,1,1);return}
+  const R=Math.round(r);for(let dy=-R;dy<=R;dy++){const w=Math.floor(Math.sqrt(r*r-dy*dy+0.6));ctx.fillRect(x-w,y+dy,2*w+1,1)}}
+function estrella(x,y,t){x=Math.round(x);y=Math.round(y);ctx.fillStyle=Math.sin(t*10)>0?'#fff6b0':'#ffd166';ctx.fillRect(x-1,y,3,1);ctx.fillRect(x,y-1,1,3)}
+// --- cámara ---
+function medir(){PS=Math.max(2,Math.round(innerWidth/200));GW=Math.ceil(innerWidth/PS);GH=Math.ceil(innerHeight/PS);lienzo.width=GW;lienzo.height=GH;cX=1e9}
+const zMin=()=>Math.max(GW/WU,GH/HU),zMax=16;
+function limitar(){cam.z=Math.max(zMin(),Math.min(zMax,cam.z));cam.x=((cam.x%WU)+WU)%WU;const m=GH/2/cam.z;cam.y=HU<=2*m?HU/2:Math.max(m,Math.min(HU-m,cam.y))}
+function aPantalla(x,y){let dx=x-cam.x;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;return[GW/2+dx*cam.z,GH/2+(y-cam.y)*cam.z]}
+let visibles=[],posTodos=null;
+function dibujar(t){
+  limitar();const z=cam.z,X0=Math.floor(cam.x*z-GW/2),Y0=Math.floor(cam.y*z-GH/2);
+  if(cZ!==z||X0<cX||Y0<cY||X0>cX+2*MG||Y0>cY+2*MG)pintarTerreno(X0-MG,Y0-MG);
+  ctx.drawImage(cache,cX-X0,cY-Y0);
+  if(z>=0.8){ctx.fillStyle='rgba(255,255,255,.5)';const B=9,d=cimg.data,cw=cache.width;
+    for(let by=Math.floor(Y0/B);by<=Math.floor((Y0+GH)/B);by++)for(let bx=Math.floor(X0/B);bx<=Math.floor((X0+GW)/B);bx++){
+      const h=hash(bx,by);if(((t*0.6+h*7)%1)>0.22)continue;const X=bx*B+Math.floor(hash(bx+3,by)*B),Y=by*B+Math.floor(hash(bx,by+5)*B),i=X-cX,j=Y-cY;
+      if(i<0||j<0||i>=cw||j>=cache.height)continue;const p=(j*cw+i)*4;if(d[p+2]>d[p]+50&&d[p+1]<210)ctx.fillRect(X-X0,Y-Y0,2,1)}}
+  visibles=[];let segE=null;
+  if(NF){const f=Math.min(NF-1,Math.floor(tf)),fr=tf-f;
+    if(f!==ultimoF){if(ultimoF>=0&&f===ultimoF+1)transiciones(f);ultimoF=f}
+    const o=FO[f],n=F[o]|F[o+1]<<8,mx=GW/2/z+P*0.6,my=GH/2/z+P*0.6,vis=[];
+    const km=mezcla?Math.min(1,(t-mezcla.t)/1.4):1;if(km>=1)mezcla=null;
+    for(let k=0;k<n;k++){const idx=F[o+2+k*6]|F[o+3+k*6]<<8;let e=posicion(idx,f,fr,t,0);if(!e)continue;
+      if(mezcla){const a=mezcla.pos.get(TAB[idx][0]);if(a){let dx=e.x-a[0];if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;const q=km*km*(3-2*km);e.x=a[0]+dx*q;e.y=a[1]+(e.y-a[1])*q}else e.nuevo=km}
+      let dx=e.x-cam.x;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;
+      if(idx===seguir)segE=e;if(Math.abs(dx)>mx||Math.abs(e.y-cam.y)>my)continue;const s=aPantalla(e.x,e.y);vis.push([s[1],s[0],e,idx])}
+    vis.sort((a,b)=>a[0]-b[0]);
+    for(const[sy,sx,e,idx]of vis){const ta=TAB[idx],cu=CU[ta[1]];dibujarSer(sx,sy,e,cu,ta[2],z,t,false,e.nuevo!==undefined?e.nuevo:1);visibles.push([sx,sy,idx]);
+      if(z>=1.4){const R=cu.radio*z+2;
+        if(idx===seguir){ctx.strokeStyle='#ffd166';ctx.lineWidth=1;const Q=R+2+Math.sin(t*6);ctx.strokeRect(Math.round(sx-Q)+.5,Math.round(sy-Q)+.5,Math.round(2*Q),Math.round(2*Q))}
+        if(e.m&8)estrella(sx+R*0.8,sy-R-2-Math.abs(Math.sin(t*5))*2,t+idx)}}
+    if(mezcla)for(const g of mezcla.fuera){const k=1-km;if(k<=0)break;const s=aPantalla(g.x,g.y);dibujarSer(s[0],s[1],g,g.cu,g.frac,z,t,false,k)}
+    if(seguir>=0){if(segE){let dx=segE.x-cam.x;if(dx>WU/2)dx-=WU;if(dx<-WU/2)dx+=WU;cam.x+=dx*0.12;cam.y+=(segE.y-cam.y)*0.12;if(cuadro%10===0)actualizarFicha(segE)}else soltar('Ya no está: murió, o salió de la parte del mundo que se graba.')}}
+  efectos=efectos.filter(e=>t-e.t<1.8);
+  if(z>=1.4)for(const e of efectos){const s=aPantalla(e.x,e.y),k=(t-e.t)/1.8;
+    if(e.tipo==='muere'){dibujarSer(s[0],s[1]+k*3,e,e.cu,e.frac,z,t,true,1-k);ctx.fillStyle='rgba(255,255,255,'+(1-k)+')';const y=Math.round(s[1]-6-k*8),x=Math.round(s[0]);ctx.fillRect(x-1,y-1,1,1);ctx.fillRect(x+1,y-1,1,1);ctx.fillRect(x,y,1,1);ctx.fillRect(x-1,y+1,1,1);ctx.fillRect(x+1,y+1,1,1)}
+    else{ctx.fillStyle='rgba(255,240,150,'+(1-k)+')';const R=2+k*9;for(let a=0;a<8;a++)ctx.fillRect(Math.round(s[0]+Math.cos(a*0.785+k)*R),Math.round(s[1]+Math.sin(a*0.785+k)*R),1,1)}}
+  return visibles.length}
+function transiciones(f){ // quién nació y quién murió del día anterior a este
+  const prev=MAPAS[f-1],act=MAPAS[f],t=performance.now()/1000,fr=0;
+  for(let idx=0;idx<TAB.length;idx++){const a=prev[idx],b=act[idx];
+    if(a>=0&&b<0){const e=posicion(idx,f-1,0,t,1);if(e)efectos.push({tipo:'muere',x:e.x,y:e.y,ang:e.ang,cu:CU[TAB[idx][1]],frac:TAB[idx][2],t,mov:0})}
+    else if(a<0&&b>=0){const e=posicion(idx,f,fr,t,1);if(e)efectos.push({tipo:'nace',x:e.x,y:e.y,t})}}
+  if(efectos.length>500)efectos=efectos.slice(-500)}
+// --- interfaz ---
+const marca=(m,cu)=>m&8?'Acaba de tener una cría':m&2?'Va pegado a otro ser':(m&1)?'Desplazándose':cu.mueve?'Quieto en su lugar':'Fijo en su lugar';
+function miniCuerpo(cu){const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');let mx=1e9,Mx=-1e9,my=1e9,My=-1e9;for(const k of cu.cel){mx=Math.min(mx,k.lx);Mx=Math.max(Mx,k.lx);my=Math.min(my,k.ly);My=Math.max(My,k.ly)}
+  const s=Math.max(1,Math.floor(20/Math.max(Mx-mx+1,My-my+1))),ox=12-(Mx+mx)/2*s,oy=12-(My+my)/2*s;for(const k of cu.cel){x.fillStyle=rgb(k.k,1);x.fillRect(Math.round(ox+k.lx*s-s/2),Math.round(oy+k.ly*s-s/2),s,s)}return c}
+function actualizarFicha(e){const ta=TAB[seguir];if(!ta)return;const cu=CU[ta[1]],es=D.especies[cu.esp]||['?',0,''],gr=D.grupos[es[1]]||'';
+  const lx=Math.floor(e.x/P),ly=Math.floor(e.y/P),c=lugar(lx,ly),al=ALT[c];
+  const vive=cu.luz>0&&cu.dig>cu.luz/3?'vive de la luz y de digerir':cu.luz>0?'vive de la luz':cu.dig>0?'vive de digerir':'sin fuente propia';
+  $('fichaTxt').innerHTML='<h3><span id="fichaDib"></span>'+esc(es[0])+' <span style="font-weight:400;font-size:14px">#'+ta[0]+'</span></h3>'+
+    '<p class="hace">'+marca(e.m,cu)+'</p><div class="barra" title="energía"><div style="width:'+ta[4]+'%"></div></div>'+
+    '<p>'+ta[3].toLocaleString('es-CL')+' días de vida · '+(ta[2]>=1000?'adulto':'creciendo ('+Math.floor(ta[2]/10)+'%)')+' · '+cu.n+' célula'+(cu.n===1?'':'s')+'</p>'+
+    '<p>'+vive+(cu.mueve?' · se desplaza solo':' · no se desplaza')+(ta[6]?' · ha recorrido '+ta[6]+' lugar'+(ta[6]===1?'':'es'):'')+'</p>'+
+    '<p class="suave">Especie '+esc(es[0])+': '+esc(es[2])+(gr?' · grupo: '+esc(gr):'')+'</p>'+
+    '<p class="suave">Está '+(al<0?'en el mar, a '+(-al)+' de profundidad':'en tierra, a '+al+' de altura')+' · luz '+LUZ[c]+'</p>';
+  $('fichaDib').appendChild(miniCuerpo(cu))}
+function soltar(msg){seguir=-1;$('ficha').style.display='none';if(msg)aviso(msg,3500)}
+let avisoT=0;function aviso(txt,ms){const a=$('aviso');a.textContent=txt;a.style.display='block';clearTimeout(avisoT);if(ms)avisoT=setTimeout(()=>a.style.display='none',ms)}
+function calcularGrupos(){grupos=[];if(!NF)return;const m=new Map(),o=FO[NF-1],n=F[o]|F[o+1]<<8;
+  for(let k=0;k<n;k++){const p=o+2+k*6,key=F[p+2]+','+F[p+3];m.set(key,(m.get(key)||0)+1)}
+  grupos=[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15).map(([k,v])=>{const[x,y]=k.split(',').map(Number);return{x:(x+0.5)*P,y:(y+0.5)*P,n:v}})}
+function irAGrupo(){if(!grupos.length){aviso('No hay seres vivos a la vista.',4000);return}
+  const g=grupos[grupoI%grupos.length];grupoI++;soltar();cam.x=g.x;cam.y=g.y;if(cam.z<5)cam.z=7;
+  aviso(Math.round(g.n*(D.uno_de||1)).toLocaleString('es-CL')+' seres en este lugar',2200)}
+let miniBase=null;
+function dibujarMini(){const c=$('minimapa'),x=c.getContext('2d'),W=116,H=58,im=x.createImageData(W,H);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=lugar(Math.floor(i/W*MW),Math.floor(j/H*MH)),a=ALT[k];
+    let col=a>=0?(a<90?C.t1:a<190?C.t2:C.t3):(a>-60?C.m1:a>-250?C.m3:C.m4);col=mez(col,C.noche,Math.max(0,0.42-LUZ[k]/LUZMAX*0.6));
+    const p=(j*W+i)*4;im.data[p]=col[0];im.data[p+1]=col[1];im.data[p+2]=col[2];im.data[p+3]=255}
+  miniBase=im}
+function refrescarMini(){if(!miniBase)return;const x=$('minimapa').getContext('2d');x.putImageData(miniBase,0,0);
+  if(NF){x.fillStyle='#ffb14a';const o=FO[Math.min(NF-1,Math.floor(tf))],n=F[o]|F[o+1]<<8,paso=Math.max(1,Math.floor(n/700));
+    for(let k=0;k<n;k+=paso){const p=o+2+k*6,id=TAB[F[p]|F[p+1]<<8][0];x.fillRect(Math.floor((F[p+2]+hash(id,11))/MW*116),Math.floor((F[p+3]+hash(id,29))/MH*58),1,1)}}
+  const w=Math.max(3,GW/cam.z/WU*116),h=Math.max(3,GH/cam.z/HU*58),cx=cam.x/WU*116,cy=cam.y/HU*58;x.strokeStyle='#fff';x.lineWidth=1;x.strokeRect(Math.round(cx-w/2)+.5,Math.round(cy-h/2)+.5,Math.round(w),Math.round(h))}
+$('minimapa').addEventListener('pointerdown',e=>{const r=e.currentTarget.getBoundingClientRect();soltar();cam.x=(e.clientX-r.left)/r.width*WU;cam.y=(e.clientY-r.top)/r.height*HU;if(cam.z<1)cam.z=2;e.stopPropagation()});
+const zoom=k=>{cam.z*=k;limitar()};
+$('mas').onclick=()=>zoom(1.5);$('menos').onclick=()=>zoom(1/1.5);
+$('buscar').onclick=irAGrupo;
+$('pausa').onclick=e=>{pausa=!pausa;e.target.textContent=pausa?'Seguir':'Pausa';e.target.classList.toggle('on',pausa)};
+$('rapido').onclick=e=>{vel=vel===1?4:1;e.target.classList.toggle('on',vel>1)};
+$('planeta').onclick=()=>{soltar();cam.z=zMin();cam.y=HU/2};
+$('cerrarFicha').onclick=()=>soltar();
+// bitácora: los sucesos e hitos que el mundo anota solo
+let textoBit='';
+function abrirBitacora(){const ev=[];let sec='';
+  for(const l of textoBit.split('\n')){if(/^[A-ZÁÉÍÓÚÑ ]+$/.test(l.trim())&&l.trim().length>3){sec=l.trim();continue}
+    const m=l.match(/^\s+año (\d+)[^:]*:\s*(.+)$/i);if(m&&(sec.startsWith('HITOS')||sec.startsWith('SUCESOS')))ev.push([+m[1],m[2]])}
+  ev.sort((a,b)=>b[0]-a[0]);
+  $('eventos').innerHTML=ev.length?ev.slice(0,400).map(e=>'<div class="ev"><small>Año '+e[0].toLocaleString('es-CL')+'</small><p>'+esc(e[1][0].toUpperCase()+e[1].slice(1))+'</p></div>').join(''):'<p>Todavía no ha pasado nada.</p>';
+  $('panel').style.display='block';$('panel').scrollTop=0}
+$('bitacora').onclick=async()=>{abrirBitacora();try{const r=await fetch('bitacora.txt?v='+Date.now(),{cache:'no-store'});if(r.ok){const t=await r.text();if(!t.startsWith('<')){textoBit=t;abrirBitacora()}}}catch(x){}};
+$('cerrarPanel').onclick=()=>$('panel').style.display='none';
+// gestos: arrastrar, pellizcar, tocar
+const dedos=new Map();let toque=null,pinch=0;
+lienzo.addEventListener('pointerdown',e=>{lienzo.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size===1)toque={x:e.clientX,y:e.clientY,t:performance.now(),mov:0};else{toque=null;const p=[...dedos.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
+lienzo.addEventListener('pointermove',e=>{const a=dedos.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];dedos.set(e.pointerId,[e.clientX,e.clientY]);
+  if(dedos.size===1){if(toque)toque.mov+=Math.abs(dx)+Math.abs(dy);if(!toque||toque.mov>8){if(seguir>=0)soltar();cam.x-=dx/PS/cam.z;cam.y-=dy/PS/cam.z}}
+  else if(dedos.size===2){const p=[...dedos.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch>0)cam.z*=d/pinch;pinch=d;limitar()}});
+const finDedo=e=>{dedos.delete(e.pointerId);pinch=0;if(toque&&toque.mov<=8&&performance.now()-toque.t<400)tocar(e.clientX,e.clientY);toque=null};
+lienzo.addEventListener('pointerup',finDedo);lienzo.addEventListener('pointercancel',e=>{dedos.delete(e.pointerId);toque=null});
+lienzo.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15)},{passive:false});
+function tocar(px,py){const gx=px/PS,gy=py/PS;let mejor=-1,md=Math.max(6,3*cam.z);
+  for(const[sx,sy,idx]of visibles){const d=Math.hypot(sx-gx,sy-gy);if(d<md){md=d;mejor=idx}}
+  if(mejor>=0){seguir=mejor;$('ficha').style.display='block';$('aviso').style.display='none';if(cam.z<5)cam.z=7}else soltar()}
+// --- datos ---
+async function traer(n,texto){try{const r=await fetch(n+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return null;const t=await r.text();if(t.trim().startsWith('<'))return null;return texto?t:JSON.parse(t)}catch(x){return null}}
+async function cargar(primera){
+  const d=await traer('escenas.json');if(!d)throw new Error('sin escenas');if(D&&d.dia===D.dia)return;
+  const mapa=await traer('mapa.json');
+  // dónde está cada ser ahora, para que al cambiar de grabación se deslice y no salte
+  let antes=null,fuera=[];if(D&&NF){antes=new Map();const t=performance.now()/1000,f=Math.min(NF-1,Math.floor(tf)),o=FO[f],n=F[o]|F[o+1]<<8;
+    for(let k=0;k<n;k++){const idx=F[o+2+k*6]|F[o+3+k*6]<<8,e=posicion(idx,f,tf-f,t,0);if(e){antes.set(TAB[idx][0],[e.x,e.y]);e.cu=CU[TAB[idx][1]];e.frac=TAB[idx][2];e.id=TAB[idx][0];fuera.push(e)}}}
+  const idSeg=seguir>=0&&TAB[seguir]?TAB[seguir][0]:-1;
+  D=d;MW=d.w;MH=d.h;WU=MW*P;HU=MH*P;ALT=d.altura;LUZ=d.luz;LUZMAX=Math.max(1,...LUZ);TIERRA=ALT.map(a=>a>=0?1:0);
+  if(mapa&&mapa.concha&&mapa.concha.length===MW*MH)CON=mapa.concha;
+  F=b64(d.cuadros);NF=d.n;TAB=d.tabla;CU=d.cuerpos.map(prepararCuerpo);FO=[];let o=0;for(let k=0;k<NF;k++){FO.push(o);o+=2+(F[o]|F[o+1]<<8)*6}
+  MAPAS=[];for(let f=0;f<NF;f++){const m=new Int32Array(TAB.length).fill(-1),o=FO[f],n=F[o]|F[o+1]<<8;for(let k=0;k<n;k++){const p=o+2+k*6;m[F[p]|F[p+1]<<8]=p}MAPAS.push(m)}
+  tf=0;ultimoF=-1;efectos=[];cX=1e9;calcularGrupos();dibujarMini();
+  if(antes){const vivos=new Set(TAB.map(t=>t[0]));mezcla={t:performance.now()/1000,pos:antes,fuera:fuera.filter(e=>!vivos.has(e.id))}}
+  if(idSeg>=0){seguir=TAB.findIndex(x=>x[0]===idSeg);if(seguir<0)soltar('El ser que seguías ya no está.')}
+  if(primera){if(grupos.length){cam.x=grupos[0].x;cam.y=grupos[0].y;cam.z=7;grupoI=1}else{cam.x=WU/2;cam.y=HU/2;cam.z=zMin()}}}
+setInterval(async()=>{const a=await traer('ALERTA.txt',true);if(a&&a.trim()&&a.length<500)aviso('ALERTA: '+a.trim(),0)},120000);
+setInterval(async()=>{if(document.hidden||!D)return;const e=await traer('estado.json');if(e){estado=e;diaVivo=e.dia_total}
+  try{await cargar(false)}catch(x){}},45000);
+let antes=performance.now(),cuadro=0;
+function bucle(ahora){const dt=Math.min(0.1,(ahora-antes)/1000);antes=ahora;
+  // cada día del mundo dura 2 segundos en pantalla (medio segundo en rápido); al terminar lo grabado se
+  // queda en el último día, con los seres vivos, hasta que llega lo siguiente
+  if(D){if(!pausa&&NF)tf=Math.min(NF-1,tf+dt*0.5*vel);const n=dibujar(ahora/1000);
+    if(cuadro++%10===0){const dv=Math.max(D.desde+Math.floor(tf),0),ano=Math.floor(dv/D.dpa);
+      $('fecha').textContent='Año '+ano.toLocaleString('es-CL')+' · día '+(dv%D.dpa);
+      const total=estado?estado.seres:D.seres;$('cuenta').textContent=total.toLocaleString('es-CL')+' seres · '+n+' a la vista'+(D.uno_de>1?' (se muestra 1 de cada '+D.uno_de+')':'');refrescarMini()}}
+  requestAnimationFrame(bucle)}
+addEventListener('resize',medir);
+window.__f02={visibles:()=>visibles,PS:()=>PS};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+(async function inicio(){medir();try{estado=await traer('estado.json');await cargar(true);$('carga').remove();requestAnimationFrame(bucle)}
+  catch(err){console.error('carga:',err&&err.stack||err);$('carga').innerHTML='El mundo se está preparando.<br>Vuelve a intentar en unos minutos.<br><br><a href="datos.html">Ver los datos del mundo</a>';setTimeout(()=>location.reload(),30000)}})();
 }
-
-function pintarHistoria() {
-  const filas = (datos.historia || "").trim().split("\n").map(l => l.split(",").map(Number)).filter(f => f.length >= 5 && f.every(n => Number.isFinite(n)));
-  const lienzo = document.getElementById("historia"), g = lienzo.getContext("2d"), W = lienzo.width, H = lienzo.height;
-  g.clearRect(0, 0, W, H);
-  const pie = document.getElementById("leyenda-historia");
-  if (filas.length < 2) { pie.textContent = "Aún no hay historia suficiente (se anota una vez cada 5 años)."; return; }
-  const series = [["seres", 1, "#6fd3a8", 1], ["especies", 3, "#f2b65a", 1], ["células por ser", 4, "#7fb0ff", 0.1]];
-  const x0 = filas[0][0], x1 = filas[filas.length - 1][0], m = 14;
-  g.lineWidth = 2; g.lineJoin = "round";
-  for (const [, col, color] of series) {
-    const max = Math.max(1, ...filas.map(f => f[col]));
-    g.strokeStyle = color; g.beginPath();
-    filas.forEach((f, k) => { const x = m + (W - 2 * m) * (f[0] - x0) / Math.max(1, x1 - x0), y = H - m - (H - 2 * m) * f[col] / max; if (k) g.lineTo(x, y); else g.moveTo(x, y); });
-    g.stroke();
-  }
-  const u = filas[filas.length - 1];
-  pie.innerHTML = "Del año " + miles(x0) + " al " + miles(x1) + ". Cada línea en su propia escala. " + series.map(([n, col, color, f]) => '<span style="color:' + color + '">' + n + ": " + miles(Math.round(u[col] * f * 10) / 10) + "</span>").join(" · ");
-}
-
-function pintarPerillas() {
-  const e = datos.estado; if (!e || !e.perillas) return;
-  const p = e.perillas;
-  const lista = [["Luz", p.luz, "1000 es lo normal. Menos luz, menos alimento para todo el mundo."], ["Calor", p.calor, "0 es lo normal. Positivo calienta, negativo enfría."],
-    ["Eventos", p.eventos, "1 = hay meteoritos, erupciones y glaciaciones al azar. 0 = no hay."], ["Mutación", p.mutacion, "1000 es lo normal. Más alto, los hijos cambian más."],
-    ["Nivel del mar", p.mar, "0 es lo normal. Positivo inunda la tierra, negativo la descubre."]];
-  document.getElementById("perillas").innerHTML = lista.map(([n, v, t]) => '<div class="perilla"><h3>' + n + ": <b>" + miles(v) + "</b></h3><p>" + t + "</p></div>").join("")
-    + '<p class="nota">Actos hechos hasta ahora: ' + miles(e.actos_hechos || 0) + ".</p>";
-  const sig = (e.actos_hechos || 0) + 1;
-  const t = "luz = " + p.luz + "\ncalor = " + p.calor + "\neventos = " + p.eventos + "\nmutacion = " + p.mutacion + "\nmar = " + p.mar
-    + "\n# para hacer un acto, quita el # de una línea:\n# acto " + sig + " meteorito 10 5\n# acto " + sig + " erupcion 20 8\n# acto " + sig + " glaciacion 30\n# acto " + sig + " deshielo";
-  const pre = document.getElementById("texto-perillas"); if (pre.textContent !== t) pre.textContent = t;
-}
-
-function dibujarCuerpo(lienzo, ser) {
-  const g = lienzo.getContext("2d"), T = lienzo.width;
-  g.clearRect(0, 0, T, T);
-  if (!ser.celulas.length) return;
-  let x0 = 99, x1 = 0, y0 = 99, y1 = 0;
-  for (const [x, y] of ser.celulas) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const ancho = x1 - x0 + 1, alto = y1 - y0 + 1, lado = Math.floor((T - 24) / Math.max(ancho, alto, 4));
-  const ox = Math.floor((T - ancho * lado) / 2), oy = T - 14 - alto * lado;
-  g.fillStyle = "#3a2f22"; g.fillRect(0, T - 14, T, 14);
-  // un ser que aún crece se dibuja tenue: todavía no tiene todo ese cuerpo
-  g.globalAlpha = ser.crecido < 1000 ? 0.45 : 1;
-  for (const [x, y, t] of ser.celulas) {
-    g.fillStyle = COLORES[t % COLORES.length];
-    g.fillRect(ox + (x - x0) * lado + 1, oy + (y - y0) * lado + 1, lado - 2, lado - 2);
-  }
-  g.globalAlpha = 1;
-}
-
-function pintarSeres() {
-  const lista = datos.cuerpos; if (!lista) return;
-  const caja = document.getElementById("lista-seres");
-  // se reutilizan las tarjetas: nada parpadea ni cambia de orden al refrescar
-  while (caja.children.length > lista.length) caja.lastChild.remove();
-  lista.forEach((s, k) => {
-    let t = caja.children[k];
-    if (!t) {
-      t = document.createElement("div"); t.className = "ser";
-      t.innerHTML = '<canvas width="240" height="240"></canvas><h3></h3><p></p><p></p>';
-      caja.appendChild(t);
-    }
-    dibujarCuerpo(t.querySelector("canvas"), s);
-    const tejidos = new Set(s.celulas.map(c => c[2])).size;
-    t.querySelector("h3").textContent = s.nombre;
-    const ps = t.querySelectorAll("p");
-    ps[0].textContent = s.celulas.length + " células, " + tejidos + (tejidos === 1 ? " tejido" : " tejidos") + (s.crecido < 1000 ? " · creciendo (" + Math.round(s.crecido / 10) + "%)" : " · adulto");
-    const come = s.luz > 3 * s.digiere ? "vive de la luz" : (s.digiere > s.luz ? "vive de digerir" : "luz y digestión");
-    ps[1].textContent = come + " · " + (n => n + (n === 1 ? " año" : " años"))(Math.floor(s.edad / 100)) + (s.recorrido > 0 ? " · se ha desplazado" : "");
-  });
-}
-
-function pintarArbol() {
-  const a = datos.arbol; if (!a) return;
-  const vivas = a.especies.filter(e => e.muere === null);
-  document.getElementById("resumen-arbol").textContent = a.grupos.length + " grupos mayores, " + vivas.length + " especies vivas y " + (a.especies.length - vivas.length) + " extintas. Una especie se separa de otra cuando ya no pueden cruzarse.";
-  const partes = a.grupos.map(g => {
-    const suyas = a.especies.filter(e => e.grupo === g.id);
-    const vivasG = suyas.filter(e => e.muere === null).sort((x, y) => y.vivos - x.vivos);
-    const extintas = suyas.length - vivasG.length;
-    const de = g.de === null ? "el primer grupo" : "sale de " + a.grupos[g.de].nombre;
-    const lineas = vivasG.map(e => {
-      const madre = e.madre === null ? "" : ", hija de " + a.especies[e.madre].nombre;
-      return '<div class="especie"><b>' + esc(e.nombre) + "</b> · " + miles(e.vivos) + " vivos<small>Desde el año " + miles(e.nace) + esc(madre) + ". Es un " + esc(e.es) + ".</small><small>" + e.tejidos.map(esc).join("; ") + "</small></div>";
-    }).join("");
-    return '<div class="grupo"><h3>' + esc(g.nombre) + '</h3><div class="de">Desde el año ' + miles(g.nace) + ", " + esc(de) + (extintas ? " · " + extintas + " especies extintas" : "") + "</div>" + (lineas || '<div class="especie extinta">Sin especies vivas.</div>') + "</div>";
-  });
-  document.getElementById("lista-arbol").innerHTML = partes.join("");
-}
-
-function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-
-function pintarBitacora() {
-  const t = (datos.bitacora || "Aún no hay bitácora.") + "\n\n" + (datos.cronica || "");
-  const pre = document.getElementById("texto");
-  if (pre.textContent !== t) pre.textContent = t;
-}
-
-async function refrescar() {
-  const [estado, mapa, cuerpos, arbol, bitacora, cronica, alerta, historia] = await Promise.all([
-    traer("estado.json"), traer("mapa.json"), traer("cuerpos.json"), traer("arbol.json"), traer("bitacora.txt", true), traer("cronica.txt", true), traer("ALERTA.txt", true), traer("historia.csv", true)]);
-  if (historia && !historia.trim().startsWith("<")) datos.historia = historia;
-  if (estado) { ultimaVez = Date.now(); fallos = 0; } else { fallos++; }
-  // si un archivo no llegó, se conserva lo anterior: la pantalla nunca se vacía
-  if (estado) datos.estado = estado; if (mapa) datos.mapa = mapa; if (cuerpos) datos.cuerpos = cuerpos; if (arbol) datos.arbol = arbol;
-  if (bitacora) datos.bitacora = bitacora; if (cronica) datos.cronica = cronica;
-  const caja = document.getElementById("alerta");
-  if (alerta && alerta.trim() && !alerta.trim().startsWith("<")) { caja.textContent = alerta.trim(); caja.style.display = "block"; } else { caja.style.display = "none"; }
-  if (!datos.estado) { document.getElementById("fecha").textContent = "No se pudo leer el mundo. Se reintenta solo."; return; }
-  pintarCifras(); pintarMapa(); pintarHistoria(); pintarSeres(); pintarArbol(); pintarPerillas(); pintarBitacora();
-  // si el mundo dejó de responder, se sigue mostrando lo último y se avisa
-  if (fallos > 0) { const f = document.getElementById("fecha"); f.innerHTML = f.textContent + ' <span class="viejo">· sin conexión con el mundo; se muestra lo último recibido' + (ultimaVez ? " (hace " + Math.round((Date.now() - ultimaVez) / 60000) + " min)" : "") + "</span>"; }
-}
-
-document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("activo", x === b));
-  document.querySelectorAll("section").forEach(s => s.classList.toggle("activa", s.id === b.dataset.v));
-}));
-
-document.querySelectorAll("#capas button").forEach(b => b.addEventListener("click", () => {
-  capa = b.dataset.c;
-  document.querySelectorAll("#capas button").forEach(x => x.classList.toggle("activo", x === b));
-  pintarMapa();
-}));
-document.getElementById("copiar-perillas").addEventListener("click", async () => {
-  const t = document.getElementById("texto-perillas").textContent, aviso = document.getElementById("copiado-perillas");
-  try { await navigator.clipboard.writeText(t); aviso.textContent = "Copiado."; } catch (e) { aviso.textContent = "No se pudo copiar solo; mantén apretado el texto y cópialo."; }
-});
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
-
-document.getElementById("copiar").addEventListener("click", async () => {
-  const t = document.getElementById("texto").textContent, aviso = document.getElementById("copiado");
-  let ok = false;
-  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {
-    const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0";
-    document.body.appendChild(a); a.select();
-    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
-    a.remove();
-  }
-  aviso.textContent = ok ? "Copiado." : "No se pudo copiar; mantén presionado el texto y elige Copiar.";
-  setTimeout(() => { aviso.textContent = ""; }, 4000);
-});
-
-refrescar();
-setInterval(refrescar, 30000);
 </script>
 </body>
 </html>

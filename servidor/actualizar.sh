@@ -4,7 +4,7 @@
 # carpeta /opt/f01/repo solo por cómo se instaló la máquina; F-01 en sí fue eliminado por decisión de Kriss.)
 #
 # - F-02 nace UNA sola vez (marca /opt/f02/LANZADO). Después su servicio solo puede retomar: nunca crea otro.
-# - El motor de F-02 no se recompila ni se reemplaza.
+# - El motor de F-02 no se recompila en el servidor; solo se reemplaza cuando Kriss lo autoriza (ver actualizar_motor).
 # - El visor y las perillas se copian siempre: mirar no altera el mundo; las perillas las decide Kriss.
 set -euo pipefail
 export HOME=${HOME:-/root}
@@ -57,11 +57,40 @@ eliminar_f01() {
   echo "F-01 eliminado. Solo queda F-02."
 }
 
+# Reemplazo del motor de F-02: solo cuando Kriss lo autoriza (servidor/f02/MOTOR cambia) y UNA vez por
+# autorización. El mundo no se toca: el servicio se detiene, se cambia el programa y retoma del último guardado.
+# Si el programa nuevo no retoma bien, vuelve el anterior y no se reintenta.
+actualizar_motor() {
+  [ -f servidor/f02/MOTOR ] || return 0
+  local pedido; pedido=$(head -1 servidor/f02/MOTOR)
+  [ "$pedido" = "$(cat $F02/MOTOR 2>/dev/null)" ] && return 0
+  [ "$pedido" = "$(cat $F02/MOTOR_FALLO 2>/dev/null)" ] && return 0
+  echo "$pedido"
+  cp servidor/f02/f02 $F02/f02.nuevo && chmod +x $F02/f02.nuevo
+  cp $F02/f02 $F02/f02.ant
+  systemctl stop f02-motor.service
+  mv $F02/f02.nuevo $F02/f02
+  echo "---- motor reemplazado $(date -u) ----" >> $F02/f02.log
+  systemctl start f02-motor.service
+  sleep 100
+  if systemctl is-active --quiet f02-motor.service && grep -q "mundo retomado" <(tail -n 20 $F02/f02.log) && [ ! -e $F02/mundo/ALERTA.txt ]; then
+    echo "$pedido" > $F02/MOTOR
+    echo "motor de F-02 reemplazado; el mundo retomó bien"
+  else
+    systemctl stop f02-motor.service
+    cp $F02/f02.ant $F02/f02
+    systemctl start f02-motor.service
+    echo "$pedido" > $F02/MOTOR_FALLO
+    echo "EL MOTOR NUEVO NO RETOMÓ BIEN: volvió el anterior"
+  fi
+}
+
 if [ -f servidor/f02/LANZAR ] && [ ! -e $F02/LANZADO ]; then
   lanzar_f02 || true
 fi
 if [ -e $F02/LANZADO ]; then
   [ -e $F02/F01_ELIMINADO ] || eliminar_f01
+  actualizar_motor || true
   # el servicio de F-02 queda instalado y encendido (un reinicio de la máquina no crea nada nuevo)
   systemctl is-enabled --quiet f02-motor.service 2>/dev/null || systemctl enable f02-motor.service
   systemctl is-active --quiet f02-motor.service || systemctl start f02-motor.service

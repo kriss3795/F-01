@@ -228,6 +228,9 @@ pub fn vivir(q: &Quimica) {
     let parar_ano: Option<u64> = std::env::var("F02_PARAR_ANO").ok().and_then(|v| v.parse().ok());
     let inicio = std::time::Instant::now();
     let (dia0, mut ultimo_exp, mut ultimo_guard) = (m.dia, std::time::Instant::now(), std::time::Instant::now());
+    // grabación para el visor tipo juego: solo mira el mundo, no lo cambia
+    let mut grab = crate::escenas::Grabacion::default();
+    let mut ultimo_esc = std::time::Instant::now();
     loop {
         if m.seres.is_empty() {
             let _ = escribir(carpeta, "ALERTA.txt", format!("La vida se extinguió en el día {}. El mundo queda detenido; no se reinicia solo.", m.dia).as_bytes());
@@ -237,6 +240,7 @@ pub fn vivir(q: &Quimica) {
             return;
         }
         m.un_dia();
+        grab.registrar(&m);
         // historia.csv: una línea cada 5 años, para ver la marcha del mundo de un vistazo
         if m.dia % (5 * DIAS_ANO) == 0 {
             let n = m.seres.len().max(1) as i64;
@@ -249,6 +253,7 @@ pub fn vivir(q: &Quimica) {
         let fin = limite.map_or(false, |l| inicio.elapsed().as_secs() >= l) || parar_ano.map_or(false, |a| m.dia >= a * DIAS_ANO);
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { leer_perillas(&mut m, carpeta); }
         if fin || ultimo_exp.elapsed().as_secs() >= 30 { if let Err(e) = exportar(&m, carpeta, ritmo) { eprintln!("no se pudo exportar: {e}"); } ultimo_exp = std::time::Instant::now(); }
+        if fin || ultimo_esc.elapsed().as_secs() >= 60 { if let Err(e) = grab.exportar(&m, carpeta) { eprintln!("no se pudo exportar escenas: {e}"); } ultimo_esc = std::time::Instant::now(); }
         if (fin || ultimo_guard.elapsed().as_secs() >= 300) && m.materia() != materia {
             let _ = escribir(carpeta, "ALERTA.txt", format!("La materia del mundo cambió antes del día {}. El mundo queda detenido sin guardar este tramo; hace falta revisar.", m.dia).as_bytes());
             eprintln!("LA MATERIA NO CUADRA en el día {}", m.dia);
