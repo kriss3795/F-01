@@ -1181,3 +1181,10 @@ estorban.
   - 4000: año 690, 3.725 seres, 26 especies; pegados 105; dieron 502.307, chuparon 845.160.
   - Control (kB_3k) año 460: 4.309 / 18. El mundo no se daña.
 - En curso: desde cero con SIMBIOSIS=1000, semillas 3 y 4 (/tmp/sz3, /tmp/sz4), contra ec_c y s4c.
+- Desde cero con SIMBIOSIS=1000 (seres / especies / células×10):
+  - semilla 3: año 150 → 6.824 / 20 / 57 (control 5.032 / 15 / 53); año 200 → 5.206 / 18 / 58 (control
+    3.665 / 13 / 61). Año 229: 599 pegados (11%) en 407 anfitriones; dieron 1,52 M, chuparon 1,61 M.
+  - semilla 4: año 150 → 5.785 / 6 / 19 (control 8.951 / 22 / 34); año 240 → 7.493 / 13 / 13 (control
+    10.537 / 20 / 33). Año 455: solo 53 pegados; cuerpos de 1–2 células.
+  Un par a favor, uno en contra; en el par en contra casi no hay pegados, así que la causa probable es la
+  divergencia propia de cada mundo. Tercer par en curso (semilla 5: s5c / sz5).
