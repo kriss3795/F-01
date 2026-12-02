@@ -578,10 +578,13 @@ impl<'a> Mundo<'a> {
         pares
     }
 
-    fn pegado_a_salvo(&self, v: usize) -> bool {
+    /// a salvo de este cazador: su anfitrión está vivo en el mismo lugar y es más grande que el cazador
+    /// (un cazador más grande que el anfitrión no le teme y lo arranca de su superficie)
+    fn pegado_a_salvo(&self, v: usize, cazador: usize) -> bool {
         let (x, y, p) = (self.seres[v].x, self.seres[v].y, self.seres[v].pegado);
         let c = y as usize * self.w + x as usize;
-        self.ocup[c].iter().any(|&o| { let s = &self.seres[o as usize]; s.id == p && s.vivo })
+        let mc = self.fichas[self.seres[cazador].f as usize].fen.celulas as i64 * self.seres[cazador].frac;
+        self.ocup[c].iter().any(|&o| { let s = &self.seres[o as usize]; s.id == p && s.vivo && self.fichas[s.f as usize].fen.celulas as i64 * s.frac > mc })
     }
 
     /// Una vez al día: lo que se pasan los pegados, quién se suelta y quién se pega.
@@ -602,6 +605,8 @@ impl<'a> Mundo<'a> {
             if mg * 2 > ma || self.r.prob(1, 200) { self.seres[g].pegado = 0; }
         }
         // pegarse: un ser libre, chico y pegajoso se adhiere a uno grande del mismo lugar que no es de los suyos
+        let mut huespedes: HashMap<u64, u32> = HashMap::new();
+        for &(g, _) in pares { if self.seres[g].pegado != 0 { *huespedes.entry(self.seres[g].pegado).or_insert(0) += 1; } }
         for i in 0..n0 {
             if !self.seres[i].vivo || self.seres[i].pegado != 0 { continue; }
             let fi = self.seres[i].f as usize;
@@ -614,7 +619,15 @@ impl<'a> Mundo<'a> {
             let fv = self.seres[v].f as usize;
             let (mi, mv) = (self.fichas[fi].fen.celulas as i64 * self.seres[i].frac, self.fichas[fv].fen.celulas as i64 * self.seres[v].frac);
             if mi * 2 > mv || es_propio(&self.fichas[fi].cuerpo, &self.fichas[fv].cuerpo) { continue; }
-            self.seres[i].pegado = self.seres[v].id;
+            // en la superficie del anfitrión cabe un huésped cada seis caras expuestas, y su reconocimiento de lo
+            // ajeno (defensa) lo despega antes de que se afirme
+            let cabe = (self.fichas[fv].fen.superficie as u32 / 6).max(1);
+            let id_v = self.seres[v].id;
+            if *huespedes.get(&id_v).unwrap_or(&0) >= cabe { continue; }
+            let def = self.fichas[fv].fen.defensa.max(0) as u32;
+            if !self.r.prob(1000, 1000 + def) { continue; }
+            *huespedes.entry(id_v).or_insert(0) += 1;
+            self.seres[i].pegado = id_v;
         }
     }
 
@@ -760,7 +773,7 @@ impl<'a> Mundo<'a> {
                     // entre conchas hay donde esconderse
                     && (self.leyes.concha == 0 || { let cc: u64 = self.concha[c2].iter().sum(); cc == 0 || !self.r.prob(cc.min(1 << 30) as u32, (cc.min(1 << 30) as u32).saturating_add(self.leyes.concha.clamp(1, 1 << 30) as u32)) })
                     // quien va pegado a un anfitrión vivo del mismo lugar está a salvo
-                    && !(self.seres[v].pegado != 0 && self.pegado_a_salvo(v))
+                    && !(self.seres[v].pegado != 0 && self.pegado_a_salvo(v, i))
                     // no se traga a quien reconoce como de los suyos
                     && !es_propio(&self.fichas[f].cuerpo, &self.fichas[fv].cuerpo)
                     && (self.seres[v].rapidez <= mi_rapidez || self.r.prob((mi_rapidez + 50) as u32, (self.seres[v].rapidez + 50) as u32)) {

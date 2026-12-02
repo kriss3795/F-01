@@ -1200,3 +1200,16 @@ estorban.
 
 32 variantes (8 constantes de riesgo × ±25% × 2 semillas): todas arrancan sanas. Detalle en CONSTANTES.md.
 `mundo 6` por defecto sigue en d6834a8b… (los multiplicadores de prueba no cambian nada si no se piden).
+
+## MUNDO LARGO 2 (con simbiosis) — LA SIMBIOSIS ACHICABA LOS CUERPOS; CORREGIDA
+
+- /tmp/largo2, semilla 36 (misma que el primer mundo largo, sin simbiosis). Células medias×10 a igual edad:
+  año 300 → 21 contra 42; 400 → 18 contra 58; 500 → 13 contra 54. Más especies (27–31 contra 22–27).
+  Año 769: 926 pegados (14%) en solo 365 anfitriones (2,5 por anfitrión), casi todos chupando (1,53 M
+  chupado contra 0,35 M dado en 30 días); tragados en 30 días solo 603 (antes 1.200–2.000).
+  Causa: estar pegado protegía de todo cazador, así que ser chico y pegado era más seguro que crecer, y los
+  anfitriones cargaban varios parásitos. Con la semilla 4 (N20) pasó lo mismo.
+- Corrección física (sigue v20, sin cambiar el formato): el pegado está a salvo solo de cazadores más chicos
+  que su anfitrión; en la superficie de un anfitrión cabe un huésped cada 6 caras expuestas; la defensa del
+  anfitrión (reconocimiento de lo ajeno) hace más difícil que se le peguen. Nuevo md5 de `mundo 6`:
+  e1b54e1a…. Probando desde cero semillas 36 y 4 (/tmp/sv36, /tmp/sv4) contra largo y s4c.
