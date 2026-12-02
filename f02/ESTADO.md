@@ -1140,3 +1140,14 @@ simbiosis; medición en el servidor (necesita el sí de Kriss); barrer el resto 
   sigue en ~0,3%. **Primer indicio de tejido interior distinto:** dentro de los cuerpos grandes, aguantar
   el frío pesa más que fuera (320 contra 281); el grupo Plocheca (año 2.990) tiene "tejido interior de
   aguanta el frío" y tejido exterior de captar luz. Captar luz sigue presente dentro (605 contra 828).
+
+## N18: VIVIR DE COMER — LUZ MÁS DISPUTADA O MENOS RENDIDORA (2026-12-01, pedido de Kriss: "Dejalo perfecto")
+
+Tres mundos desde cero, semilla de mundo 3 (seres / especies / células×10 al año 240; y `comer`):
+- control: 4.188 / 17 / 64; año 284: viven >50% de comer 10 de 4.526 (0,2%), de tragar 3; parásitos 193.
+- LUZ_LUGAR 1200 (vecinos se dan más sombra): 6.121 / **29** / 53; año 224: comer 9, tragar 0.
+- LUZ_RINDE 1100 (luz rinde 27% menos): 3.441 / 12 / **99**; año 326: comer 44 (1,3%), tragar 8.
+Ninguna crea un modo de vida de comedores. Dato aparte: con luz más disputada hay muchas más especies
+(29 contra 17), y con luz menos rendidora los cuerpos son más grandes (9,9 contra 6,4 células). No se
+adopta nada aquí. Siguiente: ley ESTORBO (ya escrita, formato v19, apagada): moverse y captar luz se
+estorban.
