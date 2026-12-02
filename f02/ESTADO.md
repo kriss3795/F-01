@@ -1213,3 +1213,10 @@ estorban.
   que su anfitrión; en la superficie de un anfitrión cabe un huésped cada 6 caras expuestas; la defensa del
   anfitrión (reconocimiento de lo ajeno) hace más difícil que se le peguen. Nuevo md5 de `mundo 6`:
   e1b54e1a…. Probando desde cero semillas 36 y 4 (/tmp/sv36, /tmp/sv4) contra largo y s4c.
+- Resultado (células×10 / especies, misma edad): semilla 36, año 300: corregida 63 / 22, sin simbiosis 42 /
+  34, simbiosis vieja 26 / 30. Año 402: 75 pegados (2%), uno por anfitrión, 2.039 tragados en 30 días.
+  **Arreglado en la semilla 36: cuerpos incluso más grandes que sin simbiosis.** Semilla 4, año 300:
+  corregida 15 / 33, vieja 15 / 16, sin simbiosis (año 240) 33 / 20: ahí los cuerpos siguen chicos pero
+  con solo 114 pegados (0,9%), así que no es la simbiosis la que los achica sino el camino de ese mundo.
+- Verificado: `guardar` idéntico, arranque sano en semillas 1 y 2, materia exacta, md5 e1b54e1a….
+- El segundo mundo largo continúa desde /tmp/sv36 (semilla 36, leyes definitivas, año ~450).
