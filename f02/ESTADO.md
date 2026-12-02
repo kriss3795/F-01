@@ -1220,3 +1220,8 @@ estorban.
   con solo 114 pegados (0,9%), así que no es la simbiosis la que los achica sino el camino de ese mundo.
 - Verificado: `guardar` idéntico, arranque sano en semillas 1 y 2, materia exacta, md5 e1b54e1a….
 - El segundo mundo largo continúa desde /tmp/sv36 (semilla 36, leyes definitivas, año ~450).
+- Segundo mundo largo (/tmp/sv36, simbiosis corregida), **año 1.000**: 5.391 seres, 33 especies vivas de
+  286, 8 células medias. Comparado con el primero a igual edad (células×10 / especies): 600 → 85/35
+  contra 58/24; 800 → 83/25 contra 56/31; 900 → 80/25 contra 53/29. Cuerpos ~50% más grandes con la
+  simbiosis corregida. Año 1.010: 47 pegados (1%, uno por anfitrión); 2.705 tragados en 30 días;
+  48 viven >50% de comer; sexo con otro adulto 43%; memoria pico 149 MB; archivo 18 MB; sin ALERTA.
