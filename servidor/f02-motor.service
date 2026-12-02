@@ -1,0 +1,18 @@
+[Unit]
+Description=Universo F-02 - el mundo (solo retoma; nunca crea uno nuevo)
+After=network.target
+
+[Service]
+ExecStart=/opt/f02/f02 36 vivir /opt/f02/mundo
+WorkingDirectory=/opt/f02
+Environment=F02_SOLO_RETOMAR=1
+Restart=always
+RestartSec=20
+Nice=5
+# si alguna vez usara demasiada memoria, se reinicia desde el último guardado en vez de botar la máquina
+MemoryMax=650M
+StandardOutput=append:/opt/f02/f02.log
+StandardError=append:/opt/f02/f02.log
+
+[Install]
+WantedBy=multi-user.target

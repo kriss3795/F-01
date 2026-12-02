@@ -1233,3 +1233,18 @@ estorban.
   0,93 M (en el año 1.000 era al revés). 169 de 172 secretan. Parásitos libres 283. Sexo con otro adulto
   45%. Vivir de comer 0,8%. Memoria pico 191 MB; archivo 23 MB; árbol 191 KB; bitácora 163 KB; sin ALERTA.
   Velocidad bajó a ~6 años/min (más seres y más grandes).
+
+## LANZAMIENTO (2-dic-2026, autorizado por Kriss: "lánzalo y déjalo instalado en el servidor")
+
+- servicio: modo F02_SOLO_RETOMAR (si no hay mundo que retomar, ALERTA y no crea uno). md5 `mundo 6`
+  sigue e1b54e1a….
+- servidor/f02/: ejecutable autónomo (musl, sha256 6091f233…), caché de fundadores, LANZAR.
+  servidor/f02-motor.service: `/opt/f02/f02 36 vivir /opt/f02/mundo`, solo retoma, Restart=always,
+  MemoryMax 650 MB, registro en /opt/f02/f02.log.
+- servidor/actualizar.sh: una sola vez (marca /opt/f02/LANZADO): detiene y deshabilita el motor y el
+  cronista de F-01 (no borra nada suyo: queda archivado, con su visor mostrando el último estado),
+  hace nacer F-02 (5 minutos de vida), enlaza /opt/f01/datos/web/f02 → /opt/f02/mundo, instala y enciende
+  f02-motor. Después de eso: nunca relanza F-01, no reinstala su cronista, no recompila nada; en cada
+  cambio del repositorio solo copia el visor de F-02 y servidor/f02/perillas.txt (si existe).
+- Visor de F-02: http://34-136-66-193.sslip.io/f02/ (http: instalar como app necesita https; pendiente).
+- Ensayado aquí: el nacimiento tarda ~40 s con la caché; después el modo solo-retomar retoma bien.

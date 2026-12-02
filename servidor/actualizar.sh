@@ -54,17 +54,57 @@ asegurar_cronista() {
   fi
 }
 
+# ===================== F-02 =====================
+# El lanzamiento de F-02 ocurre UNA sola vez (marca /opt/f02/LANZADO). F-01 se detiene y queda archivado tal
+# como está: no se borra nada suyo. F-02 nace una vez aquí; después su servicio solo puede retomar.
+F02=/opt/f02
+lanzar_f02() {
+  echo "LANZAMIENTO DE F-02"
+  # F-01 se detiene y queda archivado: mundo, crónica y visor quedan donde estaban
+  systemctl stop f01-motor.service f01-cronista.service 2>/dev/null || true
+  systemctl disable f01-motor.service f01-cronista.service 2>/dev/null || true
+  [ -e $BASE/ARCHIVADO ] || { echo "F-01 archivado al lanzar F-02"; date -u; git rev-parse HEAD; } > $BASE/ARCHIVADO
+  cp $BASE/ARCHIVADO $BASE/datos/web/archivado.txt 2>/dev/null || true
+  # el mundo nuevo nace solo si no hay rastro de uno anterior a medias
+  rm -rf $F02/mundo
+  mkdir -p $F02/mundo $F02/target
+  cp servidor/f02/f02 $F02/f02 && chmod +x $F02/f02
+  cp servidor/f02/fundadores_36_v2.txt $F02/target/
+  cp visor-f02/* $F02/mundo/ 2>/dev/null || true
+  cp servidor/f02/perillas.txt $F02/mundo/ 2>/dev/null || true
+  # nace el mundo y vive sus primeros minutos aquí; al terminar queda guardado
+  (cd $F02 && timeout 900 nice -n 5 ./f02 36 vivir $F02/mundo 300 >> $F02/f02.log 2>&1) || true
+  if [ ! -s $F02/mundo/mundo.f02 ]; then echo "F-02 no alcanzó a nacer; se reintenta en la próxima pasada"; return 1; fi
+  ln -sfn $F02/mundo $BASE/datos/web/f02
+  cp servidor/f02-motor.service /etc/systemd/system/ && systemctl daemon-reload
+  { grep -m1 '^LANZAMIENTO' servidor/f02/LANZAR; date -u; git rev-parse HEAD; sha256sum $F02/f02; } > $F02/LANZADO
+  cp $F02/LANZADO $F02/mundo/lanzamiento.txt
+  systemctl enable f02-motor.service
+  systemctl start f02-motor.service
+  echo "F-02 nació y queda viviendo. Su motor no se vuelve a tocar."
+}
+if [ -f servidor/f02/LANZAR ] && [ ! -e $F02/LANZADO ]; then
+  lanzar_f02 || true
+fi
+if [ -e $F02/LANZADO ]; then
+  # el servicio de F-02 queda instalado y encendido (un reinicio de la máquina no crea nada nuevo)
+  systemctl is-enabled --quiet f02-motor.service 2>/dev/null || systemctl enable f02-motor.service
+  systemctl is-active --quiet f02-motor.service || systemctl start f02-motor.service
+  # el registro no debe llenar el disco
+  if [ -f $F02/f02.log ] && [ $(stat -c%s $F02/f02.log) -gt 20000000 ]; then tail -c 2000000 $F02/f02.log > $F02/f02.log.tmp && cat $F02/f02.log.tmp > $F02/f02.log && rm $F02/f02.log.tmp; fi
+fi
+
 # Cada lanzamiento tiene un número (primera línea de servidor/DIA1). El servidor lanza un mundo
 # nuevo solo si ese número cambió: así un reinicio de la máquina nunca recrea el mundo.
 ID_REPO=$(grep -m1 '^LANZAMIENTO ' servidor/DIA1 2>/dev/null || echo "LANZAMIENTO 1")
 ID_SERV=$(cat $BASE/LANZAMIENTO 2>/dev/null || true)
 if [ -z "$ID_SERV" ] && [ -e $BASE/DIA1 ]; then ID_SERV="LANZAMIENTO 1"; fi
-if [ -e servidor/DIA1 ] && [ "$ID_REPO" != "$ID_SERV" ]; then
+if [ ! -e $F02/LANZADO ] && [ -e servidor/DIA1 ] && [ "$ID_REPO" != "$ID_SERV" ]; then
   lanzar
   asegurar_cronista || true
   exit 0
 fi
-asegurar_cronista || true
+[ -e $F02/LANZADO ] || asegurar_cronista || true
 
 # el registro del motor no debe llenar el disco
 if [ -f $BASE/datos/motor.log ] && [ $(stat -c%s $BASE/datos/motor.log) -gt 50000000 ]; then
@@ -80,8 +120,14 @@ git reset --hard origin/main
 cp visor/*.html $BASE/datos/web/
 cp servidor/actos_divinos.json $BASE/datos/actos_divinos.json 2>/dev/null || true
 echo "visor y actos divinos actualizados"
+if [ -e $F02/LANZADO ]; then
+  # mirar no altera el mundo: el visor de F-02 se actualiza siempre; las perillas son decisión de Kriss
+  cp visor-f02/* $F02/mundo/ 2>/dev/null || true
+  cp servidor/f02/perillas.txt $F02/mundo/ 2>/dev/null || true
+  echo "visor y perillas de F-02 actualizados"
+fi
 
-if [ -e $BASE/DIA1 ]; then
+if [ -e $BASE/DIA1 ] || [ -e $F02/LANZADO ]; then
   echo "Día 1 iniciado: el motor está congelado, no se toca. Un lanzamiento nuevo, si lo hay, ocurre en la próxima pasada."
   exit 0
 fi

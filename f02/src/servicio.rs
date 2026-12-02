@@ -203,6 +203,12 @@ pub fn vivir(q: &Quimica) {
             }
         }
     } else {
+        // en el servidor, después del lanzamiento, el servicio solo retoma: si el mundo desapareció no inventa otro
+        if std::env::var("F02_SOLO_RETOMAR").is_ok() {
+            let _ = escribir(carpeta, "ALERTA.txt", "No se encontró el mundo guardado y este servicio solo puede retomar: no se creó uno nuevo. Hace falta que Kriss decida.".as_bytes());
+            eprintln!("ALERTA: no hay mundo que retomar y no se crea uno nuevo");
+            return;
+        }
         let fund = crate::buscar_fundadores(q);
         // las leyes se fijan una sola vez, al crear el mundo, y quedan guardadas en él
         let mut leyes = Leyes::default();
