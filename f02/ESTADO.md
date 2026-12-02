@@ -1225,3 +1225,11 @@ estorban.
   contra 58/24; 800 → 83/25 contra 56/31; 900 → 80/25 contra 53/29. Cuerpos ~50% más grandes con la
   simbiosis corregida. Año 1.010: 47 pegados (1%, uno por anfitrión); 2.705 tragados en 30 días;
   48 viven >50% de comer; sexo con otro adulto 43%; memoria pico 149 MB; archivo 18 MB; sin ALERTA.
+- **Año ~1.975 (meta cumplida)**: 7.357 seres, 45 especies vivas de 651, 162 grupos, 10 células medias,
+  6.594 se desplazan, 3.724 en tierra. Primer mundo largo al año 2.000: 3.557 seres, 28 especies, 8,5
+  células. Cuerpos de 10+ células: 2.622 adultos (primer mundo al año 3.000: 658); **57% de ellos con 3
+  tejidos** (tejidos medios 2,56; antes 2,0), contraste entre células 181‰, intestino en 82%.
+  **La simbiosis se volvió mutua**: 172 pegados; en 30 días dieron 1,42 M al anfitrión y le chuparon
+  0,93 M (en el año 1.000 era al revés). 169 de 172 secretan. Parásitos libres 283. Sexo con otro adulto
+  45%. Vivir de comer 0,8%. Memoria pico 191 MB; archivo 23 MB; árbol 191 KB; bitácora 163 KB; sin ALERTA.
+  Velocidad bajó a ~6 años/min (más seres y más grandes).
